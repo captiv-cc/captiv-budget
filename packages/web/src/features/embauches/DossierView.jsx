@@ -109,6 +109,51 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
     }
   }
 
+  /** Création depuis la ligne du tableur : le minimum, le reste suit. */
+  async function creer(patch) {
+    try {
+      await createEmbauche({ dossier_id: dossier.id, unite_taux: 'jour_8h', ...patch })
+      charger()
+    } catch (err) {
+      console.error('[embauches] creer:', err)
+      notify.error('Création : ' + (err?.message || err))
+    }
+  }
+
+  /** Même patch sur plusieurs lignes : l'avancement d'un contrat d'équipe. */
+  async function patcherPlusieurs(ids, patch) {
+    setEmbauches((prev) => prev.map((e) => (ids.includes(e.id) ? { ...e, ...patch } : e)))
+    try {
+      await Promise.all(ids.map((id) => updateEmbauche(id, patch)))
+    } catch (err) {
+      notify.error('Enregistrement : ' + (err?.message || err))
+      charger()
+    }
+  }
+
+  /**
+   * Jours posés depuis le tableur, pour une ligne ou pour une sélection.
+   * `buildJours` reprend ce qui existe déjà : les heures réglées à la main
+   * sur un jour conservé ne sont pas écrasées.
+   */
+  async function reglerJours(ids, dates) {
+    try {
+      await Promise.all(
+        ids.map((id) => {
+          const ligne = embauches.find((e) => e.id === id)
+          return saveJours(id, buildJours(dates, ligne?.jours || [], params))
+        }),
+      )
+      if (ids.length > 1) {
+        notify.success(`Jours appliqués à ${ids.length} lignes.`)
+      }
+      charger()
+    } catch (err) {
+      console.error('[embauches] reglerJours:', err)
+      notify.error('Jours : ' + (err?.message || err))
+    }
+  }
+
   async function dupliquer(embauche) {
     try {
       await duplicateEmbauche(embauche)
@@ -305,6 +350,9 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
           onDelete={supprimer}
           onDuplicate={dupliquer}
           onPatch={patcher}
+          onPatchMany={patcherPlusieurs}
+          onCreate={creer}
+          onSetJours={reglerJours}
         />
       )}
 
