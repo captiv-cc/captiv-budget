@@ -400,6 +400,7 @@ export default function EmbaucheModal({
       if (cout && isAdmin) {
         await saveCout(ligne.id, {
           cout_reel_mm: cout.cout_reel_mm ?? null,
+          net_reel_mm: cout.net_reel_mm ?? null,
           cout_reel_source: cout.cout_reel_mm != null ? 'movinmotion' : 'estime',
           frais_dossier_cout: cout.frais_dossier_cout ?? null,
           note: cout.note ?? null,
@@ -1043,7 +1044,7 @@ export default function EmbaucheModal({
           {/* ── Coût réel — rendu seulement si la base a servi la ligne ───── */}
           {cout && (
             <Repli
-              titre="Coût réel"
+              titre="Coût réel et net"
               resume={
                 totaux.cout
                   ? `${fmtEur(totaux.cout.montant)}${totaux.cout.estEstimation ? ' (estimé)' : ''}`
@@ -1052,16 +1053,30 @@ export default function EmbaucheModal({
             >
               <p className="text-[11px] mb-2" style={{ color: 'var(--txt-3)' }}>
                 {isAdmin
-                  ? 'Le total affiché par Movinmotion, frais professionnels compris. Tant qu’il est vide, le coût reste une estimation.'
+                  ? 'Les deux chiffres du bulletin : le total employeur affiché par Movinmotion, frais professionnels compris, et le net à payer. Tant qu’ils sont vides, l’un et l’autre restent estimés.'
                   : 'Renseigné par la production. Lecture seule.'}
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Champ label="Coût employeur Movinmotion">
                   <Nombre
                     value={cout.cout_reel_mm}
                     onChange={(v) => setCout((c) => ({ ...c, cout_reel_mm: v }))}
                     step="0.01"
                     placeholder={String(totaux.cout?.estime ?? '')}
+                    disabled={!isAdmin}
+                  />
+                </Champ>
+                <Champ
+                  label="Net à payer"
+                  aide={`À verser avec les frais non soumis : ${fmtEur(totaux.net.aVerser)}${
+                    totaux.net.estEstimation ? ' (estimé)' : ''
+                  }`}
+                >
+                  <Nombre
+                    value={cout.net_reel_mm}
+                    onChange={(v) => setCout((c) => ({ ...c, net_reel_mm: v }))}
+                    step="0.01"
+                    placeholder={String(totaux.net.estime ?? '')}
                     disabled={!isAdmin}
                   />
                 </Champ>
