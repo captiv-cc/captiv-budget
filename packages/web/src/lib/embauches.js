@@ -215,6 +215,9 @@ export const DEFAULT_PARAMS = Object.freeze({
   nuit_debut: '00:00',
   nuit_fin: '06:00',
   taux_charges_estime: 0.65,
+  // Part salariale du brut. Sert à couper le coût employeur en deux : ce qui
+  // part chez l'intermittent, ce qui est mis de côté pour les organismes.
+  taux_cotisations_salariales: 0.23,
   coef_vente_defaut: 0.8,
   frais_dossier_facture_defaut: 25,
   frais_dossier_cout_defaut: 20,
@@ -484,6 +487,23 @@ export function computeEmbauche({
     ? num(cout?.frais_dossier_cout ?? p.frais_dossier_cout_defaut, p.frais_dossier_cout_defaut)
     : 0
 
+  // ── Net à verser ──────────────────────────────────────────────────────────
+  // Le circuit réel : le client paie, les nets partent chez les
+  // intermittents, les cotisations attendent de côté que les organismes les
+  // prélèvent. Il faut donc savoir couper le coût employeur en deux.
+  //
+  // Le net exact vient du bulletin (`net_reel_mm`). Sans lui, on l'estime, et
+  // l'interface le marque comme estimé : un net inventé qu'on prendrait pour
+  // un net relevé ferait un virement faux.
+  const netReleve = cout?.net_reel_mm
+  const netEstime = round2(assiette * (1 - num(p.taux_cotisations_salariales)))
+  const netEstEstimation = netReleve === null || netReleve === undefined
+  const netMontant = netEstEstimation ? netEstime : round2(netReleve)
+
+  // Les frais non soumis (repas, défraiements, IK) partent dans le même
+  // virement que le net : ce que l'intermittent reçoit, c'est la somme.
+  const aVerser = round2(netMontant + fraisNonSoumis)
+
   // ── Coût réel (ou estimation) ─────────────────────────────────────────────
   // `cout === null` = la RLS n'a rien servi : on ne calcule ni coût ni marge.
   let coutDetail = null
@@ -498,6 +518,11 @@ export function computeEmbauche({
       montant: round2(employeur + fraisDossierCout),
       employeur,
       estime,
+      // Ce qui reste à mettre de côté une fois le virement parti : charges
+      // patronales et salariales réunies, telles que les organismes les
+      // prélèveront. Négatif = le coût saisi est plus bas que le net saisi,
+      // donc l'une des deux saisies est fausse, et il faut que ça se voie.
+      cotisations: round2(employeur - aVerser),
       fraisDossier: fraisDossierCout,
       source: releve !== null && releve !== undefined ? 'movinmotion' : 'estime',
       estEstimation: releve === null || releve === undefined,
@@ -539,6 +564,13 @@ export function computeEmbauche({
       sup: majSup,
       autres: majAutres,
     },
+    net: {
+      montant: netMontant,
+      estime: netEstime,
+      estEstimation: netEstEstimation,
+      // Net + frais non soumis : le virement complet.
+      aVerser,
+    },
     fraisSoumis,
     fraisNonSoumis,
     assiette,
@@ -566,13 +598,17 @@ export function totauxEmbauches(resultats = []) {
     majorations: 0,
     frais: 0,
     facture: 0,
+    aVerser: 0,
+    netEstime: false,
     cout: null,
+    cotisations: null,
     marge: null,
   }
 
   let coutComplet = resultats.length > 0
   let factureComplete = resultats.length > 0
   let cout = 0
+  let cotisations = 0
   let facture = 0
 
   for (const r of resultats) {
@@ -582,10 +618,16 @@ export function totauxEmbauches(resultats = []) {
     base.brutTotal += num(r.brutTotal)
     base.majorations += num(r.majorations?.total)
     base.frais += num(r.fraisNonSoumis) + num(r.fraisSoumis)
+    base.aVerser += num(r.net?.aVerser)
+    // Une seule estimation dans le lot et le total est une estimation.
+    if (r.net?.estEstimation) base.netEstime = true
     if (r.facture === null || r.facture === undefined) factureComplete = false
     else facture += num(r.facture)
     if (!r.cout) coutComplet = false
-    else cout += num(r.cout.montant)
+    else {
+      cout += num(r.cout.montant)
+      cotisations += num(r.cout.cotisations)
+    }
   }
 
   base.totalJours = round2(base.totalJours)
@@ -594,8 +636,10 @@ export function totauxEmbauches(resultats = []) {
   base.brutTotal = round2(base.brutTotal)
   base.majorations = round2(base.majorations)
   base.frais = round2(base.frais)
+  base.aVerser = round2(base.aVerser)
   base.facture = factureComplete ? round2(facture) : null
   base.cout = coutComplet ? round2(cout) : null
+  base.cotisations = coutComplet ? round2(cotisations) : null
   base.marge =
     coutComplet && factureComplete ? round2(round2(facture) - round2(cout)) : null
   base.margePct =
@@ -682,6 +726,51 @@ export function etatContrat(embauche = {}) {
   if (embauche.contrat_fait) return { key: 'fait', label: 'Contrat fait' }
   if (embauche.infos_recues) return { key: 'infos', label: 'Infos reçues' }
   return { key: 'attente', label: 'À lancer' }
+}
+
+// ─── Circuit de l'argent, par dossier ───────────────────────────────────────
+//
+// L'ordre est celui d'Hugo : la facture part, le client paie, les nets sont
+// versés, les cotisations sont mises de côté en attendant les organismes.
+// Rien n'interdit de sauter un cran (provisionner avant d'encaisser est un
+// choix de trésorerie), mais l'étape proposée suit toujours cet ordre.
+export const ETAPES_ARGENT = [
+  {
+    key: 'facture_envoyee_le',
+    label: 'Facture envoyée',
+    attente: 'Facture à envoyer',
+    // Quel montant regarder à cette étape.
+    montant: 'facture',
+  },
+  {
+    key: 'facture_payee_le',
+    label: 'Facture payée',
+    attente: 'À encaisser',
+    montant: 'facture',
+  },
+  {
+    key: 'salaires_verses_le',
+    label: 'Salaires versés',
+    attente: 'Salaires à verser',
+    montant: 'aVerser',
+  },
+  {
+    key: 'cotisations_provisionnees_le',
+    label: 'Cotisations de côté',
+    attente: 'Cotisations à provisionner',
+    montant: 'cotisations',
+  },
+]
+
+/**
+ * Où en est le dossier dans le circuit de l'argent.
+ * @returns {{faites: string[], etape: object|null, index: number}}
+ *          `etape` vaut null quand tout est fait.
+ */
+export function etatArgent(dossier = {}) {
+  const faites = ETAPES_ARGENT.filter((e) => dossier[e.key]).map((e) => e.key)
+  const index = ETAPES_ARGENT.findIndex((e) => !dossier[e.key])
+  return { faites, index, etape: index === -1 ? null : ETAPES_ARGENT[index] }
 }
 
 /**

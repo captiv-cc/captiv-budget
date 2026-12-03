@@ -38,7 +38,7 @@ import { notify } from '../../lib/notify'
 import { fmtEur } from '../../lib/cotisations'
 import { fetchOrgContacts } from '../../lib/crew'
 import {
-  UNITES_TAUX, TYPES_OEUVRE, TYPES_FRAIS,
+  UNITES_TAUX, TYPES_FRAIS,
   TAUX_HEURES_SUP, TAUX_AUTRES_MAJOREES,
   computeEmbauche, buildJours, suggestHeuresSup, lundiDeLaSemaine,
   heuresFromHoraires, natureForDate, feriesSet, nomEmbauche, estAPourvoir,
@@ -91,7 +91,6 @@ export default function EmbaucheModal({
     poste_france_travail: embauche?.poste_france_travail || '',
     libelle_poste: embauche?.libelle_poste || '',
     statut_categoriel: embauche?.statut_categoriel || '',
-    type_oeuvre: embauche?.type_oeuvre || null,
     taux: embauche?.taux ?? 0,
     unite_taux: embauche?.unite_taux || 'jour_8h',
     coef_vente: embauche?.coef_vente ?? null,
@@ -601,24 +600,10 @@ export default function EmbaucheModal({
                 </Champ>
               </div>
 
-              <div
-                className={`grid grid-cols-1 gap-3 mt-3 ${
-                  convention === '2642' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-                }`}
-              >
-                {/* Fiction / flux ne structure que la grille de la 2642. */}
-                {convention === '2642' && (
-                  <Champ label="Type d’œuvre">
-                    <SearchSelect
-                      value={form.type_oeuvre || ''}
-                      options={TYPES_OEUVRE.map((t) => ({ value: t.key, label: t.label }))}
-                      onChange={(v) => set('type_oeuvre', v || null)}
-                      placeholder="Non précisé"
-                      allowCreate={false}
-                      style={selectStyle}
-                    />
-                  </Champ>
-                )}
+              {/* Pas de champ « type d’œuvre » : les pastilles ci-dessous
+                  montrent le minimum de chaque type, le choisir deux fois
+                  n’apportait rien. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                 <Champ label="Rémunération">
                   <Nombre value={form.taux} onChange={(v) => set('taux', v ?? 0)} step="1" />
                 </Champ>
@@ -638,16 +623,9 @@ export default function EmbaucheModal({
                 poste={form.poste_france_travail}
                 convention={convention}
                 unite={form.unite_taux}
-                typeOeuvre={form.type_oeuvre}
                 taux={form.taux}
                 params={params}
-                onPick={({ montant, typeOeuvre }) =>
-                  setForm((f) => ({
-                    ...f,
-                    taux: montant,
-                    type_oeuvre: typeOeuvre ?? f.type_oeuvre,
-                  }))
-                }
+                onPick={({ montant }) => set('taux', montant)}
               />
             </div>
 

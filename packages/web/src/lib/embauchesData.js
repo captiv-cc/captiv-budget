@@ -351,7 +351,6 @@ export async function duplicateEmbauche(embauche) {
     poste_france_travail: embauche.poste_france_travail || null,
     libelle_poste: embauche.libelle_poste || null,
     statut_categoriel: embauche.statut_categoriel || null,
-    type_oeuvre: embauche.type_oeuvre || null,
     taux: Number(embauche.taux) || 0,
     unite_taux: embauche.unite_taux || 'jour_8h',
     coef_vente: embauche.coef_vente ?? null,

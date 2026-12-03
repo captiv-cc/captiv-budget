@@ -44,6 +44,7 @@ export default function ParamsModal({ orgId, parConvention, onClose, onSaved }) 
         nuit_debut: form.nuit_debut,
         nuit_fin: form.nuit_fin,
         taux_charges_estime: Number(form.taux_charges_estime) || 0,
+        taux_cotisations_salariales: Number(form.taux_cotisations_salariales) || 0,
         coef_vente_defaut: Number(form.coef_vente_defaut) || 0,
         frais_dossier_facture_defaut: Number(form.frais_dossier_facture_defaut) || 0,
         frais_dossier_cout_defaut: Number(form.frais_dossier_cout_defaut) || 0,
@@ -191,6 +192,15 @@ export default function ParamsModal({ orgId, parConvention, onClose, onSaved }) 
                 <Pourcent
                   value={form.taux_charges_estime}
                   onChange={(v) => set('taux_charges_estime', v)}
+                />
+              </Champ>
+              <Champ
+                label="Part salariale"
+                aide="Ce qui sépare le brut du net. Sert au net estimé tant que le bulletin n’est pas saisi."
+              >
+                <Pourcent
+                  value={form.taux_cotisations_salariales}
+                  onChange={(v) => set('taux_cotisations_salariales', v)}
                 />
               </Champ>
               <Champ label="Frais de dossier facturés">

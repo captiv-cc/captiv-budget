@@ -18,6 +18,8 @@ import {
   suggestHeuresSup,
   nomEmbauche,
   etatContrat,
+  etatArgent,
+  ETAPES_ARGENT,
   bornesMois,
   DEFAULT_PARAMS,
   conventionKey,
@@ -680,5 +682,105 @@ describe('paramètres par convention', () => {
     const p = paramsPourConvention({}, '3252')
     expect(p._defaut).toBe(true)
     expect(p.maj_dimanche).toBe(_DP.maj_dimanche)
+  })
+})
+
+// ─── Net, cotisations et circuit de l'argent ────────────────────────────────
+
+describe('computeEmbauche — net et cotisations', () => {
+  const jours = [{ date_jour: '2026-03-02', heures: 8, nature: 'normal' }]
+  const embauche = { taux: 200, unite_taux: 'jour_8h', frais_dossier_actif: false }
+
+  it('estime le net depuis la part salariale, en le signalant', () => {
+    const r = computeEmbauche({ embauche, jours })
+    // 200 € le jour de 8 h, un jour : assiette 200 €.
+    expect(r.assiette).toBe(200)
+    expect(r.net.estEstimation).toBe(true)
+    expect(r.net.montant).toBe(154) // 200 × (1 - 0,23)
+    expect(r.net.aVerser).toBe(154)
+  })
+
+  it('préfère le net du bulletin quand il est saisi', () => {
+    const r = computeEmbauche({
+      embauche,
+      jours,
+      cout: { net_reel_mm: 148.2, cout_reel_mm: 330 },
+    })
+    expect(r.net.estEstimation).toBe(false)
+    expect(r.net.montant).toBe(148.2)
+    // Les cotisations sont ce qui reste du coût employeur après le virement.
+    expect(r.cout.cotisations).toBe(181.8)
+    expect(r.net.aVerser + r.cout.cotisations).toBe(r.cout.employeur)
+  })
+
+  it('verse les frais non soumis avec le net, sans les charger', () => {
+    const r = computeEmbauche({
+      embauche,
+      jours,
+      frais: [{ montant: 30, nombre: 2, soumis_cotisations: false }],
+      cout: { net_reel_mm: 154, cout_reel_mm: 390 },
+    })
+    expect(r.fraisNonSoumis).toBe(60)
+    expect(r.net.aVerser).toBe(214) // 154 + 60
+    expect(r.cout.cotisations).toBe(176) // 390 - 214
+  })
+
+  it('laisse les cotisations à null quand le coût n’est pas servi', () => {
+    const r = computeEmbauche({ embauche, jours })
+    expect(r.cout).toBeNull()
+    // Le net reste calculable : il ne dépend pas de la ligne de coût.
+    expect(r.net.montant).toBe(154)
+  })
+
+  it('agrège le net et marque le total comme estimé si une ligne l’est', () => {
+    const avecBulletin = computeEmbauche({
+      embauche,
+      jours,
+      cout: { net_reel_mm: 150, cout_reel_mm: 330 },
+    })
+    const sansBulletin = computeEmbauche({ embauche, jours, cout: { cout_reel_mm: 330 } })
+
+    const deuxBulletins = totauxEmbauches([avecBulletin, avecBulletin])
+    expect(deuxBulletins.aVerser).toBe(300)
+    expect(deuxBulletins.netEstime).toBe(false)
+    expect(deuxBulletins.cotisations).toBe(360)
+
+    const melange = totauxEmbauches([avecBulletin, sansBulletin])
+    expect(melange.netEstime).toBe(true)
+  })
+
+  it('ne totalise pas les cotisations si une ligne de coût manque', () => {
+    const servi = computeEmbauche({ embauche, jours, cout: { cout_reel_mm: 330 } })
+    const nonServi = computeEmbauche({ embauche, jours })
+    expect(totauxEmbauches([servi, nonServi]).cotisations).toBeNull()
+  })
+})
+
+describe('etatArgent', () => {
+  it('propose la première étape d’un dossier vierge', () => {
+    const { etape, index, faites } = etatArgent({})
+    expect(index).toBe(0)
+    expect(faites).toEqual([])
+    expect(etape.key).toBe('facture_envoyee_le')
+  })
+
+  it('avance à l’étape suivante dès qu’une date est posée', () => {
+    const { etape, faites } = etatArgent({ facture_envoyee_le: '2026-03-10' })
+    expect(faites).toEqual(['facture_envoyee_le'])
+    expect(etape.attente).toBe('À encaisser')
+  })
+
+  it('rend null quand le circuit est bouclé', () => {
+    const complet = Object.fromEntries(ETAPES_ARGENT.map((e) => [e.key, '2026-03-10']))
+    expect(etatArgent(complet).etape).toBeNull()
+    expect(etatArgent(complet).index).toBe(-1)
+  })
+
+  it('reprend l’ordre du circuit même si une étape est sautée', () => {
+    // Provisionner avant d’encaisser est un choix, pas une erreur : l’étape
+    // proposée reste la première qui manque.
+    const d = { facture_envoyee_le: '2026-03-10', cotisations_provisionnees_le: '2026-03-12' }
+    expect(etatArgent(d).etape.key).toBe('facture_payee_le')
+    expect(etatArgent(d).faites).toHaveLength(2)
   })
 })

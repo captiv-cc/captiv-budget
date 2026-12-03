@@ -5,7 +5,13 @@
 // Movinmotion propose les minima du poste au moment où on le choisit ; la
 // première version se contentait d'alerter après coup, et seulement si le
 // type d'œuvre était déjà renseigné. On montre maintenant tout ce que la
-// grille publie, et cliquer un montant renseigne le taux ET le type d'œuvre.
+// grille publie, et un clic renseigne le taux.
+//
+// Le type d'œuvre n'est plus un champ de la fiche (03/12) : le dire une fois
+// pour voir le minimum correspondant, alors que les trois sont affichés côte
+// à côte, était un clic pour rien. Du coup l'alerte ne compare plus à UN
+// plancher mais aux trois : sous le plus bas elle est rouge, entre deux elle
+// nomme ce qui n'est pas couvert.
 //
 // Deux grilles, deux formes :
 //   · 2642 : `minimas_convention`, un montant par type d'œuvre (fiction,
@@ -61,15 +67,7 @@ function Puce({ actif, titre, montant, sous, onClick }) {
   )
 }
 
-export default function MinimaPoste({
-  poste,
-  convention,
-  unite,
-  typeOeuvre,
-  taux,
-  params,
-  onPick,
-}) {
+export default function MinimaPoste({ poste, convention, unite, taux, params, onPick }) {
   const cle = conventionKey(convention)
   const [grille, setGrille] = useState(null)
   const [chargement, setChargement] = useState(false)
@@ -142,17 +140,16 @@ export default function MinimaPoste({
       }))
   }, [grille, cle, unite, params, uniteLabel])
 
-  // Le plancher opposable : celui du type d'œuvre retenu, sans la variante
-  // spécialisée (qui ne s'impose qu'aux postes concernés). Sans type d'œuvre,
-  // le plus bas de la grille, seul à valoir dans tous les cas.
-  const plancher = useMemo(() => {
-    if (propositions.length === 0) return null
-    const candidats = typeOeuvre
-      ? propositions.filter((p) => p.typeOeuvre === typeOeuvre && !p.specialise)
-      : propositions
-    const pool = candidats.length ? candidats : propositions
-    return pool.reduce((min, p) => (p.montant < min.montant ? p : min), pool[0])
-  }, [propositions, typeOeuvre])
+  // On raisonne sur les minima non spécialisés : la variante « spécialisé »
+  // ne s'impose qu'aux postes concernés, l'opposer à tout le monde ferait
+  // une alerte fausse.
+  const paliers = useMemo(() => {
+    const sansVariante = propositions.filter((p) => !p.specialise)
+    const pool = sansVariante.length ? sansVariante : propositions
+    if (pool.length === 0) return null
+    const trie = [...pool].sort((a, b) => a.montant - b.montant)
+    return { plancher: trie[0], plafond: trie[trie.length - 1], tous: trie }
+  }, [propositions])
 
   if (!poste || chargement) return null
 
@@ -165,7 +162,11 @@ export default function MinimaPoste({
     )
   }
 
-  const sousMinimum = Number(taux) > 0 && plancher && Number(taux) < plancher.montant
+  const saisi = Number(taux)
+  // Ce que le taux saisi ne couvre pas. Vide = il tient toute la grille.
+  const decouverts = saisi > 0 && paliers ? paliers.tous.filter((p) => saisi < p.montant) : []
+  const sousTout = paliers && saisi > 0 && saisi < paliers.plancher.montant
+  const alerte = sousTout ? 'var(--red)' : decouverts.length ? 'var(--amber)' : null
 
   return (
     <div className="mt-2">
@@ -178,28 +179,34 @@ export default function MinimaPoste({
         {propositions.map((p) => (
           <Puce
             key={p.id}
-            actif={p.typeOeuvre != null && p.typeOeuvre === typeOeuvre}
+            // Surligne le montant retenu : sans type d'œuvre à comparer,
+            // c'est le taux saisi qui dit quelle pastille a servi.
+            actif={saisi > 0 && Math.abs(p.montant - saisi) < 0.005}
             titre={p.titre}
             montant={p.montant}
             sous={p.sous}
-            onClick={() => onPick?.({ montant: p.montant, typeOeuvre: p.typeOeuvre })}
+            onClick={() => onPick?.({ montant: p.montant })}
           />
         ))}
       </div>
 
-      {Number(taux) > 0 && (
+      {saisi > 0 && paliers && (
         <p
           className="flex items-center gap-1.5 text-[11px] mt-1.5"
-          style={{ color: sousMinimum ? 'var(--red)' : 'var(--txt-3)' }}
+          style={{ color: alerte || 'var(--txt-3)' }}
         >
-          {sousMinimum ? (
+          {alerte ? (
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           ) : (
             <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--green)' }} />
           )}
-          {sousMinimum
-            ? `Le taux saisi est sous le minimum ${plancher.titre.toLowerCase()} (${fmtEur(plancher.montant)}).`
-            : 'Le taux saisi tient le minimum conventionnel.'}
+          {sousTout
+            ? `Le taux saisi est sous tous les minima de la grille, le plus bas étant ${fmtEur(paliers.plancher.montant)}.`
+            : decouverts.length
+              ? `Sous le minimum ${decouverts.map((p) => `${p.titre.toLowerCase()} (${fmtEur(p.montant)})`).join(', ')}.`
+              : paliers.tous.length > 1
+                ? 'Le taux saisi tient tous les minima de la grille.'
+                : 'Le taux saisi tient le minimum conventionnel.'}
         </p>
       )}
     </div>
