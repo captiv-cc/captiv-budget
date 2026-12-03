@@ -747,6 +747,12 @@ describe('computeEmbauche — net et cotisations', () => {
 
     const melange = totauxEmbauches([avecBulletin, sansBulletin])
     expect(melange.netEstime).toBe(true)
+
+    // Le coût relevé des deux côtés : le total des cotisations n'est pas,
+    // lui, une estimation.
+    expect(deuxBulletins.coutEstime).toBe(false)
+    const sansCoutReleve = computeEmbauche({ embauche, jours, cout: {} })
+    expect(totauxEmbauches([sansCoutReleve]).coutEstime).toBe(true)
   })
 
   it('ne totalise pas les cotisations si une ligne de coût manque', () => {

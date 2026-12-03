@@ -310,6 +310,49 @@ export async function listEmbauchesPeriode(orgId, debutISO, finISO) {
   return { embauches, dossiers }
 }
 
+/**
+ * Dossiers dont le circuit de l'argent n'est pas bouclé, et leurs embauches.
+ * Sert l'onglet Argent : ce qu'il reste à encaisser, à verser, à provisionner.
+ *
+ * Les brouillons et les archives sont hors circuit : rien n'est facturé sur
+ * un brouillon, et un dossier archivé est soldé.
+ */
+export async function fetchArgent(orgId) {
+  if (!orgId) return []
+
+  const { data: dossiers, error } = await supabase
+    .from('embauche_dossiers')
+    .select(DOSSIER_SELECT)
+    .eq('org_id', orgId)
+    .in('statut', ['en_cours', 'termine'])
+    .is('cotisations_provisionnees_le', null)
+    .order('date_debut', { ascending: true, nullsFirst: false })
+  if (error) {
+    console.error('[embauches] fetchArgent dossiers:', error)
+    return []
+  }
+  if (!dossiers?.length) return []
+
+  const ids = dossiers.map((d) => d.id)
+  let rows = []
+  try {
+    // Tri sur la clé primaire : l'ordre doit être stable d'une page à
+    // l'autre, sinon une ligne peut passer entre deux requêtes.
+    rows = await lireToutesLesPages(() =>
+      supabase.from('embauches').select(EMBAUCHE_SELECT).in('dossier_id', ids).order('id'),
+    )
+  } catch (err) {
+    console.error('[embauches] fetchArgent embauches:', err)
+    return []
+  }
+
+  const parDossier = new Map(ids.map((id) => [id, []]))
+  for (const row of rows) {
+    parDossier.get(row.dossier_id)?.push(normalizeEmbauche(row))
+  }
+  return dossiers.map((dossier) => ({ dossier, embauches: parDossier.get(dossier.id) || [] }))
+}
+
 export async function createEmbauche(payload) {
   const { data, error } = await supabase
     .from('embauches')

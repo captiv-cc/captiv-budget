@@ -2,9 +2,16 @@
 // Embauches — vue d'ensemble du suivi des contrats d'intermittence
 // ════════════════════════════════════════════════════════════════════════════
 //
-// Entrée réservée aux admins (garde de route). Deux angles :
-//   · Ce mois-ci : les embauches de la période, tous dossiers confondus
+// Entrée réservée aux admins (garde de route). Trois angles :
+//   · Ce mois-ci : ce qui attend quelque chose, qui travaille quand, et une
+//     ligne par dossier. Plus un tableur par dossier : c'était le récap d'un
+//     dossier en moins complet, puisque seules les lignes ayant un jour dans
+//     le mois y apparaissaient (retour d'usage du 03/12).
 //   · Dossiers   : la liste, portage comme suivi interne
+//   · Argent     : le circuit facture → encaissement → nets → cotisations
+//
+// Le bandeau d'en-tête porte les montants qui attendent : c'est la seule
+// « notification » du module, lue en arrivant, sans réglage ni e-mail.
 //
 // Cf. docs/CHANTIER_EMBAUCHES.md.
 // ════════════════════════════════════════════════════════════════════════════
@@ -18,16 +25,22 @@ import { useAuth } from '../contexts/AuthContext'
 import DossierModal from '../features/embauches/DossierModal'
 import DossierView from '../features/embauches/DossierView'
 import ParamsModal from '../features/embauches/ParamsModal'
-import EmbauchesTable from '../features/embauches/EmbauchesTable'
+import ATraiter from '../features/embauches/ATraiter'
+import BandeJours from '../features/embauches/BandeJours'
+import VueArgent from '../features/embauches/VueArgent'
+import { calculerArgent, grouperParEtape } from '../features/embauches/argent'
+import { notify } from '../lib/notify'
 import { fmtEur } from '../lib/cotisations'
 import {
   computeEmbauche, totauxEmbauches, bornesMois, paramsPourConvention,
   MODES, STATUTS_DOSSIER,
 } from '../lib/embauches'
 import {
+  fetchArgent,
   fetchParamsParConvention,
   listDossiers,
   listEmbauchesPeriode,
+  updateDossier,
 } from '../lib/embauchesData'
 
 const MOIS = [
@@ -53,6 +66,89 @@ function Stat({ label, valeur, sous, couleur }) {
         </p>
       )}
     </div>
+  )
+}
+
+// ─── Une ligne par dossier, pas un tableur ──────────────────────────────────
+
+function LigneDossier({ dossier, lignes, onOuvrir }) {
+  const totaux = useMemo(() => totauxEmbauches(lignes.map((l) => l.calc)), [lignes])
+  const signes = lignes.filter((l) => l.embauche.contrat_signe).length
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOuvrir(dossier)}
+      className="w-full flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-left"
+      style={{ borderTop: '1px solid var(--brd-sub)' }}
+    >
+      <div className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: 'var(--txt)' }}>
+          <FolderOpen className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--txt-3)' }} />
+          <span className="truncate">{dossier.nom}</span>
+        </span>
+        <span className="block text-[11px] truncate mt-0.5" style={{ color: 'var(--txt-3)' }}>
+          {dossier.client?.nom || 'Suivi interne'}
+          {` · ${lignes.length} embauche${lignes.length > 1 ? 's' : ''}`}
+          {` · ${totaux.totalJours} jour${totaux.totalJours > 1 ? 's' : ''}`}
+        </span>
+      </div>
+
+      <span
+        className="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
+        style={{
+          background: signes === lignes.length ? 'rgba(0,200,117,.12)' : 'var(--bg-elev)',
+          color: signes === lignes.length ? 'var(--green)' : 'var(--txt-3)',
+        }}
+      >
+        {signes}/{lignes.length} signé{lignes.length > 1 ? 's' : ''}
+      </span>
+
+      <span className="text-right tabular-nums shrink-0" style={{ minWidth: 86 }}>
+        <span className="block text-[10px]" style={{ color: 'var(--txt-3)' }}>
+          Brut
+        </span>
+        <span className="block text-xs font-medium" style={{ color: 'var(--txt)' }}>
+          {fmtEur(totaux.brutTotal)}
+        </span>
+      </span>
+
+      <span className="text-right tabular-nums shrink-0" style={{ minWidth: 86 }}>
+        <span className="block text-[10px]" style={{ color: 'var(--txt-3)' }}>
+          Facturé
+        </span>
+        <span className="block text-xs font-medium" style={{ color: 'var(--txt)' }}>
+          {totaux.facture == null ? '—' : fmtEur(totaux.facture)}
+        </span>
+      </span>
+
+      <span className="text-right tabular-nums shrink-0" style={{ minWidth: 86 }}>
+        <span className="block text-[10px]" style={{ color: 'var(--txt-3)' }}>
+          Marge
+        </span>
+        <span
+          className="block text-xs font-semibold"
+          style={{
+            color:
+              totaux.marge == null
+                ? 'var(--txt-3)'
+                : totaux.marge >= 0
+                  ? 'var(--green)'
+                  : 'var(--red)',
+          }}
+        >
+          {totaux.marge == null ? '—' : fmtEur(totaux.marge)}
+          {totaux.margePct != null && (
+            <span className="font-normal" style={{ color: 'var(--txt-3)' }}>
+              {' '}
+              {totaux.margePct} %
+            </span>
+          )}
+        </span>
+      </span>
+
+      <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--txt-3)' }} />
+    </button>
   )
 }
 
@@ -85,24 +181,18 @@ function VueMois({ orgId, paramsParConvention, onOuvrirDossier }) {
     }
   }, [orgId, bornes])
 
-  const parDossier = useMemo(() => {
+  // Une ligne calculée par embauche, avec son dossier : tous les blocs de la
+  // page lisent cette liste, chacun sous son angle.
+  const lignes = useMemo(() => {
     const index = new Map(donnees.dossiers.map((d) => [d.id, d]))
-    const groupes = new Map()
-    for (const e of donnees.embauches) {
-      if (!groupes.has(e.dossier_id)) {
-        groupes.set(e.dossier_id, { dossier: index.get(e.dossier_id), embauches: [] })
-      }
-      groupes.get(e.dossier_id).embauches.push(e)
-    }
-    return [...groupes.values()].filter((g) => g.dossier)
-  }, [donnees])
-
-  const totaux = useMemo(() => {
-    const calcs = []
-    for (const { dossier, embauches } of parDossier) {
-      for (const e of embauches) {
-        calcs.push(
-          computeEmbauche({
+    return donnees.embauches
+      .filter((e) => index.has(e.dossier_id))
+      .map((e) => {
+        const dossier = index.get(e.dossier_id)
+        return {
+          embauche: e,
+          dossier,
+          calc: computeEmbauche({
             embauche: e,
             jours: e.jours,
             majorations: e.majorations,
@@ -111,11 +201,25 @@ function VueMois({ orgId, paramsParConvention, onOuvrirDossier }) {
             params: paramsPourConvention(paramsParConvention, dossier?.convention),
             cout: e.cout,
           }),
-        )
-      }
+        }
+      })
+  }, [donnees, paramsParConvention])
+
+  const parDossier = useMemo(() => {
+    const groupes = new Map()
+    for (const l of lignes) {
+      if (!groupes.has(l.dossier.id)) groupes.set(l.dossier.id, { dossier: l.dossier, lignes: [] })
+      groupes.get(l.dossier.id).lignes.push(l)
     }
-    return totauxEmbauches(calcs)
-  }, [parDossier, paramsParConvention])
+    return [...groupes.values()]
+  }, [lignes])
+
+  const totaux = useMemo(() => totauxEmbauches(lignes.map((l) => l.calc)), [lignes])
+
+  const feriesExtra = useMemo(
+    () => paramsPourConvention(paramsParConvention, null)?.feries_extra || [],
+    [paramsParConvention],
+  )
 
   // Un contrat à cheval sur deux mois compte ici pour sa totalité : les
   // majorations et les frais ne portent pas de date, les proratiser
@@ -212,28 +316,36 @@ function VueMois({ orgId, paramsParConvention, onOuvrirDossier }) {
           </p>
         </div>
       ) : (
-        parDossier.map(({ dossier, embauches }) => (
-          <div key={dossier.id} className="space-y-2">
-            <button
-              type="button"
-              onClick={() => onOuvrirDossier(dossier)}
-              className="flex items-center gap-2 text-sm font-semibold hover:underline"
-              style={{ color: 'var(--txt)' }}
+        <>
+          <ATraiter lignes={lignes} onOuvrirDossier={onOuvrirDossier} />
+
+          <div
+            className="rounded-xl overflow-hidden"
+            style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
+          >
+            <p
+              className="px-3 py-2 text-[10px] uppercase tracking-wide"
+              style={{ color: 'var(--txt-3)' }}
             >
-              <FolderOpen className="w-4 h-4" style={{ color: 'var(--txt-3)' }} />
-              {dossier.nom}
-              <span className="text-[11px] font-normal" style={{ color: 'var(--txt-3)' }}>
-                {embauches.length} embauche{embauches.length > 1 ? 's' : ''}
-              </span>
-            </button>
-            <EmbauchesTable
-              embauches={embauches}
-              dossier={dossier}
-              params={paramsPourConvention(paramsParConvention, dossier?.convention)}
-              lecture
-            />
+              Dossiers du mois
+            </p>
+            {parDossier.map(({ dossier, lignes: l }) => (
+              <LigneDossier
+                key={dossier.id}
+                dossier={dossier}
+                lignes={l}
+                onOuvrir={onOuvrirDossier}
+              />
+            ))}
           </div>
-        ))
+
+          <BandeJours
+            lignes={lignes}
+            bornes={bornes}
+            feriesExtra={feriesExtra}
+            onOuvrirDossier={onOuvrirDossier}
+          />
+        </>
       )}
     </div>
   )
@@ -312,6 +424,7 @@ export default function Embauches() {
 
   const [vue, setVue] = useState('mois')
   const [dossiers, setDossiers] = useState([])
+  const [argent, setArgent] = useState([])
   const [chargement, setChargement] = useState(true)
   const [paramsParConvention, setParamsParConvention] = useState(null)
   const [reglages, setReglages] = useState(false)
@@ -321,9 +434,14 @@ export default function Embauches() {
   const charger = useCallback(async () => {
     if (!orgId) return
     setChargement(true)
-    const [p, d] = await Promise.all([fetchParamsParConvention(orgId), listDossiers(orgId)])
+    const [p, d, a] = await Promise.all([
+      fetchParamsParConvention(orgId),
+      listDossiers(orgId),
+      fetchArgent(orgId),
+    ])
     setParamsParConvention(p)
     setDossiers(d)
+    setArgent(a)
     setChargement(false)
   }, [orgId])
 
@@ -331,8 +449,34 @@ export default function Embauches() {
     charger()
   }, [charger])
 
+  const resume = useMemo(
+    () => grouperParEtape(calculerArgent(argent, paramsParConvention)),
+    [argent, paramsParConvention],
+  )
+
   function ouvrirDossier(d) {
     setOuvert(d)
+  }
+
+  /** Pose ou retire la date d'une étape du circuit. */
+  async function marquerEtape(dossier, cle, valeur) {
+    // Optimiste : le bandeau et la liste doivent répondre au clic.
+    setArgent((prev) =>
+      prev.map((l) =>
+        l.dossier.id === dossier.id
+          ? { ...l, dossier: { ...l.dossier, [cle]: valeur } }
+          : l,
+      ),
+    )
+    try {
+      await updateDossier(dossier.id, { [cle]: valeur })
+      // Un circuit bouclé sort de la liste : il faut la relire.
+      if (cle === 'cotisations_provisionnees_le' && valeur) charger()
+    } catch (err) {
+      console.error('[embauches] marquerEtape:', err)
+      notify.error('Enregistrement : ' + (err?.message || err))
+      charger()
+    }
   }
 
   return (
@@ -379,6 +523,31 @@ export default function Embauches() {
         )}
       </div>
 
+      {/* Ce qui attend de l'argent, visible sans un clic */}
+      {!ouvert && resume.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          {resume.map(({ etape, lignes, total }) => (
+            <button
+              key={etape.key}
+              type="button"
+              onClick={() => setVue('argent')}
+              className="px-3 py-1.5 rounded-xl text-left"
+              style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
+            >
+              <span className="block text-[10px]" style={{ color: 'var(--txt-3)' }}>
+                {etape.attente}
+                <span className="ml-1 tabular-nums">
+                  ({lignes.length})
+                </span>
+              </span>
+              <span className="block text-sm font-bold tabular-nums" style={{ color: 'var(--txt)' }}>
+                {total == null ? '—' : fmtEur(total)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {ouvert ? (
         <DossierView
           dossier={ouvert}
@@ -399,6 +568,7 @@ export default function Embauches() {
             {[
               { key: 'mois', label: 'Ce mois-ci' },
               { key: 'dossiers', label: `Dossiers${dossiers.length ? ` (${dossiers.length})` : ''}` },
+              { key: 'argent', label: 'Argent' },
             ].map((t) => (
               <button
                 key={t.key}
@@ -416,19 +586,30 @@ export default function Embauches() {
             ))}
           </div>
 
-          {vue === 'mois' ? (
+          {vue === 'mois' &&
             paramsParConvention && (
               <VueMois
                 orgId={orgId}
                 paramsParConvention={paramsParConvention}
                 onOuvrirDossier={ouvrirDossier}
               />
-            )
-          ) : (
+            )}
+
+          {vue === 'dossiers' && (
             <ListeDossiers
               dossiers={dossiers}
               chargement={chargement}
               onOuvrir={ouvrirDossier}
+            />
+          )}
+
+          {vue === 'argent' && (
+            <VueArgent
+              donnees={argent}
+              chargement={chargement}
+              paramsParConvention={paramsParConvention}
+              onOuvrirDossier={ouvrirDossier}
+              onEtape={marquerEtape}
             />
           )}
         </>

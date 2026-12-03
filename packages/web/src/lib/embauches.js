@@ -600,6 +600,7 @@ export function totauxEmbauches(resultats = []) {
     facture: 0,
     aVerser: 0,
     netEstime: false,
+    coutEstime: false,
     cout: null,
     cotisations: null,
     marge: null,
@@ -627,6 +628,7 @@ export function totauxEmbauches(resultats = []) {
     else {
       cout += num(r.cout.montant)
       cotisations += num(r.cout.cotisations)
+      if (r.cout.estEstimation) base.coutEstime = true
     }
   }
 
