@@ -69,7 +69,9 @@ const STORAGE_KEY = 'captiv:project-sidenav-collapsed'
 const GROUPS = [
   { label: 'Aperçu', keys: ['projet'] },
   { label: 'Commercial', keys: ['devis', 'factures'] },
-  { label: 'Production', keys: ['equipe', 'logistique', 'deroule', 'planning', 'production', 'musiques', 'moodboard', 'livrables', 'contenus', 'materiel', 'plans'] },
+  // `embauches` suit `equipe` : un dossier d'embauches reprend l'équipe du
+  // projet, c'est là qu'on y pense.
+  { label: 'Production', keys: ['equipe', 'embauches', 'logistique', 'deroule', 'planning', 'production', 'musiques', 'moodboard', 'livrables', 'contenus', 'materiel', 'plans'] },
   { label: 'Analyse', keys: ['budget', 'dashboard'] },
   { label: 'Admin', keys: ['access'] },
 ]

@@ -49,7 +49,19 @@ function Stat({ label, valeur, sous, couleur }) {
   )
 }
 
-export default function DossierView({ dossier, params, orgId, onRetour, onDossierChange }) {
+export default function DossierView({
+  dossier,
+  params,
+  orgId,
+  onRetour,
+  onDossierChange,
+  // Depuis l'onglet d'un projet : pas de flèche de retour (la sidebar
+  // projet sert de retour), et lecture seule quand le droit d'écrire
+  // manque sur l'outil. Les écritures seraient de toute façon refusées
+  // par la RLS, mais un tableur qui se laisse éditer pour rien ment.
+  retour = true,
+  lecture = false,
+}) {
   const [embauches, setEmbauches] = useState([])
   const [chargement, setChargement] = useState(true)
   const [fiche, setFiche] = useState(null) // { embauche } ou { embauche: null } = création
@@ -237,15 +249,17 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
       {/* En-tête */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onRetour}
-            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
-            style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
-            aria-label="Retour aux dossiers"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+          {retour && (
+            <button
+              type="button"
+              onClick={onRetour}
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+              style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
+              aria-label="Retour aux dossiers"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           <div className="min-w-0">
             <h2 className="text-lg font-bold truncate" style={{ color: 'var(--txt)' }}>
               {dossier.nom}
@@ -293,7 +307,7 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
         </div>
 
         <div className="flex items-center gap-2">
-          {dossier.project_id && (
+          {dossier.project_id && !lecture && (
             <button
               type="button"
               onClick={reprendreEquipe}
@@ -324,24 +338,28 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
             )}
             Récap PDF
           </button>
-          <button
-            type="button"
-            onClick={() => setReglages(true)}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5"
-            style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
-          >
-            <Settings2 className="w-3.5 h-3.5" />
-            Réglages
-          </button>
-          <button
-            type="button"
-            onClick={() => setFiche({ embauche: null })}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-            style={{ background: 'var(--blue)', color: '#fff' }}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Embauche
-          </button>
+          {!lecture && (
+            <>
+              <button
+                type="button"
+                onClick={() => setReglages(true)}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5"
+                style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
+              >
+                <Settings2 className="w-3.5 h-3.5" />
+                Réglages
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiche({ embauche: null })}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                style={{ background: 'var(--blue)', color: '#fff' }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Embauche
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -384,13 +402,14 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
           embauches={embauches}
           dossier={dossier}
           params={params}
+          lecture={lecture}
           onEdit={(e) => setFiche({ embauche: e })}
-          onDelete={supprimer}
-          onDuplicate={dupliquer}
-          onPatch={patcher}
-          onPatchMany={patcherPlusieurs}
-          onNouvelle={() => setFiche({ embauche: null })}
-          onSetJours={reglerJours}
+          onDelete={lecture ? null : supprimer}
+          onDuplicate={lecture ? null : dupliquer}
+          onPatch={lecture ? null : patcher}
+          onPatchMany={lecture ? null : patcherPlusieurs}
+          onNouvelle={lecture ? null : () => setFiche({ embauche: null })}
+          onSetJours={lecture ? null : reglerJours}
         />
       )}
 

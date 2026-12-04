@@ -14,6 +14,7 @@ import DayPicker from '../../components/DayPicker'
 import { supabase } from '../../lib/supabase'
 import { notify } from '../../lib/notify'
 import { CONVENTIONS, MODES, STATUTS_DOSSIER, conventionKey } from '../../lib/embauches'
+import { extractPeriodes, hasAnyRange } from '../../lib/projectPeriodes'
 import { createDossier, updateDossier } from '../../lib/embauchesData'
 import { Champ, Txt } from './ui'
 import { inputStyle, selectStyle } from './styles'
@@ -23,26 +24,57 @@ import { inputStyle, selectStyle } from './styles'
 const URL_FRANCE_TRAVAIL =
   'https://authentification-pro.francetravail.fr/connexion/XUI/?realm=/employeur&goto=https://authentification-pro.francetravail.fr/connexion/oauth2/employeur/authorize?realm%3D/employeur%26response_type%3Dcode%26client_id%3DENT_PO018-PORTAILENTREPRISE_C2356069E9D1E79CA924378153CFBBFB4D4416B1F99D41A2940BFDB66C5319DB%26scope%3Dopenid%2520profile%2520email%2520application_ENT_PO018-PORTAILENTREPRISE%2520rechercheProfil%2520logW%26redirect_uri%3Dhttps://pro.francetravail.fr/accueil/auth/auth.html%26state%3D0gI6Lp5iD4HNArBWU1dl8g%26nonce%3DhUBEf9CQ2aZj0C3nGbMZaw#login/'
 
-export default function DossierModal({ dossier = null, orgId, projectId = null, onClose, onSaved }) {
+/**
+ * Bornes d'un projet pour un dossier d'embauches : la prépa et le tournage,
+ * d'un bout à l'autre. Les livraisons et deadlines ne concernent personne
+ * qu'on embauche, elles sont laissées de côté.
+ */
+function bornesProjet(projet) {
+  if (!projet) return { debut: null, fin: null }
+  const periodes = extractPeriodes(projet.metadata)
+  const ranges = ['prepa', 'tournage']
+    .map((k) => periodes[k])
+    .filter(hasAnyRange)
+    .flatMap((p) => p.ranges)
+  if (ranges.length === 0) return { debut: null, fin: null }
+  return {
+    debut: ranges.reduce((min, r) => (r.start < min ? r.start : min), ranges[0].start),
+    fin: ranges.reduce((max, r) => (r.end > max ? r.end : max), ranges[0].end),
+  }
+}
+
+export default function DossierModal({
+  dossier = null,
+  orgId,
+  projectId = null,
+  // Créé depuis l'onglet d'un projet : le projet est connu, donc son nom,
+  // son client et ses dates aussi. Les retaper n'apprendrait rien.
+  projet = null,
+  onClose,
+  onSaved,
+}) {
   const creation = !dossier?.id
 
-  const [form, setForm] = useState(() => ({
-    nom: dossier?.nom || '',
-    mode: dossier?.mode || null, // pas de défaut : choix explicite
-    coef_vente: dossier?.coef_vente ?? 0.8,
-    client_id: dossier?.client_id || null,
-    project_id: dossier?.project_id || projectId || null,
-    convention: conventionKey(dossier?.convention) || '2642',
-    type_projet: dossier?.type_projet || '',
-    numero_objet: dossier?.numero_objet || '',
-    bon_commande: dossier?.bon_commande || '',
-    lieu: dossier?.lieu || '',
-    resume: dossier?.resume || '',
-    statut: dossier?.statut || 'en_cours',
-    date_debut: dossier?.date_debut || null,
-    date_fin: dossier?.date_fin || null,
-    notes: dossier?.notes || '',
-  }))
+  const [form, setForm] = useState(() => {
+    const bornes = creation ? bornesProjet(projet) : { debut: null, fin: null }
+    return {
+      nom: dossier?.nom || projet?.title || '',
+      mode: dossier?.mode || null, // pas de défaut : choix explicite
+      coef_vente: dossier?.coef_vente ?? 0.8,
+      client_id: dossier?.client_id || projet?.client_id || null,
+      project_id: dossier?.project_id || projectId || null,
+      convention: conventionKey(dossier?.convention) || '2642',
+      type_projet: dossier?.type_projet || '',
+      numero_objet: dossier?.numero_objet || '',
+      bon_commande: dossier?.bon_commande || '',
+      lieu: dossier?.lieu || '',
+      resume: dossier?.resume || '',
+      statut: dossier?.statut || 'en_cours',
+      date_debut: dossier?.date_debut || bornes.debut,
+      date_fin: dossier?.date_fin || bornes.fin,
+      notes: dossier?.notes || '',
+    }
+  })
   const [clients, setClients] = useState([])
   const [projets, setProjets] = useState([])
   const [saving, setSaving] = useState(false)
@@ -165,7 +197,10 @@ export default function DossierModal({ dossier = null, orgId, projectId = null, 
 
           {/* Mode de facturation */}
           <div>
-            <span className="block text-[11px] font-medium mb-1.5" style={{ color: 'var(--txt-3)' }}>
+            <span
+              className="block text-[11px] font-medium mb-1.5"
+              style={{ color: 'var(--txt-3)' }}
+            >
               Mode de facturation
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -259,10 +294,7 @@ export default function DossierModal({ dossier = null, orgId, projectId = null, 
             </Champ>
           </div>
 
-          <div
-            className="pt-3"
-            style={{ borderTop: '1px solid var(--brd-sub)' }}
-          >
+          <div className="pt-3" style={{ borderTop: '1px solid var(--brd-sub)' }}>
             <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--txt-3)' }}>
               Informations Movinmotion
             </p>
@@ -353,10 +385,7 @@ export default function DossierModal({ dossier = null, orgId, projectId = null, 
           </div>
 
           {form.project_id && (
-            <p
-              className="flex items-center gap-1.5 text-[11px]"
-              style={{ color: 'var(--txt-3)' }}
-            >
+            <p className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--txt-3)' }}>
               <Link2 className="w-3.5 h-3.5" />
               Ce dossier apparaîtra dans l’onglet Embauches du projet.
             </p>

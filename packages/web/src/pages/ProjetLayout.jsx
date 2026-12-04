@@ -50,6 +50,7 @@ import {
   Clapperboard,
   CheckSquare,
   Package,
+  FileSignature,
   Map,
   Shield,
   Menu,
@@ -170,6 +171,17 @@ const ALL_TABS = [
     path: 'materiel',
     finance: false,
     outil: 'materiel',
+  },
+  {
+    // L'onglet projet des embauches : gardé par la clé outil, donc ouvrable
+    // à un chargé de gestion sociale. La page globale /embauches, elle,
+    // reste admin (elle montre le coût réel de tous les dossiers).
+    key: 'embauches',
+    label: 'Embauches',
+    icon: FileSignature,
+    path: 'embauches',
+    finance: false,
+    outil: 'embauches',
   },
   {
     key: 'plans',

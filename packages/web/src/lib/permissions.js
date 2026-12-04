@@ -64,6 +64,9 @@ export const OUTILS = {
   // Sera remplacé par LOGISTIQUE V1/V2/V3 (calendrier complet, hébergements
   // partagés, transports avec tracking…). Cf. 20260512_logistique_v0_schema.sql.
   LOGISTIQUE_V0: 'logistique_v0',
+  // EMBAUCHES (2026-11-23) — onglet projet du suivi d'intermittence. La page
+  // globale /embauches reste gardée par le rôle admin, pas par cette clé.
+  EMBAUCHES: 'embauches',
 }
 
 // ─── Actions ────────────────────────────────────────────────────────────────

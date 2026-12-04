@@ -66,6 +66,7 @@ import MoodboardTab from './pages/tabs/MoodboardTab'
 import FeedbackPage from './pages/FeedbackPage'
 import LivrablesTab from './pages/tabs/LivrablesTab'
 import MaterielTab from './pages/tabs/MaterielTab'
+import EmbauchesTab from './pages/tabs/EmbauchesTab'
 import PlansTab from './pages/tabs/PlansTab'
 import AccessTab from './pages/tabs/AccessTab'
 
@@ -347,6 +348,7 @@ function AppRoutes() {
           <Route path="moodboard" element={<MoodboardTab />} />
           <Route path="livrables" element={<LivrablesTab />} />
           <Route path="materiel" element={<MaterielTab />} />
+          <Route path="embauches" element={<EmbauchesTab />} />
           <Route path="plans" element={<PlansTab />} />
           <Route path="budget" element={<BudgetReelTab />} />
           <Route path="factures" element={<FacturesTab />} />
