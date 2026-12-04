@@ -23,7 +23,6 @@ import autoTable from 'jspdf-autotable'
 import { loadImageAsJpeg, computeLogoBox } from '../../lib/pdfImageLoader'
 import { pickOrgLogo } from '../../lib/branding'
 import {
-  MODES,
   TYPES_FRAIS,
   UNITES_TAUX,
   computeEmbauche,
@@ -54,6 +53,13 @@ function eur(v) {
   if (v == null || Number.isNaN(Number(v))) return '—'
   const [ent, dec] = Number(v).toFixed(2).split('.')
   return `${ent.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${dec} €`
+}
+
+/** Heures en clair : « 8 », « 7,5 », rien quand c'est zéro. */
+function nombre(v) {
+  const n = Number(v)
+  if (!n) return ''
+  return String(Math.round(n * 100) / 100).replace('.', ',')
 }
 
 const jj = (iso) => (iso ? iso.slice(8, 10) : '')
@@ -185,7 +191,7 @@ function drawHeader(doc, { dossier, bannerImage }) {
   doc.setFont('WS', 'normal')
   doc.setFontSize(7.5)
   doc.setTextColor(...C.gray)
-  doc.text('Personnel intermittent · à joindre à la facture', PW - M, 18, { align: 'right' })
+  doc.text('Personnel intermittent', PW - M, 18, { align: 'right' })
 
   doc.setFontSize(7)
   doc.text(
@@ -303,8 +309,13 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
       cout: modeFraisReels ? e.cout : null,
     }),
     dates: (e.jours || []).map((j) => j.date_jour).sort(),
+    heuresParJour: new Map((e.jours || []).map((j) => [j.date_jour, Number(j.heures) || 0])),
   }))
   const totaux = totauxEmbauches(lignes.map((l) => l.calc))
+  const fraisDossier = (calc) =>
+    modeFraisReels ? (calc.cout?.fraisDossier ?? 0) : calc.fraisDossierFacture
+  const totalFraisDossier =
+    Math.round(lignes.reduce((s2, l) => s2 + (fraisDossier(l.calc) || 0), 0) * 100) / 100
 
   const toutesDates = lignes.flatMap((l) => l.dates).sort()
   const periode = toutesDates.length
@@ -316,19 +327,17 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
     { label: 'Dossier', value: dossier?.nom },
     { label: 'Client', value: dossier?.client?.nom || 'Suivi interne' },
     { label: 'Projet', value: dossier?.project?.nom || '—' },
-    { label: 'Bon de commande', value: dossier?.bon_commande || '—' },
+    {
+      // Bon de commande et numéro d'objet désignent la même chose selon le
+      // client : une seule ligne, celle qui est renseignée.
+      label: 'Référence',
+      value: [dossier?.bon_commande, dossier?.numero_objet].filter(Boolean).join(' · ') || '—',
+    },
     {
       label: 'Période',
       value: periode ? `${jjmm(periode.debut)} - ${jjmm(periode.fin)}` : '—',
     },
     { label: 'Convention', value: conventionLabel(dossier?.convention) || '—' },
-    { label: 'N° d’objet', value: dossier?.numero_objet || '—' },
-    {
-      label: 'Facturation',
-      value: modeFraisReels
-        ? MODES.find((m) => m.key === 'frais_reels').label
-        : `Portage · coefficient ${Math.round((dossier?.coef_vente ?? 0) * 100)} %`,
-    },
   ]
   let y = drawInfos(doc, 36, infos) + 4
 
@@ -347,7 +356,8 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
         'Dates travaillées',
         'Brut',
         'Majorations',
-        'Frais',
+        { content: 'Frais\nprofessionnels', styles: { fontSize: 6.5 } },
+        { content: 'Frais de\ndossier', styles: { fontSize: 6.5 } },
         modeFraisReels ? 'Refacturé' : 'Facturé',
       ],
     ],
@@ -365,7 +375,7 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
         e.libelle_poste || e.poste_france_travail || '—',
         { content: `${eur(e.taux)}\n${unite}`, styles: { halign: 'right', fontSize: 7 } },
         { content: calc.totalJours || '—', styles: { halign: 'center' } },
-        { content: calc.totalHeures || '—', styles: { halign: 'right' } },
+        { content: nombre(calc.totalHeures) || '—', styles: { halign: 'right' } },
         { content: compacterDates(dates) || '—', styles: { fontSize: 7 } },
         { content: eur(calc.brut), styles: { halign: 'right' } },
         {
@@ -380,6 +390,10 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
           styles: { halign: 'right' },
         },
         {
+          content: fraisDossier(calc) ? eur(fraisDossier(calc)) : '—',
+          styles: { halign: 'right' },
+        },
+        {
           content: calc.facture == null ? '—' : eur(calc.facture),
           styles: { halign: 'right', fontStyle: 'bold' },
         },
@@ -389,11 +403,12 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
       [
         { content: `Total · ${lignes.length} embauche${lignes.length > 1 ? 's' : ''}`, colSpan: 3 },
         { content: totaux.totalJours, styles: { halign: 'center' } },
-        { content: totaux.totalHeures, styles: { halign: 'right' } },
+        { content: nombre(totaux.totalHeures), styles: { halign: 'right' } },
         '',
         { content: eur(totaux.brut), styles: { halign: 'right' } },
         { content: eur(totaux.majorations), styles: { halign: 'right' } },
         { content: eur(totaux.frais), styles: { halign: 'right' } },
+        { content: eur(totalFraisDossier), styles: { halign: 'right' } },
         {
           content: totaux.facture == null ? '—' : eur(totaux.facture),
           styles: { halign: 'right' },
@@ -407,34 +422,37 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
       fontSize: 8,
     },
     columnStyles: {
-      0: { cellWidth: 40 },
-      1: { cellWidth: 38 },
-      2: { cellWidth: 20 },
+      0: { cellWidth: 38 },
+      1: { cellWidth: 34 },
+      2: { cellWidth: 18 },
       3: { cellWidth: 15 },
       4: { cellWidth: 14 },
-      5: { cellWidth: 48 },
-      6: { cellWidth: 24 },
-      7: { cellWidth: 24 },
-      8: { cellWidth: 20 },
-      9: { cellWidth: 26 },
+      5: { cellWidth: 34 },
+      6: { cellWidth: 22 },
+      7: { cellWidth: 22 },
+      8: { cellWidth: 26 },
+      9: { cellWidth: 20 },
+      10: { cellWidth: 26 },
     },
     didDrawPage: redraw,
   })
   y = (doc.lastAutoTable?.finalY || y) + 4
 
-  // Le détail du calcul, pour que la facture soit vérifiable sans nous
-  // appeler. Le coefficient est contractuel : il n'apprend rien au client.
-  doc.setFont('WS', 'normal')
-  doc.setFontSize(6.5)
-  doc.setTextColor(...C.gray)
-  doc.text(
-    modeFraisReels
-      ? 'Montants refacturés au coût réel employeur, frais professionnels et frais de dossier compris.'
-      : `Facturé = (brut + majorations + frais soumis à cotisations) × ${(1 + (dossier?.coef_vente ?? 0)).toFixed(2).replace('.', ',')}, plus les frais non soumis et les frais de dossier.`,
-    M,
-    y,
-  )
-  y += 8
+  // En frais réels, dire sur quoi porte la refacturation évite une question.
+  // En portage, rien : la note disait le coefficient, que le bandeau ne dit
+  // plus (retour du 04/12).
+  if (modeFraisReels) {
+    doc.setFont('WS', 'normal')
+    doc.setFontSize(6.5)
+    doc.setTextColor(...C.gray)
+    doc.text(
+      'Montants refacturés au coût réel employeur, frais professionnels et frais de dossier compris.',
+      M,
+      y,
+    )
+    y += 4
+  }
+  y += 4
 
   // ── Présence par jour ─────────────────────────────────────────────────────
   // Au-delà d'un mois la grille devient illisible : la colonne « Dates
@@ -459,7 +477,7 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
 
     const LARGEUR_NOM = 60
     const largeurJour = Math.min(
-      12,
+      16,
       (doc.internal.pageSize.getWidth() - 2 * M - LARGEUR_NOM) / jours.length,
     )
     const stylesJours = {}
@@ -480,16 +498,32 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
       alternateRowStyles: {},
       styles: { ...TABLE_BASE.styles, fontSize: 7, cellPadding: 1.2 },
       head: [['', ...jours.map((j) => `${jj(j)}\n${LETTRES_JOUR[(new Date(`${j}T00:00:00`).getDay() + 6) % 7]}`)]],
-      body: lignes.map(({ embauche: e, dates }) => {
-        const presents = new Set(dates)
-        return [
-          {
-            content: nomEmbauche(e),
-            styles: { halign: 'left', fontSize: 7, cellWidth: LARGEUR_NOM },
-          },
-          ...jours.map((j) => (presents.has(j) ? '•' : '')),
-        ]
-      }),
+      body: lignes.map(({ embauche: e, heuresParJour }) => [
+        {
+          content: nomEmbauche(e),
+          styles: { halign: 'left', fontSize: 7, cellWidth: LARGEUR_NOM },
+        },
+        // Les heures plutôt qu'une pastille : c'est ce que le client vérifie,
+        // et une journée de 4 h ne se devine pas d'un point.
+        ...jours.map((j) => nombre(heuresParJour.get(j))),
+      ]),
+      foot: [
+        [
+          { content: 'Total heures', styles: { halign: 'left' } },
+          ...jours.map((j) =>
+            nombre(
+              lignes.reduce((s2, l) => s2 + (l.heuresParJour.get(j) || 0), 0),
+            ),
+          ),
+        ],
+      ],
+      footStyles: {
+        fillColor: C.header,
+        textColor: C.white,
+        fontStyle: 'bold',
+        fontSize: 7,
+        halign: 'center',
+      },
       columnStyles: { 0: { cellWidth: LARGEUR_NOM }, ...stylesJours },
       didDrawPage: redraw,
     })
@@ -508,6 +542,8 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
       y = 36
     }
     y = sectionTitle(doc, y, 'Frais professionnels')
+    // Une colonne de tirets sur toute la largeur ne dit rien : elle saute.
+    const avecDetail = fraisLignes.some(({ frais: f }) => Boolean(f.libelle))
     const totalFrais = fraisLignes.reduce(
       (s, { frais: f }) => s + Number(f.montant || 0) * Number(f.nombre ?? 1),
       0,
@@ -515,11 +551,20 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
     autoTable(doc, {
       ...TABLE_BASE,
       startY: y,
-      head: [['Intermittent', 'Nature', 'Détail', 'Nombre', 'Montant unitaire', 'Total']],
+      head: [
+        [
+          'Intermittent',
+          'Nature',
+          ...(avecDetail ? ['Détail'] : []),
+          'Nombre',
+          'Montant unitaire',
+          'Total',
+        ],
+      ],
       body: fraisLignes.map(({ embauche: e, frais: f }) => [
         nomEmbauche(e),
         TYPES_FRAIS.find((t) => t.key === f.type)?.label || f.type,
-        f.libelle || '—',
+        ...(avecDetail ? [f.libelle || '—'] : []),
         { content: Number(f.nombre ?? 1), styles: { halign: 'center' } },
         { content: eur(f.montant), styles: { halign: 'right' } },
         {
@@ -529,18 +574,26 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
       ]),
       foot: [
         [
-          { content: 'Total', colSpan: 5 },
+          { content: 'Total', colSpan: avecDetail ? 5 : 4 },
           { content: eur(totalFrais), styles: { halign: 'right' } },
         ],
       ],
       footStyles: { fillColor: C.header, textColor: C.white, fontStyle: 'bold', fontSize: 8 },
-      columnStyles: {
-        0: { cellWidth: 55 },
-        1: { cellWidth: 40 },
-        3: { cellWidth: 18 },
-        4: { cellWidth: 28 },
-        5: { cellWidth: 26 },
-      },
+      columnStyles: avecDetail
+        ? {
+            0: { cellWidth: 55 },
+            1: { cellWidth: 40 },
+            3: { cellWidth: 18 },
+            4: { cellWidth: 28 },
+            5: { cellWidth: 26 },
+          }
+        : {
+            0: { cellWidth: 80 },
+            1: { cellWidth: 60 },
+            2: { cellWidth: 25 },
+            3: { cellWidth: 40 },
+            4: { cellWidth: 36 },
+          },
       didDrawPage: redraw,
     })
   }
