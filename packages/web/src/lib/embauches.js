@@ -740,26 +740,44 @@ export const ETAPES_ARGENT = [
   {
     key: 'facture_envoyee_le',
     label: 'Facture envoyée',
+    court: 'Facture',
     attente: 'Facture à envoyer',
+    action: 'Facture envoyée',
     // Quel montant regarder à cette étape.
     montant: 'facture',
   },
   {
     key: 'facture_payee_le',
     label: 'Facture payée',
+    court: 'Encaissement',
     attente: 'À encaisser',
+    action: 'Client a payé',
     montant: 'facture',
   },
   {
     key: 'salaires_verses_le',
     label: 'Salaires versés',
+    court: 'Nets versés',
     attente: 'Salaires à verser',
+    action: 'Nets versés',
     montant: 'aVerser',
   },
   {
     key: 'cotisations_provisionnees_le',
-    label: 'Cotisations de côté',
+    label: 'Cotisations mises de côté',
+    court: 'Cotisations de côté',
     attente: 'Cotisations à provisionner',
+    action: 'Cotisations de côté',
+    montant: 'cotisations',
+  },
+  {
+    // Mettre de côté n'est pas payer : l'argent dort jusqu'au prélèvement
+    // des organismes, et le dossier n'est soldé qu'après.
+    key: 'cotisations_prelevees_le',
+    label: 'Cotisations prélevées',
+    court: 'Prélèvement',
+    attente: 'Prélèvement à venir',
+    action: 'Organismes ont prélevé',
     montant: 'cotisations',
   },
 ]

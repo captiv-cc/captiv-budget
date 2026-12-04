@@ -10,7 +10,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { inputStyle } from './styles'
 
 /** Bloc de formulaire : un titre, une aide, une action à droite. */
@@ -142,6 +142,33 @@ export function Jalon({ actif, onToggle, label, disabled = false }) {
         {actif ? '✓' : ''}
       </span>
       {label}
+    </button>
+  )
+}
+
+/**
+ * Case à cocher du tableur. La case native rendait trois carrés gris
+ * différents selon le navigateur et refusait la couleur de l'app.
+ */
+export function Case({ actif, onChange, label, partiel = false }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={actif}
+      aria-label={label}
+      onClick={onChange}
+      className="w-4 h-4 rounded-[5px] flex items-center justify-center shrink-0"
+      style={{
+        background: actif ? 'var(--blue)' : 'var(--bg-elev)',
+        border: `1px solid ${actif ? 'var(--blue)' : 'var(--brd)'}`,
+      }}
+    >
+      {actif ? (
+        <Check className="w-3 h-3" style={{ color: '#fff' }} />
+      ) : partiel ? (
+        <span style={{ width: 7, height: 2, borderRadius: 1, background: 'var(--txt-3)' }} />
+      ) : null}
     </button>
   )
 }

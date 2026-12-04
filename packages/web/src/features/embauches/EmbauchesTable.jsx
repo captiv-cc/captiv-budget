@@ -11,8 +11,9 @@
 // (retour d'usage du 03/12) :
 //   · le clavier : Entrée valide et descend, Tab passe à droite, taper sur
 //     une cellule l'ouvre directement ;
-//   · une ligne de création en bas : on ajoute six personnes sans ouvrir
-//     une seule fiche ;
+//   · un bouton d'ajout au pied du tableau, là où se termine la lecture ;
+//     la saisie elle-même reste dans la fiche, parce que le poste et le taux
+//     se cherchent dans la grille de la convention (retour du 04/12) ;
 //   · la sélection multiple, pour appliquer les mêmes jours ou le même
 //     avancement de contrat à toute une équipe ;
 //   · la cellule Jours ouvre le calendrier sur place ;
@@ -31,6 +32,7 @@ import { useMemo, useRef, useState } from 'react'
 import {
   Pencil, Trash2, Copy, AlertCircle, ChevronUp, ChevronDown, Plus, X, CalendarDays,
 } from 'lucide-react'
+import { Case } from './ui'
 import useColumnWidths from '../../hooks/useColumnWidths'
 import ColumnResizer from '../../components/table/ColumnResizer'
 import Tooltip from '../../components/Tooltip'
@@ -233,102 +235,6 @@ function ChampCellule({ valeur, depart, type, align, onCommit, onDeplacer }) {
   )
 }
 
-/** Ligne de création : nom, poste, taux, Entrée. */
-function LigneCreation({ montrerCout, onCreate }) {
-  const [form, setForm] = useState({ nom: '', poste: '', taux: '' })
-  const [occupe, setOccupe] = useState(false)
-  const premier = useRef(null)
-
-  const vide = !form.nom.trim() && !form.poste.trim()
-
-  async function creer() {
-    if (vide || occupe) return
-    setOccupe(true)
-    try {
-      await onCreate({
-        nom: form.nom.trim(),
-        libelle_poste: form.poste.trim(),
-        taux: Number(form.taux) || 0,
-      })
-      setForm({ nom: '', poste: '', taux: '' })
-      premier.current?.focus()
-    } finally {
-      setOccupe(false)
-    }
-  }
-
-  const style = {
-    background: 'var(--bg-elev)',
-    border: '1px solid var(--brd)',
-    color: 'var(--txt)',
-  }
-
-  function surTouche(e) {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      creer()
-    }
-  }
-
-  return (
-    <tr style={{ borderTop: '1px dashed var(--brd)' }}>
-      <td className="px-2 py-1.5" />
-      <td className="px-2 py-1.5">
-        <input
-          ref={premier}
-          value={form.nom}
-          onChange={(e) => setForm((f) => ({ ...f, nom: e.target.value }))}
-          onKeyDown={surTouche}
-          placeholder="Nom, ou rien si le poste est à pourvoir"
-          className="w-full px-1.5 py-0.5 rounded text-xs outline-none"
-          style={style}
-        />
-      </td>
-      <td className="px-2 py-1.5">
-        <input
-          value={form.poste}
-          onChange={(e) => setForm((f) => ({ ...f, poste: e.target.value }))}
-          onKeyDown={surTouche}
-          placeholder="Poste"
-          className="w-full px-1.5 py-0.5 rounded text-xs outline-none"
-          style={style}
-        />
-      </td>
-      <td className="px-2 py-1.5">
-        <input
-          type="number"
-          value={form.taux}
-          onChange={(e) => setForm((f) => ({ ...f, taux: e.target.value }))}
-          onKeyDown={surTouche}
-          placeholder="Taux"
-          className="w-full px-1.5 py-0.5 rounded text-xs text-right outline-none tabular-nums"
-          style={style}
-        />
-      </td>
-      <td className="px-2 py-1.5" colSpan={montrerCout ? 10 : 8}>
-        <span className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
-          Entrée pour ajouter la ligne. Les jours se cliquent ensuite dans la
-          colonne Jours.
-        </span>
-      </td>
-      <td className="px-2 py-1.5">
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={creer}
-            disabled={vide || occupe}
-            className="w-6 h-6 rounded flex items-center justify-center disabled:opacity-30"
-            style={{ background: vide ? 'transparent' : 'var(--blue)', color: vide ? 'var(--txt-3)' : '#fff' }}
-            aria-label="Ajouter l’embauche"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </td>
-    </tr>
-  )
-}
-
 export default function EmbauchesTable({
   embauches = [],
   dossier,
@@ -338,7 +244,7 @@ export default function EmbauchesTable({
   onDuplicate,
   onPatch,
   onPatchMany,
-  onCreate,
+  onNouvelle,
   onSetJours,
   lecture = false,
 }) {
@@ -483,10 +389,16 @@ export default function EmbauchesTable({
         <p className="text-sm mb-3" style={{ color: 'var(--txt-3)' }}>
           Aucune embauche dans ce dossier.
         </p>
-        {onCreate && (
-          <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-            Ajoute une ligne avec le bouton Embauche, ou reprends l’équipe du projet.
-          </p>
+        {onNouvelle && (
+          <button
+            type="button"
+            onClick={onNouvelle}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+            style={{ background: 'var(--blue)', color: '#fff' }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Ajouter une embauche
+          </button>
         )}
       </div>
     )
@@ -494,91 +406,99 @@ export default function EmbauchesTable({
 
   return (
     <div className="space-y-2">
-      {/* Barre de sélection, sinon filtres rapides */}
-      {selection.length > 0 ? (
-        <div
-          className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl"
-          style={{ background: 'var(--blue-bg)', border: '1px solid var(--blue)' }}
-        >
-          <span className="text-xs font-semibold" style={{ color: 'var(--blue)' }}>
-            {selection.length} ligne{selection.length > 1 ? 's' : ''}
-          </span>
-          {onSetJours && (
-            <button
-              type="button"
-              onClick={ouvrirJoursSelection}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5"
-              style={{ background: 'var(--bg-surf)', color: 'var(--txt-2)' }}
+      {/* Une seule barre, à hauteur fixe : si elle apparaissait au premier
+          clic, la page gagnerait une barre de défilement et tout se
+          décalerait sous le curseur. */}
+      {(selectionnables || FILTRES.some((f) => comptes[f.key] > 0)) && (
+        <div className="flex items-center" style={{ minHeight: 34 }}>
+          {selection.length > 0 ? (
+            <div
+              className="flex flex-wrap items-center gap-2 w-full px-3 rounded-xl"
+              style={{
+                minHeight: 34,
+                background: 'var(--blue-bg)',
+                border: '1px solid var(--blue)',
+              }}
             >
-              <CalendarDays className="w-3.5 h-3.5" />
-              Mêmes jours
-            </button>
-          )}
-          {onPatchMany && (
-            <>
-              <button
-                type="button"
-                onClick={() => onPatchMany(selection, { infos_recues: true, contrat_fait: true })}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium"
-                style={{ background: 'var(--bg-surf)', color: 'var(--txt-2)' }}
-              >
-                Contrat fait
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onPatchMany(selection, {
-                    infos_recues: true,
-                    contrat_fait: true,
-                    contrat_signe: true,
-                  })
-                }
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium"
-                style={{ background: 'var(--bg-surf)', color: 'var(--txt-2)' }}
-              >
-                Signé
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setSelection([])}
-            className="ml-auto px-2 py-1 rounded-lg text-[11px] flex items-center gap-1"
-            style={{ color: 'var(--blue)' }}
-          >
-            <X className="w-3.5 h-3.5" />
-            Annuler
-          </button>
-        </div>
-      ) : (
-        FILTRES.some((f) => comptes[f.key] > 0) && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {FILTRES.filter((f) => comptes[f.key] > 0).map((f) => {
-              const on = filtres.includes(f.key)
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => basculerFiltre(f.key)}
-                  className="px-2 py-1 rounded-lg text-[11px] font-medium"
-                  style={{
-                    background: on ? 'var(--blue-bg)' : 'var(--bg-elev)',
-                    color: on ? 'var(--blue)' : 'var(--txt-3)',
-                    border: `1px solid ${on ? 'var(--blue)' : 'transparent'}`,
-                  }}
-                >
-                  {f.label}
-                  <span className="ml-1 tabular-nums opacity-70">{comptes[f.key]}</span>
-                </button>
-              )
-            })}
-            {filtres.length > 0 && (
-              <span className="text-[11px] ml-1" style={{ color: 'var(--txt-3)' }}>
-                {lignes.length} sur {toutes.length}
+              <span className="text-xs font-semibold" style={{ color: 'var(--blue)' }}>
+                {selection.length} ligne{selection.length > 1 ? 's' : ''}
               </span>
-            )}
-          </div>
-        )
+              {onSetJours && (
+                <button
+                  type="button"
+                  onClick={ouvrirJoursSelection}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5"
+                  style={{ background: 'var(--bg-surf)', color: 'var(--txt-2)' }}
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  Mêmes jours
+                </button>
+              )}
+              {onPatchMany && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onPatchMany(selection, { infos_recues: true, contrat_fait: true })}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-medium"
+                    style={{ background: 'var(--bg-surf)', color: 'var(--txt-2)' }}
+                  >
+                    Contrat fait
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPatchMany(selection, {
+                        infos_recues: true,
+                        contrat_fait: true,
+                        contrat_signe: true,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-medium"
+                    style={{ background: 'var(--bg-surf)', color: 'var(--txt-2)' }}
+                  >
+                    Signé
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelection([])}
+                className="ml-auto px-2 py-1 rounded-lg text-[11px] flex items-center gap-1"
+                style={{ color: 'var(--blue)' }}
+              >
+                <X className="w-3.5 h-3.5" />
+                Annuler
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {FILTRES.filter((f) => comptes[f.key] > 0).map((f) => {
+                const on = filtres.includes(f.key)
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => basculerFiltre(f.key)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium"
+                    style={{
+                      background: on ? 'var(--blue-bg)' : 'var(--bg-elev)',
+                      color: on ? 'var(--blue)' : 'var(--txt-3)',
+                      border: `1px solid ${on ? 'var(--blue)' : 'transparent'}`,
+                    }}
+                  >
+                    {f.label}
+                    <span className="ml-1 tabular-nums opacity-70">{comptes[f.key]}</span>
+                  </button>
+                )
+              })}
+              {filtres.length > 0 && (
+                <span className="text-[11px] ml-1" style={{ color: 'var(--txt-3)' }}>
+                  {lignes.length} sur {toutes.length}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <div
@@ -660,14 +580,15 @@ export default function EmbauchesTable({
               <tr style={{ borderBottom: '1px solid var(--brd)' }}>
                 <th className="px-2 py-2">
                   {selectionnables && (
-                    <input
-                      type="checkbox"
-                      checked={selection.length > 0 && selection.length === lignes.length}
-                      onChange={(e) =>
-                        setSelection(e.target.checked ? lignes.map((l) => l.embauche.id) : [])
+                    <Case
+                      actif={selection.length > 0 && selection.length === lignes.length}
+                      partiel={selection.length > 0}
+                      onChange={() =>
+                        setSelection(
+                          selection.length === lignes.length ? [] : lignes.map((l) => l.embauche.id),
+                        )
                       }
-                      aria-label="Tout sélectionner"
-                      style={{ accentColor: 'var(--blue)' }}
+                      label="Tout sélectionner"
                     />
                   )}
                 </th>
@@ -714,12 +635,10 @@ export default function EmbauchesTable({
                   >
                     <td className="px-2 py-1.5">
                       {selectionnables && (
-                        <input
-                          type="checkbox"
-                          checked={choisie}
+                        <Case
+                          actif={choisie}
                           onChange={() => basculerSelection(e.id)}
-                          aria-label={`Sélectionner ${nomEmbauche(e)}`}
-                          style={{ accentColor: 'var(--blue)' }}
+                          label={`Sélectionner ${nomEmbauche(e)}`}
                         />
                       )}
                     </td>
@@ -908,8 +827,20 @@ export default function EmbauchesTable({
                 )
               })}
 
-              {onCreate && filtres.length === 0 && (
-                <LigneCreation montrerCout={montrerCout} onCreate={onCreate} />
+              {onNouvelle && (
+                <tr style={{ borderTop: '1px dashed var(--brd)' }}>
+                  <td colSpan={montrerCout ? 15 : 13} className="px-2 py-1.5">
+                    <button
+                      type="button"
+                      onClick={onNouvelle}
+                      className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium"
+                      style={{ color: 'var(--txt-3)' }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Ajouter une embauche
+                    </button>
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>

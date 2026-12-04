@@ -471,7 +471,7 @@ export default function Embauches() {
     try {
       await updateDossier(dossier.id, { [cle]: valeur })
       // Un circuit bouclé sort de la liste : il faut la relire.
-      if (cle === 'cotisations_provisionnees_le' && valeur) charger()
+      if (cle === 'cotisations_prelevees_le' && valeur) charger()
     } catch (err) {
       console.error('[embauches] marquerEtape:', err)
       notify.error('Enregistrement : ' + (err?.message || err))

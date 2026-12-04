@@ -6,9 +6,13 @@
 // personne sur deux dossiers le même jour. Jusqu'ici rien ne le voyait, et
 // ça ne se découvrait que le matin du tournage.
 //
-// Une ligne par intermittent, une case par jour du mois. Rouge = deux
-// dossiers le même jour. Les postes à pourvoir n'ont pas de ligne : il n'y a
-// personne dessus, donc rien à chevaucher.
+// Une ligne par intermittent, une case par jour. Rouge = deux dossiers le
+// même jour.
+//
+// Deux lignes ne fusionnent que si elles désignent la MÊME fiche annuaire
+// (04/12) : regrouper par nom faisait disparaître les lignes nommées à la
+// main, deux « RENFORT 1 » n'étant pas la même personne. Les postes à
+// pourvoir ont leur ligne aussi : un trou dans le planning se voit.
 // ════════════════════════════════════════════════════════════════════════════
 
 import { useMemo } from 'react'
@@ -23,7 +27,7 @@ function datesEntre(debutISO, finISO) {
   const [ya, ma, da] = debutISO.split('-').map(Number)
   const fin = finISO
   const curseur = new Date(ya, ma - 1, da)
-  for (let garde = 0; garde < 40; garde++) {
+  for (let garde = 0; garde < 400; garde++) {
     const iso = `${curseur.getFullYear()}-${pad(curseur.getMonth() + 1)}-${pad(curseur.getDate())}`
     if (iso > fin) break
     out.push(iso)
@@ -39,20 +43,25 @@ export default function BandeJours({ lignes = [], bornes, feriesExtra = [], onOu
   )
   const feries = useMemo(() => feriesSet(jours, feriesExtra), [jours, feriesExtra])
 
-  const { personnes, aPourvoir, chevauchements } = useMemo(() => {
+  const { personnes, chevauchements } = useMemo(() => {
     const index = new Map()
-    let ouverts = 0
 
     for (const { embauche, dossier } of lignes) {
-      if (estAPourvoir(embauche)) {
-        ouverts++
-        continue
+      // Une même personne peut porter deux lignes : on ne la reconnaît que
+      // par sa fiche annuaire. Sans fiche, chaque ligne reste la sienne.
+      const cle = embauche.contact_id || `ligne:${embauche.id}`
+      if (!index.has(cle)) {
+        index.set(cle, {
+          cle,
+          nom: nomEmbauche(embauche),
+          ouvert: estAPourvoir(embauche),
+          postes: new Set(),
+          jours: new Map(),
+        })
       }
-      // Une même personne peut avoir deux lignes : on la reconnaît par son
-      // contact quand il existe, par son nom sinon.
-      const cle = embauche.contact_id || nomEmbauche(embauche).toLowerCase()
-      if (!index.has(cle)) index.set(cle, { cle, nom: nomEmbauche(embauche), jours: new Map() })
       const fiche = index.get(cle)
+      const poste = embauche.libelle_poste || embauche.poste_france_travail
+      if (poste) fiche.postes.add(poste)
       for (const j of embauche.jours || []) {
         if (j.date_jour < bornes.debut || j.date_jour > bornes.fin) continue
         if (!fiche.jours.has(j.date_jour)) fiche.jours.set(j.date_jour, new Map())
@@ -62,6 +71,7 @@ export default function BandeJours({ lignes = [], bornes, feriesExtra = [], onOu
 
     const liste = [...index.values()]
       .filter((p) => p.jours.size > 0)
+      .map((p) => ({ ...p, poste: [...p.postes].join(' · ') }))
       .sort((a, b) => a.nom.localeCompare(b.nom))
 
     let doubles = 0
@@ -69,12 +79,13 @@ export default function BandeJours({ lignes = [], bornes, feriesExtra = [], onOu
       for (const dossiers of p.jours.values()) if (dossiers.size > 1) doubles++
     }
 
-    return { personnes: liste, aPourvoir: ouverts, chevauchements: doubles }
+    return { personnes: liste, chevauchements: doubles }
   }, [lignes, bornes])
 
   if (personnes.length === 0) return null
 
   const largeurCase = 14
+  const largeurNom = 200
 
   return (
     <div
@@ -95,18 +106,13 @@ export default function BandeJours({ lignes = [], bornes, feriesExtra = [], onOu
             deux dossiers le même jour
           </span>
         )}
-        {aPourvoir > 0 && (
-          <span className="text-[11px] ml-auto" style={{ color: 'var(--txt-3)' }}>
-            {aPourvoir} poste{aPourvoir > 1 ? 's' : ''} à pourvoir, sans ligne ici
-          </span>
-        )}
       </div>
 
       <div className="overflow-x-auto">
-        <div style={{ minWidth: 150 + jours.length * largeurCase }}>
+        <div style={{ minWidth: largeurNom + jours.length * largeurCase }}>
           {/* Numéros des jours */}
           <div className="flex items-end">
-            <div style={{ width: 150 }} />
+            <div style={{ width: largeurNom }} />
             {jours.map((j) => {
               const d = new Date(`${j}T00:00:00`)
               const dimanche = d.getDay() === 0
@@ -132,10 +138,15 @@ export default function BandeJours({ lignes = [], bornes, feriesExtra = [], onOu
             <div key={p.cle} className="flex items-center" style={{ height: 18 }}>
               <div
                 className="text-[11px] truncate pr-2"
-                style={{ width: 150, color: 'var(--txt-2)' }}
-                title={p.nom}
+                style={{ width: largeurNom }}
+                title={p.poste ? `${p.nom} · ${p.poste}` : p.nom}
               >
-                {p.nom}
+                <span style={{ color: p.ouvert ? 'var(--txt-3)' : 'var(--txt-2)', fontStyle: p.ouvert ? 'italic' : 'normal' }}>
+                  {p.nom}
+                </span>
+                {p.poste && (
+                  <span style={{ color: 'var(--txt-3)' }}> · {p.poste}</span>
+                )}
               </div>
               {jours.map((j) => {
                 const dossiers = p.jours.get(j)

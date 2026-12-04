@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import EmbauchesTable from './EmbauchesTable'
+import BandeJours from './BandeJours'
 import EmbaucheModal from './EmbaucheModal'
 import DossierModal from './DossierModal'
 import { confirm } from '../../lib/confirm'
@@ -81,6 +82,19 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
     [embauches, dossier, params],
   )
 
+  // Les lignes avec leur dossier, telles que la bande des jours les lit.
+  const lignesCalculees = useMemo(
+    () => embauches.map((e) => ({ embauche: e, dossier })),
+    [embauches, dossier],
+  )
+
+  // La bande couvre ce qui est réellement travaillé, pas un mois arbitraire.
+  const bandeBornes = useMemo(() => {
+    const dates = embauches.flatMap((e) => (e.jours || []).map((j) => j.date_jour)).sort()
+    if (dates.length === 0) return null
+    return { debut: dates[0], fin: dates[dates.length - 1] }
+  }, [embauches])
+
   async function patcher(id, patch) {
     // Optimiste : le tableur doit répondre au clavier sans attendre le réseau.
     setEmbauches((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)))
@@ -106,17 +120,6 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
     } catch (err) {
       notify.error('Suppression : ' + (err?.message || err))
       charger()
-    }
-  }
-
-  /** Création depuis la ligne du tableur : le minimum, le reste suit. */
-  async function creer(patch) {
-    try {
-      await createEmbauche({ dossier_id: dossier.id, unite_taux: 'jour_8h', ...patch })
-      charger()
-    } catch (err) {
-      console.error('[embauches] creer:', err)
-      notify.error('Création : ' + (err?.message || err))
     }
   }
 
@@ -351,8 +354,16 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
           onDuplicate={dupliquer}
           onPatch={patcher}
           onPatchMany={patcherPlusieurs}
-          onCreate={creer}
+          onNouvelle={() => setFiche({ embauche: null })}
           onSetJours={reglerJours}
+        />
+      )}
+
+      {!chargement && bandeBornes && (
+        <BandeJours
+          lignes={lignesCalculees}
+          bornes={bandeBornes}
+          feriesExtra={params?.feries_extra}
         />
       )}
 

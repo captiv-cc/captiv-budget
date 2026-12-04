@@ -325,7 +325,7 @@ export async function fetchArgent(orgId) {
     .select(DOSSIER_SELECT)
     .eq('org_id', orgId)
     .in('statut', ['en_cours', 'termine'])
-    .is('cotisations_provisionnees_le', null)
+    .is('cotisations_prelevees_le', null)
     .order('date_debut', { ascending: true, nullsFirst: false })
   if (error) {
     console.error('[embauches] fetchArgent dossiers:', error)
