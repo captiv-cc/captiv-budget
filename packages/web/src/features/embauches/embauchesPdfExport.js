@@ -25,6 +25,7 @@ import { pickOrgLogo } from '../../lib/branding'
 import {
   TYPES_FRAIS,
   UNITES_TAUX,
+  coefVente,
   computeEmbauche,
   conventionLabel,
   estAPourvoir,
@@ -60,6 +61,30 @@ function nombre(v) {
   const n = Number(v)
   if (!n) return ''
   return String(Math.round(n * 100) / 100).replace('.', ',')
+}
+
+/** 0.8 -> « 80 % ». */
+function pourcent(v) {
+  return `${String(Math.round(Number(v) * 1000) / 10).replace('.', ',')} %`
+}
+
+// La nature des majorations, pas seulement leur somme : « 16,90 € » tout
+// seul, le client demande de quoi (retour du 04/12). Les heures le disent
+// mieux qu'un montant : c'est ce qu'il peut recouper avec son planning.
+const NATURES_MAJ = [
+  ['dimanche', 'dimanche'],
+  ['ferie', 'férié'],
+  ['nuit', 'nuit'],
+  ['sup', 'sup'],
+  ['autres', 'majorées'],
+]
+
+function detailMajorations(maj) {
+  const h = maj?.heures || {}
+  return NATURES_MAJ.filter(([k]) => Math.abs(h[k] || 0) >= 0.005)
+    .map(([k, label]) => `${nombre(h[k])} h ${label}`)
+    // Une nature par ligne : deux sur la même débordaient de la colonne.
+    .join('\n')
 }
 
 const jj = (iso) => (iso ? iso.slice(8, 10) : '')
@@ -257,6 +282,10 @@ const TABLE_BASE = {
   // Une ligne coupée en deux par le saut de page laissait « réalisateur.rice »
   // tout seul en haut de la page suivante.
   rowPageBreak: 'avoid',
+  // Sans ça, autoTable répète la ligne de total en bas de CHAQUE page : la
+  // première paraissait complète alors qu'une ligne était passée à la
+  // suivante.
+  showFoot: 'lastPage',
   styles: {
     font: 'WS',
     fontSize: 8,
@@ -289,7 +318,16 @@ const TABLE_BASE = {
 export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params, org }) {
   const assets = await loadAssets(org)
   const doc = makeDoc(assets)
-  const redraw = () => drawHeader(doc, { dossier, bannerImage: assets.bannerImage })
+  // L'en-tête se posait deux fois sur chaque page : une fois à la main après
+  // le saut, une fois par le didDrawPage d'autoTable. Même position, donc
+  // invisible, mais le texte sortait doublé.
+  const pagesCoiffees = new Set()
+  const redraw = () => {
+    const n = doc.internal.getCurrentPageInfo().pageNumber
+    if (pagesCoiffees.has(n)) return
+    pagesCoiffees.add(n)
+    drawHeader(doc, { dossier, bannerImage: assets.bannerImage })
+  }
   redraw()
 
   // En portage, `cout: null` : le coût réel et la marge ne sont même pas
@@ -379,8 +417,12 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
         { content: compacterDates(dates) || '—', styles: { fontSize: 7 } },
         { content: eur(calc.brut), styles: { halign: 'right' } },
         {
-          content: calc.majorations.total ? eur(calc.majorations.total) : '—',
-          styles: { halign: 'right' },
+          content: calc.majorations.total
+            ? [eur(calc.majorations.total), detailMajorations(calc.majorations)]
+                .filter(Boolean)
+                .join('\n')
+            : '—',
+          styles: { halign: 'right', fontSize: 7 },
         },
         {
           content:
@@ -423,11 +465,11 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
     },
     columnStyles: {
       0: { cellWidth: 38 },
-      1: { cellWidth: 34 },
+      1: { cellWidth: 38 },
       2: { cellWidth: 18 },
       3: { cellWidth: 15 },
       4: { cellWidth: 14 },
-      5: { cellWidth: 34 },
+      5: { cellWidth: 30 },
       6: { cellWidth: 22 },
       7: { cellWidth: 22 },
       8: { cellWidth: 26 },
@@ -438,21 +480,20 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
   })
   y = (doc.lastAutoTable?.finalY || y) + 4
 
-  // En frais réels, dire sur quoi porte la refacturation évite une question.
-  // En portage, rien : la note disait le coefficient, que le bandeau ne dit
-  // plus (retour du 04/12).
-  if (modeFraisReels) {
-    doc.setFont('WS', 'normal')
-    doc.setFontSize(6.5)
-    doc.setTextColor(...C.gray)
-    doc.text(
-      'Montants refacturés au coût réel employeur, frais professionnels et frais de dossier compris.',
-      M,
-      y,
-    )
-    y += 4
-  }
-  y += 4
+  // Dire comment le montant facturé se construit : le bandeau ne porte plus
+  // le coefficient, la note le porte (demande du 04/12). Le coefficient peut
+  // être forcé ligne à ligne ; s'ils diffèrent, on ne peut pas en citer un.
+  const coefs = [...new Set(lignes.map(({ embauche: e }) => coefVente(e, dossier)))]
+  const note = modeFraisReels
+    ? 'Montants refacturés au coût réel employeur, frais professionnels et frais de dossier compris.'
+    : `Facturé = (brut + majorations + frais soumis à cotisations) + ${
+        coefs.length === 1 ? pourcent(coefs[0]) : 'le coefficient de portage'
+      }, plus les frais non soumis et les frais de dossier.`
+  doc.setFont('WS', 'normal')
+  doc.setFontSize(6.5)
+  doc.setTextColor(...C.gray)
+  doc.text(note, M, y)
+  y += 8
 
   // ── Présence par jour ─────────────────────────────────────────────────────
   // Au-delà d'un mois la grille devient illisible : la colonne « Dates
@@ -461,7 +502,11 @@ export async function exportEmbauchesRecapPDF({ dossier, embauches = [], params,
   if (jours.length > 0 && jours.length <= 31) {
     const feries = feriesSet(jours, params?.feries_extra)
     const PH = doc.internal.pageSize.getHeight()
-    if (y + 19 + 5.2 * lignes.length > PH - 16) {
+    // La grille ne se coupe pas : soit elle tient entière, soit elle passe
+    // page suivante. Mesuré sur un tirage : 17 mm de titre, de période et
+    // d'en-tête, puis 5,3 mm par ligne, total compris.
+    const hautGrille = 17 + 5.3 * (lignes.length + 1)
+    if (y + hautGrille > PH - 16) {
       doc.addPage()
       redraw()
       y = 36

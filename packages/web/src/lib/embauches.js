@@ -449,11 +449,18 @@ export function computeEmbauche({
   // ── Majorations saisies (heures sup + autres heures majorées) ─────────────
   let majSup = 0
   let majAutres = 0
+  let heuresSup = 0
+  let heuresAutres = 0
   for (const m of majorations) {
     const part = (num(m.taux) - 100) / 100
     const montant = num(m.heures) * th * part
-    if (m.kind === 'sup') majSup += montant
-    else majAutres += montant
+    if (m.kind === 'sup') {
+      majSup += montant
+      heuresSup += num(m.heures)
+    } else {
+      majAutres += montant
+      heuresAutres += num(m.heures)
+    }
   }
   majSup = round2(majSup)
   majAutres = round2(majAutres)
@@ -563,6 +570,15 @@ export function computeEmbauche({
       nuit: majNuit,
       sup: majSup,
       autres: majAutres,
+      // Les heures derrière chaque majoration : un montant seul ne dit pas
+      // de quoi il vient, et c'est la question que pose le client.
+      heures: {
+        dimanche: round2(heuresDimanche),
+        ferie: round2(heuresFerie),
+        nuit: heuresNuit,
+        sup: round2(heuresSup),
+        autres: round2(heuresAutres),
+      },
     },
     net: {
       montant: netMontant,
