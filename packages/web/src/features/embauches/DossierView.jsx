@@ -4,9 +4,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowLeft, Plus, Settings2, Users, Loader2, FolderOpen, FileText,
+  ArrowLeft, Plus, Settings2, Users, Loader2, FolderOpen, FileText, FileDown,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
+import PdfPreviewModal from '../materiel/components/PdfPreviewModal'
 import EmbauchesTable from './EmbauchesTable'
 import BandeJours from './BandeJours'
 import EmbaucheModal from './EmbaucheModal'
@@ -53,6 +55,9 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
   const [fiche, setFiche] = useState(null) // { embauche } ou { embauche: null } = création
   const [reglages, setReglages] = useState(false)
   const [reprise, setReprise] = useState(false)
+  const [apercu, setApercu] = useState(null)
+  const [exportEnCours, setExportEnCours] = useState(false)
+  const { org } = useAuth()
 
   const charger = useCallback(async () => {
     setChargement(true)
@@ -209,6 +214,21 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
     }
   }
 
+  async function exporterPdf() {
+    if (exportEnCours || embauches.length === 0) return
+    setExportEnCours(true)
+    try {
+      const { exportEmbauchesRecapPDF } = await import('./embauchesPdfExport')
+      const resultat = await exportEmbauchesRecapPDF({ dossier, embauches, params, org })
+      setApercu({ ...resultat, title: `Récap embauches · ${dossier.nom}` })
+    } catch (err) {
+      console.error('[embauches] exporterPdf:', err)
+      notify.error('Export PDF : ' + (err?.message || err))
+    } finally {
+      setExportEnCours(false)
+    }
+  }
+
   const modeLabel = MODES.find((m) => m.key === dossier.mode)?.label || dossier.mode
   const modeFraisReels = dossier.mode === 'frais_reels'
 
@@ -289,6 +309,21 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
               Reprendre l’équipe
             </button>
           )}
+          <button
+            type="button"
+            onClick={exporterPdf}
+            disabled={exportEnCours || embauches.length === 0}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 disabled:opacity-40"
+            style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
+            title="Récapitulatif client, sans coût réel ni marge"
+          >
+            {exportEnCours ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <FileDown className="w-3.5 h-3.5" />
+            )}
+            Récap PDF
+          </button>
           <button
             type="button"
             onClick={() => setReglages(true)}
@@ -376,6 +411,18 @@ export default function DossierView({ dossier, params, orgId, onRetour, onDossie
           onSaved={charger}
         />
       )}
+
+      <PdfPreviewModal
+        open={Boolean(apercu)}
+        onClose={() => {
+          apercu?.revoke?.()
+          setApercu(null)
+        }}
+        title={apercu?.title}
+        url={apercu?.url}
+        filename={apercu?.filename}
+        onDownload={() => apercu?.download?.()}
+      />
 
       {reglages && (
         <DossierModal
