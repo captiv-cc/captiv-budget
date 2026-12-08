@@ -19,6 +19,7 @@ import Compta from './pages/Compta'
 import Embauches from './pages/Embauches'
 import Crew from './pages/Contacts'
 import DevisPublic from './pages/DevisPublic'
+import FicheIntermittent from './pages/FicheIntermittent'
 import DevisLotPublic from './pages/DevisLotPublic'
 
 // Page client des plans éditables : embarque tldraw (~460 Ko gzip) → lazy.
@@ -113,6 +114,10 @@ function AppRoutes() {
       {/* Public */}
       <Route path="/login" element={<Login />} />
       <Route path="/devis/public/:token" element={<DevisPublic />} />
+      {/* La fiche que l'intermittent remplit lui-même. Écriture seule : la
+          page ne lit jamais l'annuaire, donc un lien qui circule n'ouvre
+          rien. Cf. migration 20261209a. */}
+      <Route path="/fiche/:token" element={<FicheIntermittent />} />
       <Route path="/devis/lot/:token" element={<DevisLotPublic />} />
       <Route
         path="/plans/share/:token"

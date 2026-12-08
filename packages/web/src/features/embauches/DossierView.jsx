@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft, Plus, Settings2, Users, Loader2, FolderOpen, FileText, FileDown,
+  Inbox,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
@@ -13,6 +14,7 @@ import EmbauchesTable from './EmbauchesTable'
 import BandeJours from './BandeJours'
 import EmbaucheModal from './EmbaucheModal'
 import DossierModal from './DossierModal'
+import FichesRecues from './FichesRecues'
 import { confirm } from '../../lib/confirm'
 import { notify } from '../../lib/notify'
 import { fmtEur } from '../../lib/cotisations'
@@ -28,6 +30,7 @@ import {
   listEmbauches, updateEmbauche, deleteEmbauche, createEmbauche,
   duplicateEmbauche, saveJours, fetchMembresProjet,
 } from '../../lib/embauchesData'
+import { listFiches, purgerPieces } from '../../lib/embauchesFiches'
 
 function Stat({ label, valeur, sous, couleur }) {
   return (
@@ -72,11 +75,18 @@ export default function DossierView({
   const [reprise, setReprise] = useState(false)
   const [apercu, setApercu] = useState(null)
   const [exportEnCours, setExportEnCours] = useState(false)
+  const [fiches, setFiches] = useState([])
+  const [panneauFiches, setPanneauFiches] = useState(false)
   const { org } = useAuth()
 
   const charger = useCallback(async () => {
     setChargement(true)
-    setEmbauches(await listEmbauches(dossier.id))
+    const [lignes, recues] = await Promise.all([
+      listEmbauches(dossier.id),
+      listFiches(dossier.id),
+    ])
+    setEmbauches(lignes)
+    setFiches(recues)
     setChargement(false)
   }, [dossier.id])
 
@@ -115,11 +125,39 @@ export default function DossierView({
     return { debut: dates[0], fin: dates[dates.length - 1] }
   }, [embauches])
 
+  /**
+   * Les pièces d'identité partent au contrat signé : elles ont servi, elles
+   * sont parties chez Movinmotion, et des papiers d'identité qui traînent
+   * sont exactement ce qu'on ne garde pas par défaut (arbitrage du 09/12).
+   * Postgres ne sait pas supprimer un objet de stockage, donc c'est ici.
+   */
+  const purgerSiSigne = useCallback(
+    async (ids) => {
+      const concernees = fiches.filter(
+        (f) => ids.includes(f.embauche_id) && (f.pieces || []).length > 0,
+      )
+      if (concernees.length === 0) return
+      try {
+        let n = 0
+        for (const f of concernees) n += await purgerPieces(f)
+        if (n > 0) {
+          notify.success(`${n} pièce${n > 1 ? 's' : ''} effacée${n > 1 ? 's' : ''}.`)
+          setFiches(await listFiches(dossier.id))
+        }
+      } catch (err) {
+        console.error('[embauches] purgerSiSigne:', err)
+        notify.error('Les pièces n’ont pas pu être effacées : ' + (err?.message || err))
+      }
+    },
+    [fiches, dossier.id],
+  )
+
   async function patcher(id, patch) {
     // Optimiste : le tableur doit répondre au clavier sans attendre le réseau.
     setEmbauches((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)))
     try {
       await updateEmbauche(id, patch)
+      if (patch.contrat_signe) purgerSiSigne([id])
     } catch (err) {
       notify.error('Enregistrement : ' + (err?.message || err))
       charger()
@@ -148,6 +186,7 @@ export default function DossierView({
     setEmbauches((prev) => prev.map((e) => (ids.includes(e.id) ? { ...e, ...patch } : e)))
     try {
       await Promise.all(ids.map((id) => updateEmbauche(id, patch)))
+      if (patch.contrat_signe) purgerSiSigne(ids)
     } catch (err) {
       notify.error('Enregistrement : ' + (err?.message || err))
       charger()
@@ -244,6 +283,7 @@ export default function DossierView({
     }
   }
 
+  const enAttente = fiches.filter((f) => f.statut === 'en_attente').length
   const modeLabel = MODES.find((m) => m.key === dossier.mode)?.label || dossier.mode
   const modeFraisReels = dossier.mode === 'frais_reels'
 
@@ -326,6 +366,22 @@ export default function DossierView({
                 <Users className="w-3.5 h-3.5" />
               )}
               Reprendre l’équipe
+            </button>
+          )}
+          {!lecture && (
+            <button
+              type="button"
+              onClick={() => setPanneauFiches(true)}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5"
+              style={{
+                background: enAttente > 0 ? 'rgba(255,159,10,.12)' : 'var(--bg-elev)',
+                color: enAttente > 0 ? 'var(--amber)' : 'var(--txt-2)',
+              }}
+              title="Le lien à envoyer aux intermittents, et les fiches reçues"
+            >
+              <Inbox className="w-3.5 h-3.5" />
+              Fiches
+              {enAttente > 0 && <span className="tabular-nums font-bold">{enAttente}</span>}
             </button>
           )}
           <button
@@ -447,6 +503,16 @@ export default function DossierView({
         filename={apercu?.filename}
         onDownload={() => apercu?.download?.()}
       />
+
+      {panneauFiches && (
+        <FichesRecues
+          dossier={dossier}
+          orgId={orgId}
+          embauches={embauches}
+          onClose={() => setPanneauFiches(false)}
+          onApplique={charger}
+        />
+      )}
 
       {reglages && (
         <DossierModal

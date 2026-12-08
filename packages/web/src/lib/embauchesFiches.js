@@ -1,0 +1,316 @@
+// ════════════════════════════════════════════════════════════════════════════
+// embauchesFiches — la fiche que l'intermittent remplit lui-même
+// ════════════════════════════════════════════════════════════════════════════
+//
+// Deux côtés, séparés exprès :
+//
+//   · PUBLIC   — `ficheContexte` et `ficheSoumettre` ne passent que par des
+//     RPCs ouvertes à anon. Elles n'ouvrent AUCUNE lecture : le formulaire
+//     ne sait pas qui est dans l'annuaire, ne dit pas si un email y figure
+//     et ne renvoie jamais ce qui est déjà enregistré. C'est ce qui rend un
+//     lien diffusable dans un groupe acceptable.
+//
+//   · DESK     — le reste, sous RLS, réservé aux admin et chargés de prod :
+//     créer un lien, lire les fiches reçues, les appliquer.
+//
+// Cf. supabase/migrations/20261209a_embauches_fiches.sql.
+// ════════════════════════════════════════════════════════════════════════════
+
+import { supabase } from './supabase'
+
+const BUCKET = 'embauche-pieces'
+
+/** Les champs qu'une fiche peut porter, et leur libellé à l'écran. */
+export const CHAMPS_FICHE = [
+  { key: 'email', label: 'Email', cible: 'contact' },
+  { key: 'telephone', label: 'Téléphone', cible: 'contact' },
+  { key: 'date_naissance', label: 'Date de naissance', cible: 'contact' },
+  { key: 'adresse', label: 'Adresse', cible: 'contact' },
+  { key: 'nom_naissance', label: 'Nom de naissance', cible: 'identite' },
+  { key: 'prenoms', label: 'Prénoms d’état civil', cible: 'identite' },
+  { key: 'lieu_naissance', label: 'Lieu de naissance', cible: 'identite' },
+  { key: 'pays_naissance', label: 'Pays de naissance', cible: 'identite' },
+  { key: 'nationalite', label: 'Nationalité', cible: 'identite' },
+  { key: 'num_secu', label: 'N° de sécurité sociale', cible: 'identite' },
+  { key: 'iban', label: 'IBAN', cible: 'identite' },
+]
+
+/** L'adresse se juge d'un bloc : quatre colonnes, une seule décision. */
+function valeurFiche(fiche, key) {
+  if (key === 'adresse') {
+    return [fiche.adresse, fiche.code_postal, fiche.ville, fiche.pays]
+      .filter(Boolean)
+      .join(', ') || null
+  }
+  return fiche?.[key] ?? null
+}
+
+function valeurActuelle(contact, identite, key) {
+  if (key === 'adresse') {
+    return [contact?.address, contact?.code_postal, contact?.ville, contact?.pays]
+      .filter(Boolean)
+      .join(', ') || null
+  }
+  if (key === 'iban') return identite?.iban ?? null
+  const source = CHAMPS_FICHE.find((c) => c.key === key)?.cible === 'identite'
+    ? identite
+    : contact
+  return source?.[key] ?? null
+}
+
+/**
+ * Compare une fiche reçue à ce qu'on a déjà, champ par champ.
+ *
+ * Trois états, et c'est toute la logique d'arbitrage :
+ *   · 'nouveau'  — la fiche remplit un trou, rien à décider ;
+ *   · 'conflit'  — la fiche dit autre chose que ce qui est enregistré ;
+ *   · 'identique'— rien à faire.
+ *
+ * @returns {Array<{key, label, propose, actuel, etat}>}
+ */
+export function comparerFiche(fiche, contact, identite) {
+  return CHAMPS_FICHE.map(({ key, label }) => {
+    const propose = valeurFiche(fiche, key)
+    const actuel = contact ? valeurActuelle(contact, identite, key) : null
+    let etat = 'identique'
+    if (propose == null || propose === '') etat = 'vide'
+    else if (actuel == null || actuel === '') etat = 'nouveau'
+    else if (String(actuel).trim() !== String(propose).trim()) etat = 'conflit'
+    return { key, label, propose, actuel, etat }
+  }).filter((c) => c.etat !== 'vide')
+}
+
+// ─── Côté public : aucune lecture d'annuaire ────────────────────────────────
+
+/** Ce que le formulaire a le droit de savoir : pour qui, pour quoi. */
+export async function ficheContexte(token) {
+  const { data, error } = await supabase.rpc('embauche_fiche_contexte', { p_token: token })
+  if (error) throw error
+  return data
+}
+
+/**
+ * Dépose une fiche. Ne renvoie qu'un accusé : pas d'identifiant exploitable,
+ * rien sur l'état de l'annuaire.
+ */
+export async function ficheSoumettre(token, fiche) {
+  const { data, error } = await supabase.rpc('embauche_fiche_soumettre', {
+    p_token: token,
+    p_fiche: fiche,
+  })
+  if (error) throw error
+  return data
+}
+
+/**
+ * Téléverse une pièce depuis le formulaire public. Le chemin commence par
+ * l'ID du token, jamais par le token lui-même : c'est ce que la policy
+ * storage vérifie, et le secret ne se retrouve pas dans un nom d'objet.
+ */
+export async function ficheUpload(tokenId, file) {
+  const ext = (file.name.split('.').pop() || 'bin').toLowerCase().slice(0, 8)
+  // randomUUID n'existe qu'en contexte sécurisé : le repli évite un plantage
+  // sec si la page est servie en clair quelque part.
+  const unique =
+    typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  const path = `${tokenId}/${unique}.${ext}`
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
+    cacheControl: '3600',
+    upsert: false,
+    contentType: file.type || undefined,
+  })
+  if (error) throw error
+  return { path, nom: file.name, type: file.type || null, taille: file.size }
+}
+
+// ─── Côté Desk ──────────────────────────────────────────────────────────────
+
+const TOKEN_SELECT = `
+  id, dossier_id, embauche_id, token, label, created_at, revoked_at,
+  expires_at, usage_count, usage_max, last_used_at
+`
+
+/** Les liens vivants d'un dossier. */
+export async function listTokens(dossierId) {
+  if (!dossierId) return []
+  const { data, error } = await supabase
+    .from('embauche_fiche_tokens')
+    .select(TOKEN_SELECT)
+    .eq('dossier_id', dossierId)
+    .is('revoked_at', null)
+    .order('created_at', { ascending: false })
+  if (error) {
+    console.error('[fiches] listTokens:', error)
+    return []
+  }
+  return data || []
+}
+
+/** Chaîne imprévisible et lisible dans une URL. */
+function nouveauToken() {
+  const octets = crypto.getRandomValues(new Uint8Array(24))
+  return [...octets].map((b) => b.toString(36).padStart(2, '0')).join('').slice(0, 40)
+}
+
+/**
+ * Crée un lien. `embaucheId` nul = lien général, diffusable.
+ *
+ * Un lien personnel remplace le précédent : garder deux liens vivants pour
+ * la même personne ne sert qu'à ne plus savoir lequel on a envoyé.
+ */
+export async function creerToken({ orgId, dossierId, embaucheId = null, jours = 30, label = null }) {
+  if (embaucheId) {
+    await supabase
+      .from('embauche_fiche_tokens')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('embauche_id', embaucheId)
+      .is('revoked_at', null)
+  }
+  const expire = new Date()
+  expire.setDate(expire.getDate() + jours)
+  const { data, error } = await supabase
+    .from('embauche_fiche_tokens')
+    .insert({
+      org_id: orgId,
+      dossier_id: dossierId,
+      embauche_id: embaucheId,
+      token: nouveauToken(),
+      label,
+      expires_at: expire.toISOString(),
+    })
+    .select(TOKEN_SELECT)
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function revoquerToken(id) {
+  const { error } = await supabase
+    .from('embauche_fiche_tokens')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export const urlFiche = (token) => `${window.location.origin}/fiche/${token}`
+
+const FICHE_SELECT = `
+  id, dossier_id, token_id, embauche_id, nom, prenom, email, telephone,
+  nom_naissance, prenoms, date_naissance, lieu_naissance, pays_naissance,
+  nationalite, num_secu, iban, bic, adresse, code_postal, ville, pays,
+  pieces, statut, contact_id, traite_le, created_at
+`
+
+/** Les fiches d'un dossier, les plus récentes d'abord. */
+export async function listFiches(dossierId) {
+  if (!dossierId) return []
+  const { data, error } = await supabase
+    .from('embauche_fiches')
+    .select(FICHE_SELECT)
+    .eq('dossier_id', dossierId)
+    .order('created_at', { ascending: false })
+  if (error) {
+    console.error('[fiches] listFiches:', error)
+    return []
+  }
+  return data || []
+}
+
+/** Combien attendent, tous dossiers confondus : c'est ce que porte la pastille. */
+export async function compterEnAttente(orgId) {
+  if (!orgId) return 0
+  const { count, error } = await supabase
+    .from('embauche_fiches')
+    .select('id', { count: 'exact', head: true })
+    .eq('org_id', orgId)
+    .eq('statut', 'en_attente')
+  if (error) {
+    console.error('[fiches] compterEnAttente:', error)
+    return 0
+  }
+  return count || 0
+}
+
+/**
+ * Candidats d'annuaire pour une fiche reçue. L'email d'abord, c'est la seule
+ * clé fiable ; le nom ensuite, qui propose sans affirmer.
+ */
+export async function rapprocher(fiche, orgId) {
+  if (!orgId) return []
+  const ors = []
+  if (fiche.email) ors.push(`email.ilike.${fiche.email}`)
+  if (fiche.nom) ors.push(`nom.ilike.${fiche.nom}`)
+  if (ors.length === 0) return []
+
+  const { data, error } = await supabase
+    .from('contacts')
+    .select('id, nom, prenom, email, telephone, date_naissance, address, code_postal, ville, pays')
+    .eq('org_id', orgId)
+    .or(ors.join(','))
+    .limit(20)
+  if (error) {
+    console.error('[fiches] rapprocher:', error)
+    return []
+  }
+  const parEmail = (c) =>
+    fiche.email && c.email && c.email.toLowerCase() === fiche.email.toLowerCase()
+  return (data || [])
+    .map((c) => ({ contact: c, parEmail: parEmail(c) }))
+    .sort((a, b) => Number(b.parEmail) - Number(a.parEmail))
+}
+
+/** L'identité déjà connue d'un contact, pour montrer les conflits. */
+export async function fetchIdentite(contactId) {
+  if (!contactId) return null
+  const { data, error } = await supabase
+    .from('contact_identites')
+    .select('*')
+    .eq('contact_id', contactId)
+    .maybeSingle()
+  if (error) {
+    console.error('[fiches] fetchIdentite:', error)
+    return null
+  }
+  return data
+}
+
+/** Fait entrer la fiche dans l'annuaire, champ par champ. */
+export async function appliquerFiche(ficheId, contactId, champs) {
+  const { data, error } = await supabase.rpc('embauche_fiche_appliquer', {
+    p_fiche_id: ficheId,
+    p_contact_id: contactId,
+    p_champs: champs,
+  })
+  if (error) throw error
+  return data
+}
+
+export async function ignorerFiche(ficheId) {
+  const { error } = await supabase
+    .from('embauche_fiches')
+    .update({ statut: 'ignoree', traite_le: new Date().toISOString() })
+    .eq('id', ficheId)
+  if (error) throw error
+}
+
+/** Lien signé et temporaire vers une pièce : le bucket est privé. */
+export async function urlPiece(path, secondes = 300) {
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, secondes)
+  if (error) throw error
+  return data?.signedUrl || null
+}
+
+/**
+ * Efface les pièces d'une fiche. Postgres ne sait pas supprimer un objet de
+ * stockage : c'est ici que la purge se fait réellement.
+ */
+export async function purgerPieces(fiche) {
+  const chemins = (fiche?.pieces || []).map((p) => p.path).filter(Boolean)
+  if (chemins.length === 0) return 0
+  const { error } = await supabase.storage.from(BUCKET).remove(chemins)
+  if (error) throw error
+  await supabase.from('embauche_fiches').update({ pieces: [] }).eq('id', fiche.id)
+  return chemins.length
+}
