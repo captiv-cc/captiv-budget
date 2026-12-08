@@ -42,7 +42,7 @@ import {
   TAUX_HEURES_SUP, TAUX_AUTRES_MAJOREES,
   computeEmbauche, buildJours, suggestHeuresSup, lundiDeLaSemaine,
   heuresFromHoraires, natureForDate, feriesSet, nomEmbauche, estAPourvoir,
-  plageNuit, round2, conventionKey, libelleInclusif,
+  plageNuit, round2, conventionKey, libelleInclusif, pourcentMarge,
 } from '../../lib/embauches'
 import {
   createEmbauche, updateEmbauche, saveJours, saveMajorations, saveFrais, saveCout,
@@ -502,7 +502,7 @@ export default function EmbaucheModal({
             {
               label: 'Marge',
               valeur: totaux.marge == null ? '—' : fmtEur(totaux.marge),
-              sous: totaux.margePct == null ? 'non visible' : `${totaux.margePct} %`,
+              sous: pourcentMarge(totaux.margePct) ?? 'non visible',
               couleur:
                 totaux.marge == null
                   ? 'var(--txt-3)'

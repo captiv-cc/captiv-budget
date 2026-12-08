@@ -92,6 +92,25 @@ const FILTRES = [
 
 const eur = (v) => (v == null ? '—' : fmtEur(v))
 
+// Un taux se lit « 270,37 € » et « 250 € », pas « 270.37 € » : la cellule
+// affichait la valeur brute du champ, qui est un nombre JS.
+const tauxFr = (v) => {
+  const n = Number(v)
+  if (v == null || v === '' || !Number.isFinite(n)) return null
+  // Rond, pas de décimale ; sinon les deux, pour que « 1 250,50 » et
+  // « 270,37 » s'alignent au lieu de « 1 250,5 ».
+  const dec = Number.isInteger(n) ? 0 : 2
+  return n.toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec })
+}
+
+// Une décimale, virgule, toujours le même nombre de chiffres : une colonne
+// qui alterne « 8.5 » et « 8.26 » ne se compare pas d'un coup d'œil.
+const pourcentFr = (v) =>
+  v == null ? null : `${Number(v).toLocaleString('fr-FR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })} %`
+
 // Comment trier chaque colonne. Une colonne absente d'ici n'est pas triable.
 const TRIS = {
   nom: ({ embauche }) => nomEmbauche(embauche).toLowerCase(),
@@ -148,6 +167,9 @@ function Th({ children, cols, ck, align = 'left', tri, onTrier }) {
 function CelluleTexte({
   actif,
   valeur,
+  // Ce qui se lit quand la cellule est fermée, quand il diffère de ce qui
+  // s'édite : un taux s'édite en nombre et se lit en français.
+  affichage,
   depart = '',
   type = 'text',
   align = 'left',
@@ -160,7 +182,7 @@ function CelluleTexte({
   if (lecture) {
     return (
       <span className="text-xs truncate block" style={{ color: 'var(--txt-2)' }}>
-        {valeur === '' || valeur == null ? '—' : valeur}
+        {valeur === '' || valeur == null ? '—' : (affichage ?? valeur)}
         {valeur != null && valeur !== '' && suffixe}
       </span>
     )
@@ -183,7 +205,7 @@ function CelluleTexte({
         style={{ color: valeur === '' || valeur == null ? 'var(--txt-3)' : 'var(--txt-2)' }}
         title="Cliquer ou taper pour modifier"
       >
-        {valeur === '' || valeur == null ? '—' : valeur}
+        {valeur === '' || valeur == null ? '—' : (affichage ?? valeur)}
         {valeur != null && valeur !== '' && suffixe}
       </button>
     )
@@ -675,7 +697,12 @@ export default function EmbauchesTable({
 
                     <td className="px-2 py-1.5">
                       <CelluleTexte
-                        {...celluleProps(i, 'taux', e.taux, { type: 'number', align: 'right', suffixe: ' €' })}
+                        {...celluleProps(i, 'taux', e.taux, {
+                          type: 'number',
+                          align: 'right',
+                          suffixe: ' €',
+                          affichage: tauxFr(e.taux),
+                        })}
                         onCommit={(v) => {
                           onPatch?.(e.id, { taux: Number(v) || 0 })
                           setEdition(null)
@@ -773,7 +800,7 @@ export default function EmbauchesTable({
                         {calc.marge == null ? '—' : eur(calc.marge)}
                         {calc.margePct != null && (
                           <span className="block text-[9px]" style={{ color: 'var(--txt-3)' }}>
-                            {calc.margePct} %
+                            {pourcentFr(calc.margePct)}
                           </span>
                         )}
                       </td>

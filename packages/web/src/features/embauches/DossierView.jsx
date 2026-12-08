@@ -22,6 +22,7 @@ import {
   MODES,
   buildJours,
   conventionLabel,
+  pourcentMarge,
 } from '../../lib/embauches'
 import {
   listEmbauches, updateEmbauche, deleteEmbauche, createEmbauche,
@@ -55,11 +56,13 @@ export default function DossierView({
   orgId,
   onRetour,
   onDossierChange,
-  // Depuis l'onglet d'un projet : pas de flèche de retour (la sidebar
-  // projet sert de retour), et lecture seule quand le droit d'écrire
-  // manque sur l'outil. Les écritures seraient de toute façon refusées
-  // par la RLS, mais un tableur qui se laisse éditer pour rien ment.
-  retour = true,
+  // Dans l'onglet d'un projet : pas de flèche de retour (la sidebar projet
+  // en tient lieu), et pas de rappel du client ni du projet, que le bandeau
+  // du projet affiche déjà juste au-dessus.
+  dansProjet = false,
+  // Lecture seule quand le droit d'écrire manque sur l'outil. Les écritures
+  // seraient de toute façon refusées par la RLS, mais un tableur qui se
+  // laisse éditer pour rien ment.
   lecture = false,
 }) {
   const [embauches, setEmbauches] = useState([])
@@ -249,7 +252,7 @@ export default function DossierView({
       {/* En-tête */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          {retour && (
+          {!dansProjet && (
             <button
               type="button"
               onClick={onRetour}
@@ -275,10 +278,12 @@ export default function DossierView({
                 {modeLabel}
                 {!modeFraisReels && ` · ${Math.round((dossier.coef_vente ?? 0) * 100)} %`}
               </span>
-              {dossier.client?.nom && (
+              {/* Dans l'onglet d'un projet, le bandeau du projet porte déjà
+                  le client et le nom : les répéter n'apprend rien. */}
+              {dossier.client?.nom && !dansProjet && (
                 <span style={{ color: 'var(--txt-3)' }}>{dossier.client.nom}</span>
               )}
-              {dossier.project?.id && (
+              {dossier.project?.id && !dansProjet && (
                 <Link
                   to={`/projets/${dossier.project.id}/projet`}
                   className="flex items-center gap-1 hover:underline"
@@ -382,7 +387,7 @@ export default function DossierView({
         <Stat
           label="Marge"
           valeur={totaux.marge == null ? '—' : fmtEur(totaux.marge)}
-          sous={totaux.margePct != null ? `${totaux.margePct} %` : 'non visible'}
+          sous={pourcentMarge(totaux.margePct) ?? 'non visible'}
           couleur={
             totaux.marge == null
               ? 'var(--txt-3)'

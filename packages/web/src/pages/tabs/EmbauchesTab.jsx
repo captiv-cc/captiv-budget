@@ -128,14 +128,14 @@ export default function EmbauchesTab() {
 
   if (chargement || !paramsParConvention) {
     return (
-      <div className="py-16 flex justify-center">
+      <div className="p-4 sm:p-6 py-16 flex justify-center">
         <Loader2 className="w-5 h-5 animate-spin" style={{ color: 'var(--txt-3)' }} />
       </div>
     )
   }
 
   return (
-    <div className="space-y-4">
+    <div className="p-4 sm:p-6 space-y-4">
       {/* Le titre et le bouton d'ajout ne servent que la liste : dans le
           tableur, DossierView porte déjà son propre en-tête. */}
       {!ouvert && dossiers.length > 0 && (
@@ -173,7 +173,7 @@ export default function EmbauchesTab() {
             dossier={ouvert}
             params={paramsPourConvention(paramsParConvention, ouvert.convention)}
             orgId={orgId}
-            retour={false}
+            dansProjet
             lecture={!peutEditer}
             onDossierChange={charger}
           />

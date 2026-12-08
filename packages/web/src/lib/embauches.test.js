@@ -21,6 +21,7 @@ import {
   etatArgent,
   ETAPES_ARGENT,
   bornesMois,
+  pourcentMarge,
   DEFAULT_PARAMS,
   conventionKey,
   conventionLabel,
@@ -618,6 +619,22 @@ describe('etatContrat', () => {
     expect(etatContrat({ infos_recues: true }).key).toBe('infos')
     expect(etatContrat({ infos_recues: true, contrat_fait: true }).key).toBe('fait')
     expect(etatContrat({ contrat_signe: true }).key).toBe('signe')
+  })
+})
+
+describe('pourcentMarge', () => {
+  it('virgule et une seule décimale, toujours la même', () => {
+    // Le tableur affichait « 8.5 % » sous « 8.26 % » : ni français, ni
+    // comparable d'une ligne à l'autre.
+    expect(pourcentMarge(8.5)).toBe('8,5 %')
+    expect(pourcentMarge(8.26)).toBe('8,3 %')
+    expect(pourcentMarge(0)).toBe('0,0 %')
+    expect(pourcentMarge(-12)).toBe('-12,0 %')
+  })
+
+  it('rend null quand la marge n’est pas visible', () => {
+    expect(pourcentMarge(null)).toBe(null)
+    expect(pourcentMarge(undefined)).toBe(null)
   })
 })
 

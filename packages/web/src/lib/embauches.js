@@ -827,6 +827,18 @@ export function infosManquantes(embauche = {}) {
   return manques
 }
 
+/**
+ * Un pourcentage de marge, en français : virgule, une décimale, toujours la
+ * même. Une colonne qui alterne « 8.5 » et « 8.26 » ne se compare pas.
+ */
+export function pourcentMarge(v) {
+  if (v == null) return null
+  return `${Number(v).toLocaleString('fr-FR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })} %`
+}
+
 /** Bornes ISO d'un mois, pour la vue mensuelle globale. */
 export function bornesMois(annee, mois) {
   const debut = new Date(Date.UTC(annee, mois, 1))
