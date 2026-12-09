@@ -142,7 +142,47 @@ export async function ficheSoumettre(token, fiche) {
  * l'ID du token, jamais par le token lui-même : c'est ce que la policy
  * storage vérifie, et le secret ne se retrouve pas dans un nom d'objet.
  */
+export const TAILLE_MAX_PIECE = 10 * 1024 * 1024
+
+/**
+ * « new row violates row-level security policy » n'apprend rien à quelqu'un
+ * qui voulait juste envoyer la photo de sa carte d'identité. On traduit en ce
+ * qu'il peut faire, et on garde le reste pour la console.
+ */
+function messageDepot(error) {
+  const m = (error?.message || '').toLowerCase()
+  if (m.includes('row-level security') || m.includes('unauthorized') || m.includes('403')) {
+    return 'Le dépôt a été refusé : votre lien a peut-être expiré. Demandez-en un nouveau à la production.'
+  }
+  if (m.includes('size') || m.includes('large') || m.includes('413')) {
+    return 'Le fichier est trop lourd. La limite est de 10 Mo.'
+  }
+  if (m.includes('mime') || m.includes('type')) {
+    return 'Ce format de fichier n’est pas accepté. Une photo ou un PDF.'
+  }
+  if (m.includes('fetch') || m.includes('network')) {
+    return 'La connexion a lâché pendant l’envoi. Réessayez.'
+  }
+  console.error('[fiches] dépôt:', error)
+  return 'L’envoi du fichier a échoué.'
+}
+
+// Une photo prise au téléphone arrive souvent sans type déclaré, et le
+// navigateur envoie alors application/octet-stream. On le déduit de
+// l'extension plutôt que de laisser passer un type que personne ne saura
+// rouvrir ensuite.
+const MIMES = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic',
+  heif: 'image/heic', webp: 'image/webp', pdf: 'application/pdf',
+}
+
 export async function ficheUpload(tokenId, file) {
+  if (!tokenId) throw new Error('lien incomplet, rouvrez la page')
+  if (file.size > TAILLE_MAX_PIECE) {
+    throw new Error(
+      `${file.name} fait ${(file.size / 1048576).toFixed(1)} Mo, la limite est de 10 Mo.`,
+    )
+  }
   const ext = (file.name.split('.').pop() || 'bin').toLowerCase().slice(0, 8)
   // randomUUID n'existe qu'en contexte sécurisé : le repli évite un plantage
   // sec si la page est servie en clair quelque part.
@@ -154,9 +194,9 @@ export async function ficheUpload(tokenId, file) {
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
     cacheControl: '3600',
     upsert: false,
-    contentType: file.type || undefined,
+    contentType: file.type || MIMES[ext] || 'application/octet-stream',
   })
-  if (error) throw error
+  if (error) throw new Error(messageDepot(error))
   return { path, nom: file.name, type: file.type || null, taille: file.size }
 }
 

@@ -252,6 +252,7 @@ export default function FicheIntermittent() {
   const [force, setForce] = useState(false)
   // Porte le rôle en cours de téléversement, pour n'animer que sa place.
   const [televersement, setTeleversement] = useState(null)
+  const [erreurPiece, setErreurPiece] = useState(null)
   const [survol, setSurvol] = useState(null)
   const refs = useRef({})
 
@@ -305,8 +306,12 @@ export default function FicheIntermittent() {
       // son RIB parce qu'on s'est trompé ne doit pas en laisser deux.
       const unique = PLACES.find((pl) => pl.role === role)?.un
       const fichiers = [...liste].slice(0, unique ? 1 : Math.max(0, restants))
-      if (fichiers.length === 0) return
+      if (fichiers.length === 0) {
+        setErreurPiece('Six fichiers au plus. Retirez-en un pour en ajouter un autre.')
+        return
+      }
       setTeleversement(role)
+      setErreurPiece(null)
       try {
         const ajoutees = []
         for (const file of fichiers) {
@@ -314,7 +319,8 @@ export default function FicheIntermittent() {
         }
         setPieces((prev) => [...(unique ? prev.filter((x) => x.role !== role) : prev), ...ajoutees])
       } catch (err) {
-        setErreur(`Envoi du fichier : ${err?.message || err}`)
+        // Dit sur place, pas en haut de page : c'est ici qu'on regarde.
+        setErreurPiece(err?.message || String(err))
       } finally {
         setTeleversement(null)
       }
@@ -616,6 +622,19 @@ export default function FicheIntermittent() {
             <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--txt-2)', opacity: 0.8 }}>
               Photo ou PDF. Elles sont effacées dès que votre contrat est signé.
             </p>
+
+            {erreurPiece && (
+              <div
+                className="mb-3 rounded-lg px-3 py-2 text-[11px] flex items-start gap-2"
+                style={{ background: 'rgba(255,69,58,.1)', color: 'var(--red)' }}
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                <span>
+                  {erreurPiece} Si ça se reproduit, envoyez la fiche sans les pièces
+                  et transmettez-les à la production autrement.
+                </span>
+              </div>
+            )}
 
             <div className="grid gap-2.5 sm:grid-cols-3">
               {PLACES.map((place) => {
