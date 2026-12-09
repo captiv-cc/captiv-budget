@@ -20,20 +20,42 @@ import { supabase } from './supabase'
 
 const BUCKET = 'embauche-pieces'
 
-/** Les champs qu'une fiche peut porter, et leur libellé à l'écran. */
+/**
+ * Les champs qu'une fiche peut porter. La liste vient d'Hugo (09/12) : c'est
+ * exactement ce qu'il demande à un intermittent, ni plus ni moins. Tous
+ * atterrissent sur `contacts`, à côté de l'IBAN qui y était déjà.
+ */
 export const CHAMPS_FICHE = [
-  { key: 'email', label: 'Email', cible: 'contact' },
-  { key: 'telephone', label: 'Téléphone', cible: 'contact' },
-  { key: 'date_naissance', label: 'Date de naissance', cible: 'contact' },
-  { key: 'adresse', label: 'Adresse', cible: 'contact' },
-  { key: 'nom_naissance', label: 'Nom de naissance', cible: 'identite' },
-  { key: 'prenoms', label: 'Prénoms d’état civil', cible: 'identite' },
-  { key: 'lieu_naissance', label: 'Lieu de naissance', cible: 'identite' },
-  { key: 'pays_naissance', label: 'Pays de naissance', cible: 'identite' },
-  { key: 'nationalite', label: 'Nationalité', cible: 'identite' },
-  { key: 'num_secu', label: 'N° de sécurité sociale', cible: 'identite' },
-  { key: 'iban', label: 'IBAN', cible: 'identite' },
+  { key: 'email', label: 'Email' },
+  { key: 'telephone', label: 'Téléphone' },
+  { key: 'genre', label: 'Genre' },
+  { key: 'date_naissance', label: 'Date de naissance' },
+  { key: 'lieu_naissance', label: 'Lieu de naissance' },
+  { key: 'adresse', label: 'Adresse' },
+  { key: 'numero_secu', label: 'N° de sécurité sociale' },
+  { key: 'numero_conges_spectacles', label: 'N° congés spectacles' },
+  { key: 'visite_medicale_le', label: 'Dernière visite médicale' },
+  { key: 'impots_pays', label: 'Déclaration des impôts' },
+  { key: 'abattement_forfaitaire', label: 'Abattement forfaitaire' },
+  { key: 'iban', label: 'IBAN' },
 ]
+
+/** Les colonnes de `contacts` ne portent pas toutes le nom du champ de fiche. */
+const COLONNE_CONTACT = { adresse: 'address' }
+
+export const LIBELLE_IMPOTS = { france: 'En France', etranger: 'À l’étranger' }
+
+/** Une valeur telle qu'on la montre : un booléen nu ne dit rien à personne. */
+export function afficherChamp(key, v) {
+  if (v == null || v === '') return null
+  if (key === 'abattement_forfaitaire') return v ? 'Oui' : 'Non'
+  if (key === 'impots_pays') return LIBELLE_IMPOTS[v] || v
+  if (key === 'date_naissance' || key === 'visite_medicale_le') {
+    const d = new Date(v)
+    return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('fr-FR')
+  }
+  return String(v)
+}
 
 /** L'adresse se juge d'un bloc : quatre colonnes, une seule décision. */
 function valeurFiche(fiche, key) {
@@ -45,17 +67,24 @@ function valeurFiche(fiche, key) {
   return fiche?.[key] ?? null
 }
 
-function valeurActuelle(contact, identite, key) {
+function valeurActuelle(contact, key) {
   if (key === 'adresse') {
     return [contact?.address, contact?.code_postal, contact?.ville, contact?.pays]
       .filter(Boolean)
       .join(', ') || null
   }
-  if (key === 'iban') return identite?.iban ?? null
-  const source = CHAMPS_FICHE.find((c) => c.key === key)?.cible === 'identite'
-    ? identite
-    : contact
-  return source?.[key] ?? null
+  return contact?.[COLONNE_CONTACT[key] || key] ?? null
+}
+
+// Un IBAN et un numéro de sécu se lisent par groupes, et la base les stocke
+// collés : comparer tel quel ferait crier au conflit sur une mise en forme.
+const SANS_ESPACES = new Set(['iban', 'numero_secu', 'numero_conges_spectacles'])
+
+/** Pour comparer, pas pour montrer. */
+const comparable = (key, v) => {
+  if (typeof v === 'boolean') return String(v)
+  const t = String(v).trim().toLowerCase()
+  return SANS_ESPACES.has(key) ? t.replace(/\s+/g, '') : t.replace(/\s+/g, ' ')
 }
 
 /**
@@ -68,15 +97,21 @@ function valeurActuelle(contact, identite, key) {
  *
  * @returns {Array<{key, label, propose, actuel, etat}>}
  */
-export function comparerFiche(fiche, contact, identite) {
+export function comparerFiche(fiche, contact) {
   return CHAMPS_FICHE.map(({ key, label }) => {
-    const propose = valeurFiche(fiche, key)
-    const actuel = contact ? valeurActuelle(contact, identite, key) : null
+    const brut = valeurFiche(fiche, key)
+    const avant = contact ? valeurActuelle(contact, key) : null
     let etat = 'identique'
-    if (propose == null || propose === '') etat = 'vide'
-    else if (actuel == null || actuel === '') etat = 'nouveau'
-    else if (String(actuel).trim() !== String(propose).trim()) etat = 'conflit'
-    return { key, label, propose, actuel, etat }
+    if (brut == null || brut === '') etat = 'vide'
+    else if (avant == null || avant === '') etat = 'nouveau'
+    else if (comparable(key, avant) !== comparable(key, brut)) etat = 'conflit'
+    return {
+      key,
+      label,
+      propose: afficherChamp(key, brut),
+      actuel: afficherChamp(key, avant),
+      etat,
+    }
   }).filter((c) => c.etat !== 'vide')
 }
 
@@ -198,8 +233,9 @@ export const urlFiche = (token) => `${window.location.origin}/fiche/${token}`
 
 const FICHE_SELECT = `
   id, dossier_id, token_id, embauche_id, nom, prenom, email, telephone,
-  nom_naissance, prenoms, date_naissance, lieu_naissance, pays_naissance,
-  nationalite, num_secu, iban, bic, adresse, code_postal, ville, pays,
+  genre, date_naissance, lieu_naissance, numero_secu,
+  numero_conges_spectacles, visite_medicale_le, impots_pays,
+  abattement_forfaitaire, iban, bic, adresse, code_postal, ville, pays,
   pieces, statut, contact_id, traite_le, created_at
 `
 
@@ -246,7 +282,11 @@ export async function rapprocher(fiche, orgId) {
 
   const { data, error } = await supabase
     .from('contacts')
-    .select('id, nom, prenom, email, telephone, date_naissance, address, code_postal, ville, pays')
+    .select(
+      'id, nom, prenom, email, telephone, genre, date_naissance, lieu_naissance, ' +
+        'numero_secu, numero_conges_spectacles, visite_medicale_le, impots_pays, ' +
+        'abattement_forfaitaire, iban, bic, address, code_postal, ville, pays',
+    )
     .eq('org_id', orgId)
     .or(ors.join(','))
     .limit(20)
@@ -259,21 +299,6 @@ export async function rapprocher(fiche, orgId) {
   return (data || [])
     .map((c) => ({ contact: c, parEmail: parEmail(c) }))
     .sort((a, b) => Number(b.parEmail) - Number(a.parEmail))
-}
-
-/** L'identité déjà connue d'un contact, pour montrer les conflits. */
-export async function fetchIdentite(contactId) {
-  if (!contactId) return null
-  const { data, error } = await supabase
-    .from('contact_identites')
-    .select('*')
-    .eq('contact_id', contactId)
-    .maybeSingle()
-  if (error) {
-    console.error('[fiches] fetchIdentite:', error)
-    return null
-  }
-  return data
 }
 
 /** Fait entrer la fiche dans l'annuaire, champ par champ. */

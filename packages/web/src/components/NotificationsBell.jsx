@@ -501,6 +501,33 @@ function NotifSettingsModal({ onClose }) {
           </div>
         </div>
 
+        <div className="mb-4">
+          <p
+            className="text-[10px] font-bold uppercase tracking-widest mb-2"
+            style={{ color: 'var(--txt-3)' }}
+          >
+            Embauches
+          </p>
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <p className="text-xs font-semibold" style={{ color: 'var(--txt)' }}>
+                Fiches intermittents
+              </p>
+              <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
+                Quelqu’un remplit sa fiche depuis le lien que vous avez envoyé
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              className="toggle"
+              checked={prefs.embauches_fiches !== false}
+              onChange={(e) =>
+                setPrefs((prev) => ({ ...prev, embauches_fiches: e.target.checked }))
+              }
+            />
+          </label>
+        </div>
+
         {Array.isArray(prefs.mutes) && prefs.mutes.length > 0 && (
           <div className="mb-4">
             <p

@@ -24,7 +24,7 @@ import { confirm } from '../../lib/confirm'
 import { createContactQuick } from '../../lib/crew'
 import { nomEmbauche, estAPourvoir } from '../../lib/embauches'
 import {
-  appliquerFiche, comparerFiche, creerToken, fetchIdentite, ignorerFiche,
+  appliquerFiche, comparerFiche, creerToken, ignorerFiche,
   listFiches, listTokens, rapprocher, revoquerToken, urlFiche, urlPiece,
 } from '../../lib/embauchesFiches'
 import { Case } from './ui'
@@ -194,7 +194,6 @@ function BlocLien({ dossier, orgId, embauches, tokens, onChange }) {
 function Fiche({ fiche, orgId, embauches, onTraitee }) {
   const [candidats, setCandidats] = useState([])
   const [contactId, setContactId] = useState(fiche.contact_id || null)
-  const [identite, setIdentite] = useState(null)
   const [retenus, setRetenus] = useState(null) // Set, null tant qu'on compare
   const [travail, setTravail] = useState(false)
 
@@ -219,24 +218,7 @@ function Fiche({ fiche, orgId, embauches, onTraitee }) {
     }
   }, [fiche, orgId, embauches])
 
-  useEffect(() => {
-    let vivant = true
-    if (!contactId) {
-      setIdentite(null)
-      return undefined
-    }
-    fetchIdentite(contactId).then((i) => {
-      if (vivant) setIdentite(i)
-    })
-    return () => {
-      vivant = false
-    }
-  }, [contactId])
-
-  const champs = useMemo(
-    () => comparerFiche(fiche, contact, identite),
-    [fiche, contact, identite],
-  )
+  const champs = useMemo(() => comparerFiche(fiche, contact), [fiche, contact])
 
   // Ce qui ne contredit rien est coché d'office : il n'y a pas de décision à
   // prendre sur un trou qu'on remplit.
@@ -381,7 +363,12 @@ function Fiche({ fiche, orgId, embauches, onTraitee }) {
                   {c.label}
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="break-words" style={{ color: 'var(--txt)' }}>
+                  {/* Ce qui est déjà identique n'apporte rien à la décision :
+                      il reste lisible mais ne tire pas l'œil. */}
+                  <span
+                    className="break-words"
+                    style={{ color: c.etat === 'identique' ? 'var(--txt-3)' : 'var(--txt)' }}
+                  >
                     {c.propose}
                   </span>
                   {c.etat === 'conflit' && (

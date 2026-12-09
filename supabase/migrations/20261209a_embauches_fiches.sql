@@ -26,74 +26,63 @@
 -- personne qui remplit deux fois, ou une valeur juste écrasée par une fausse
 -- se voient et s'arbitrent au lieu de se produire en silence.
 --
--- ── Les données sensibles ───────────────────────────────────────────────────
+-- ── Où atterrissent les champs ──────────────────────────────────────────────
 --
--- ⚠️ `contacts` est lisible par TOUT user de l'organisation, prestataires
--- compris (cf. contacts_scoped_read, 20260504_equipe_perm2_rls). Le numéro
--- de sécurité sociale et l'IBAN n'y ont donc rien à faire : ils vivent dans
--- `contact_identites`, lisible des seuls admin et chargés de prod. Les
--- fiches reçues, qui portent les mêmes valeurs en clair avant arbitrage,
--- sont gardées pareil.
+-- Sur `contacts`, à côté de l'IBAN et du SIRET qui y sont déjà et que la
+-- page Annuaire édite depuis toujours. Une table d'identité séparée aurait
+-- mieux cloisonné le numéro de sécurité sociale, mais elle aurait coupé la
+-- fiche d'un intermittent en deux endroits dont l'un n'est pas l'annuaire,
+-- pour un IBAN qui reste exposé de toute façon.
+--
+-- ⚠️ Conséquence, dite plutôt que subie : `contacts` est lisible par TOUT
+-- user de l'organisation, prestataires attachés compris
+-- (cf. contacts_scoped_read, 20260504_equipe_perm2_rls). Le jour où
+-- quelqu'un ne doit pas voir un IBAN, c'est cette policy qu'il faut
+-- reprendre, pour toutes les colonnes sensibles à la fois.
 --
 -- Les pièces jointes (identité, carte vitale, RIB) partent au contrat signé
 -- (arbitrage du 09/12). La suppression des objets de stockage se fait côté
 -- application : Postgres ne peut que vider la référence.
 --
--- Dépend de 20261123a_embauches.sql. Idempotent.
+-- Dépend de 20261123a_embauches.sql et des migrations notifications desk
+-- (colonnes link_web / project_id sur `notifications`). Idempotent.
 -- ════════════════════════════════════════════════════════════════════════════
 
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- ── 1. L'identité, côté annuaire ────────────────────────────────────────────
--- Une ligne par contact, créée seulement quand il y a quelque chose dedans.
--- La date de naissance et l'adresse restent sur `contacts` : elles y sont
--- déjà, d'autres modules les lisent, et elles ne sont pas sensibles au même
--- titre. Ici, uniquement ce qui ne doit pas traîner.
-CREATE TABLE IF NOT EXISTS contact_identites (
-  contact_id uuid PRIMARY KEY REFERENCES contacts(id) ON DELETE CASCADE,
-  org_id     uuid NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+-- ── 1. Ce qu'il manquait à l'annuaire ───────────────────────────────────────
+-- La liste vient d'Hugo (09/12) : c'est exactement ce qu'il demande à un
+-- intermittent avant de l'embaucher, ni plus ni moins. `IF NOT EXISTS`
+-- partout : certaines colonnes existent déjà hors migrations.
+ALTER TABLE contacts
+  ADD COLUMN IF NOT EXISTS genre text,
+  ADD COLUMN IF NOT EXISTS lieu_naissance text,
+  ADD COLUMN IF NOT EXISTS numero_secu text,
+  ADD COLUMN IF NOT EXISTS numero_conges_spectacles text,
+  ADD COLUMN IF NOT EXISTS visite_medicale_le date,
+  ADD COLUMN IF NOT EXISTS impots_pays text,
+  ADD COLUMN IF NOT EXISTS abattement_forfaitaire boolean,
+  ADD COLUMN IF NOT EXISTS iban text,
+  ADD COLUMN IF NOT EXISTS bic text;
 
-  -- État civil tel que Movinmotion le demande : le nom de naissance diffère
-  -- du nom d'usage plus souvent qu'on ne croit, et les prénoms d'état civil
-  -- ne sont pas le prénom courant.
-  nom_naissance  text,
-  prenoms        text,
-  lieu_naissance text,
-  pays_naissance text,
-  nationalite    text,
+-- Trois états et pas deux : NULL = la question n'a pas été posée, ce qui
+-- n'est pas la même chose qu'un refus.
+COMMENT ON COLUMN contacts.abattement_forfaitaire IS
+  'Abattement forfaitaire pour frais professionnels. NULL = non renseigné.';
+COMMENT ON COLUMN contacts.impots_pays IS
+  'Où la personne déclare ses impôts : france | etranger. NULL = non renseigné.';
 
-  num_secu text,
-
-  -- C'est la production qui verse les nets : l'IBAN sert à ça et à rien
-  -- d'autre.
-  iban text,
-  bic  text,
-
-  maj_le  timestamptz NOT NULL DEFAULT now(),
-  maj_par uuid REFERENCES profiles(id) ON DELETE SET NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_contact_identites_org
-  ON contact_identites(org_id);
-
-COMMENT ON TABLE contact_identites IS
-  'Identité légale et coordonnées bancaires d''un contact. Séparée de contacts, que tout user de l''org peut lire.';
-
-ALTER TABLE contact_identites ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "contact_identites_prod" ON contact_identites;
-CREATE POLICY "contact_identites_prod" ON contact_identites
-  FOR ALL
-  USING (
-    org_id = get_user_org_id()
-    AND (is_admin() OR current_user_role() = 'charge_prod')
-  )
-  WITH CHECK (
-    org_id = get_user_org_id()
-    AND (is_admin() OR current_user_role() = 'charge_prod')
-  );
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'contacts_impots_pays_check'
+  ) THEN
+    ALTER TABLE contacts ADD CONSTRAINT contacts_impots_pays_check
+      CHECK (impots_pays IS NULL OR impots_pays IN ('france', 'etranger'));
+  END IF;
+END $$;
 
 -- ── 2. Les liens ────────────────────────────────────────────────────────────
 -- Pas d'usage unique : un lien qui se consume au premier envoi se grille sur
@@ -169,13 +158,15 @@ CREATE TABLE IF NOT EXISTS embauche_fiches (
   email     text,
   telephone text,
 
-  nom_naissance  text,
-  prenoms        text,
+  genre          text,
   date_naissance date,
   lieu_naissance text,
-  pays_naissance text,
-  nationalite    text,
-  num_secu       text,
+  numero_secu    text,
+
+  numero_conges_spectacles text,
+  visite_medicale_le       date,
+  impots_pays              text,
+  abattement_forfaitaire   boolean,
 
   iban text,
   bic  text,
@@ -334,7 +325,7 @@ BEGIN
     'token_id', r.token_id,
     'personnel', r.embauche_id IS NOT NULL,
     'destinataire', CASE WHEN r.embauche_id IS NULL THEN NULL ELSE (
-      SELECT trim(COALESCE(e.prenom, '') || ' ' || COALESCE(e.nom, ''))
+      SELECT NULLIF(btrim(COALESCE(e.prenom, '') || ' ' || COALESCE(e.nom, '')), '')
         FROM embauches e WHERE e.id = r.embauche_id
     ) END,
     'dossier', (
@@ -377,9 +368,9 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $embauche_fiche_soumettre$
 DECLARE
-  r       RECORD;
-  v_nom   text;
-  v_id    uuid;
+  r      RECORD;
+  v_nom  text;
+  v_id   uuid;
 BEGIN
   SELECT * INTO r FROM _embauche_fiche_resolve(p_token);
 
@@ -391,8 +382,10 @@ BEGIN
   INSERT INTO embauche_fiches (
     org_id, dossier_id, token_id, embauche_id,
     nom, prenom, email, telephone,
-    nom_naissance, prenoms, date_naissance, lieu_naissance, pays_naissance,
-    nationalite, num_secu, iban, bic,
+    genre, date_naissance, lieu_naissance, numero_secu,
+    numero_conges_spectacles, visite_medicale_le, impots_pays,
+    abattement_forfaitaire,
+    iban, bic,
     adresse, code_postal, ville, pays,
     pieces
   ) VALUES (
@@ -401,13 +394,16 @@ BEGIN
     NULLIF(btrim(COALESCE(p_fiche->>'prenom', '')), ''),
     NULLIF(lower(btrim(COALESCE(p_fiche->>'email', ''))), ''),
     NULLIF(btrim(COALESCE(p_fiche->>'telephone', '')), ''),
-    NULLIF(btrim(COALESCE(p_fiche->>'nom_naissance', '')), ''),
-    NULLIF(btrim(COALESCE(p_fiche->>'prenoms', '')), ''),
+    NULLIF(btrim(COALESCE(p_fiche->>'genre', '')), ''),
     NULLIF(p_fiche->>'date_naissance', '')::date,
     NULLIF(btrim(COALESCE(p_fiche->>'lieu_naissance', '')), ''),
-    NULLIF(btrim(COALESCE(p_fiche->>'pays_naissance', '')), ''),
-    NULLIF(btrim(COALESCE(p_fiche->>'nationalite', '')), ''),
-    NULLIF(upper(regexp_replace(COALESCE(p_fiche->>'num_secu', ''), '\s', '', 'g')), ''),
+    NULLIF(upper(regexp_replace(COALESCE(p_fiche->>'numero_secu', ''), '\s', '', 'g')), ''),
+    NULLIF(btrim(COALESCE(p_fiche->>'numero_conges_spectacles', '')), ''),
+    NULLIF(p_fiche->>'visite_medicale_le', '')::date,
+    CASE WHEN p_fiche->>'impots_pays' IN ('france', 'etranger')
+         THEN p_fiche->>'impots_pays' END,
+    CASE WHEN jsonb_typeof(p_fiche->'abattement_forfaitaire') = 'boolean'
+         THEN (p_fiche->>'abattement_forfaitaire')::boolean END,
     NULLIF(upper(regexp_replace(COALESCE(p_fiche->>'iban', ''), '\s', '', 'g')), ''),
     NULLIF(upper(btrim(COALESCE(p_fiche->>'bic', ''))), ''),
     NULLIF(btrim(COALESCE(p_fiche->>'adresse', '')), ''),
@@ -431,7 +427,96 @@ $embauche_fiche_soumettre$;
 REVOKE ALL ON FUNCTION embauche_fiche_soumettre(text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION embauche_fiche_soumettre(text, jsonb) TO anon, authenticated;
 
--- ── 8. Application d'une fiche ──────────────────────────────────────────────
+-- ── 8. La cloche sonne quand une fiche arrive ───────────────────────────────
+-- Sans ça il faudrait ouvrir le dossier pour savoir, c'est-à-dire se douter
+-- de quelque chose. Les fiches arrivent par vagues (un lien collé dans un
+-- groupe, cinq réponses dans l'heure) : une notification non lue de moins de
+-- six heures s'incrémente au lieu d'en empiler cinq.
+CREATE OR REPLACE FUNCTION _embauche_fiche_notifier()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $_embauche_fiche_notifier$
+DECLARE
+  v_dossier   text;
+  v_projet    uuid;
+  v_lien      text;
+  v_qui       text;
+  v_dest      uuid;
+  v_prefs     jsonb;
+  v_existante RECORD;
+  v_n         integer;
+BEGIN
+  SELECT d.nom, d.project_id INTO v_dossier, v_projet
+    FROM embauche_dossiers d WHERE d.id = NEW.dossier_id;
+  v_qui := NULLIF(btrim(COALESCE(NEW.prenom, '') || ' ' || NEW.nom), '');
+
+  -- La vue d'ensemble /embauches est réservée aux admin : un chargé de prod
+  -- cliquerait sur un refus. L'onglet du projet, lui, s'ouvre pour les deux.
+  v_lien := CASE WHEN v_projet IS NULL
+                 THEN '/embauches'
+                 ELSE '/projets/' || v_projet || '/embauches' END;
+
+  -- Seuls ceux qui peuvent lire une fiche sont prévenus qu'il y en a une.
+  FOR v_dest IN
+    SELECT p.id FROM profiles p
+     WHERE p.org_id = NEW.org_id
+       AND p.role IN ('admin', 'charge_prod')
+  LOOP
+    SELECT notif_prefs INTO v_prefs FROM user_settings WHERE user_id = v_dest;
+    IF v_prefs IS NOT NULL
+       AND COALESCE((v_prefs->>'embauches_fiches')::boolean, true) = false THEN
+      CONTINUE;
+    END IF;
+
+    SELECT id, COALESCE((data->>'count')::int, 1) AS cnt INTO v_existante
+      FROM notifications
+     WHERE user_id = v_dest
+       AND type = 'embauche_fiche'
+       AND lu = false
+       AND data->>'dossier_id' = NEW.dossier_id::text
+       AND created_at > now() - interval '6 hours'
+     ORDER BY created_at DESC
+     LIMIT 1;
+
+    IF v_existante.id IS NOT NULL THEN
+      v_n := v_existante.cnt + 1;
+      UPDATE notifications
+         SET corps = v_n || ' fiches reçues, dernière : ' || COALESCE(v_qui, 'sans nom'),
+             data = jsonb_set(COALESCE(data, '{}'::jsonb), '{count}', to_jsonb(v_n)),
+             created_at = now()
+       WHERE id = v_existante.id;
+    ELSE
+      INSERT INTO notifications (user_id, type, titre, corps, link_web, project_id, data)
+      VALUES (
+        v_dest,
+        'embauche_fiche',
+        'Fiche intermittent reçue',
+        COALESCE(v_qui, 'Quelqu''un') || ' a rempli sa fiche'
+          || COALESCE(' pour ' || v_dossier, ''),
+        v_lien,
+        v_projet,
+        jsonb_build_object(
+          'dossier_id', NEW.dossier_id,
+          'dossier_nom', v_dossier,
+          'count', 1
+        )
+      );
+    END IF;
+  END LOOP;
+
+  RETURN NEW;
+END;
+$_embauche_fiche_notifier$;
+
+DROP TRIGGER IF EXISTS trg_embauche_fiche_notifier ON embauche_fiches;
+CREATE TRIGGER trg_embauche_fiche_notifier
+  AFTER INSERT ON embauche_fiches
+  FOR EACH ROW
+  EXECUTE FUNCTION _embauche_fiche_notifier();
+
+-- ── 9. Application d'une fiche ──────────────────────────────────────────────
 -- Le geste authentifié qui fait entrer la fiche dans l'annuaire. `p_champs`
 -- liste ce qui est retenu : une fiche peut être juste sur l'adresse et
 -- fausse sur l'IBAN, et on n'applique alors que l'adresse.
@@ -466,47 +551,41 @@ BEGIN
     RAISE EXCEPTION 'contact introuvable' USING ERRCODE = '42501';
   END IF;
 
-  -- Ce qui vit sur contacts : lisible de toute l'org, donc rien de sensible.
+  -- COALESCE partout : un champ retenu mais vide dans la fiche ne doit pas
+  -- effacer ce qui est déjà connu.
   UPDATE contacts SET
-    email          = CASE WHEN 'email'          = ANY(a) THEN COALESCE(f.email, email)          ELSE email END,
-    telephone      = CASE WHEN 'telephone'      = ANY(a) THEN COALESCE(f.telephone, telephone)  ELSE telephone END,
+    email          = CASE WHEN 'email'          = ANY(a) THEN COALESCE(f.email, email) ELSE email END,
+    telephone      = CASE WHEN 'telephone'      = ANY(a) THEN COALESCE(f.telephone, telephone) ELSE telephone END,
+    genre          = CASE WHEN 'genre'          = ANY(a) THEN COALESCE(f.genre, genre) ELSE genre END,
     date_naissance = CASE WHEN 'date_naissance' = ANY(a) THEN COALESCE(f.date_naissance, date_naissance) ELSE date_naissance END,
-    address        = CASE WHEN 'adresse'        = ANY(a) THEN COALESCE(f.adresse, address)      ELSE address END,
-    code_postal    = CASE WHEN 'adresse'        = ANY(a) THEN COALESCE(f.code_postal, code_postal) ELSE code_postal END,
-    ville          = CASE WHEN 'adresse'        = ANY(a) THEN COALESCE(f.ville, ville)          ELSE ville END,
-    pays           = CASE WHEN 'adresse'        = ANY(a) THEN COALESCE(f.pays, pays)            ELSE pays END
+    lieu_naissance = CASE WHEN 'lieu_naissance' = ANY(a) THEN COALESCE(f.lieu_naissance, lieu_naissance) ELSE lieu_naissance END,
+    numero_secu    = CASE WHEN 'numero_secu'    = ANY(a) THEN COALESCE(f.numero_secu, numero_secu) ELSE numero_secu END,
+    numero_conges_spectacles = CASE WHEN 'numero_conges_spectacles' = ANY(a)
+                                    THEN COALESCE(f.numero_conges_spectacles, numero_conges_spectacles)
+                                    ELSE numero_conges_spectacles END,
+    visite_medicale_le = CASE WHEN 'visite_medicale_le' = ANY(a) THEN COALESCE(f.visite_medicale_le, visite_medicale_le) ELSE visite_medicale_le END,
+    impots_pays        = CASE WHEN 'impots_pays'        = ANY(a) THEN COALESCE(f.impots_pays, impots_pays) ELSE impots_pays END,
+    abattement_forfaitaire = CASE WHEN 'abattement_forfaitaire' = ANY(a)
+                                  THEN COALESCE(f.abattement_forfaitaire, abattement_forfaitaire)
+                                  ELSE abattement_forfaitaire END,
+    -- L'IBAN et le BIC vont ensemble : un IBAN neuf avec l'ancien BIC ferait
+    -- un virement rejeté.
+    iban = CASE WHEN 'iban' = ANY(a) THEN COALESCE(f.iban, iban) ELSE iban END,
+    bic  = CASE WHEN 'iban' = ANY(a) AND f.iban IS NOT NULL THEN f.bic ELSE bic END,
+    address     = CASE WHEN 'adresse' = ANY(a) THEN COALESCE(f.adresse, address) ELSE address END,
+    code_postal = CASE WHEN 'adresse' = ANY(a) THEN COALESCE(f.code_postal, code_postal) ELSE code_postal END,
+    ville       = CASE WHEN 'adresse' = ANY(a) THEN COALESCE(f.ville, ville) ELSE ville END,
+    pays        = CASE WHEN 'adresse' = ANY(a) THEN COALESCE(f.pays, pays) ELSE pays END
   WHERE id = p_contact_id;
-
-  -- Ce qui vit à part.
-  IF a && ARRAY['nom_naissance', 'prenoms', 'lieu_naissance', 'pays_naissance',
-                'nationalite', 'num_secu', 'iban'] THEN
-    INSERT INTO contact_identites (contact_id, org_id) VALUES (p_contact_id, f.org_id)
-    ON CONFLICT (contact_id) DO NOTHING;
-
-    UPDATE contact_identites SET
-      nom_naissance  = CASE WHEN 'nom_naissance'  = ANY(a) THEN COALESCE(f.nom_naissance, nom_naissance)   ELSE nom_naissance END,
-      prenoms        = CASE WHEN 'prenoms'        = ANY(a) THEN COALESCE(f.prenoms, prenoms)               ELSE prenoms END,
-      lieu_naissance = CASE WHEN 'lieu_naissance' = ANY(a) THEN COALESCE(f.lieu_naissance, lieu_naissance) ELSE lieu_naissance END,
-      pays_naissance = CASE WHEN 'pays_naissance' = ANY(a) THEN COALESCE(f.pays_naissance, pays_naissance) ELSE pays_naissance END,
-      nationalite    = CASE WHEN 'nationalite'    = ANY(a) THEN COALESCE(f.nationalite, nationalite)       ELSE nationalite END,
-      num_secu       = CASE WHEN 'num_secu'       = ANY(a) THEN COALESCE(f.num_secu, num_secu)             ELSE num_secu END,
-      -- L'IBAN et le BIC vont ensemble : un IBAN neuf avec l'ancien BIC
-      -- ferait un virement rejeté.
-      iban           = CASE WHEN 'iban'           = ANY(a) THEN COALESCE(f.iban, iban)                     ELSE iban END,
-      bic            = CASE WHEN 'iban'           = ANY(a) THEN f.bic                                      ELSE bic END,
-      maj_le  = now(),
-      maj_par = auth.uid()
-    WHERE contact_id = p_contact_id;
-  END IF;
 
   -- La ligne d'embauche suit : c'est elle que le tableur affiche.
   IF f.embauche_id IS NOT NULL THEN
     UPDATE embauches SET
-      contact_id = COALESCE(contact_id, p_contact_id),
-      email      = COALESCE(f.email, email),
-      telephone  = COALESCE(f.telephone, telephone),
+      contact_id   = COALESCE(contact_id, p_contact_id),
+      email        = COALESCE(f.email, email),
+      telephone    = COALESCE(f.telephone, telephone),
       infos_recues = true,
-      updated_at = now()
+      updated_at   = now()
     WHERE id = f.embauche_id;
   END IF;
 
@@ -530,20 +609,29 @@ COMMIT;
 -- VÉRIFICATIONS POST-MIGRATION
 -- ════════════════════════════════════════════════════════════════════════════
 --
--- 1. Les trois tables et le bucket :
+-- 1. Les colonnes d'annuaire :
+--      SELECT column_name FROM information_schema.columns
+--       WHERE table_name = 'contacts'
+--         AND column_name IN ('genre','lieu_naissance','numero_secu',
+--                             'numero_conges_spectacles','visite_medicale_le',
+--                             'impots_pays','abattement_forfaitaire','iban','bic');
+--
+-- 2. Les deux tables et le bucket :
 --      SELECT table_name FROM information_schema.tables
---       WHERE table_name IN ('contact_identites','embauche_fiche_tokens','embauche_fiches');
+--       WHERE table_name IN ('embauche_fiche_tokens','embauche_fiches');
 --      SELECT id, file_size_limit FROM storage.buckets WHERE id = 'embauche-pieces';
 --
--- 2. La RLS est active partout :
+-- 3. La RLS est active :
 --      SELECT relname, relrowsecurity FROM pg_class
---       WHERE relname IN ('contact_identites','embauche_fiche_tokens','embauche_fiches');
+--       WHERE relname IN ('embauche_fiche_tokens','embauche_fiches');
 --
--- 3. Le formulaire ne lit rien : en tant qu'anon, seules
---    embauche_fiche_contexte et embauche_fiche_soumettre doivent répondre.
+-- 4. Le formulaire ne lit rien : anon ne doit voir que ces deux fonctions.
 --      SELECT routine_name FROM information_schema.routine_privileges
 --       WHERE grantee = 'anon' AND routine_name LIKE 'embauche_fiche%';
 --
--- 4. Un lien révoqué ou expiré est refusé (28000) :
+-- 5. Un lien inexistant est refusé (28000) :
 --      SELECT embauche_fiche_contexte('nimporte-quoi');
+--
+-- 6. La cloche : après une fiche de test, une ligne par admin / chargé de prod.
+--      SELECT user_id, titre, corps FROM notifications WHERE type = 'embauche_fiche';
 -- ════════════════════════════════════════════════════════════════════════════

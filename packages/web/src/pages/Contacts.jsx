@@ -28,6 +28,7 @@ import {
   Loader2,
   User,
   CreditCard,
+  FileSignature,
   Archive,
   ArchiveRestore,
   ChevronDown,
@@ -66,8 +67,19 @@ const EMPTY = {
   vehicule: false,
   tarif_jour_ref: '',
   iban: '',
+  bic: '',
   siret: '',
   notes: '',
+  // Ce que demande une embauche d'intermittent (liste d'Hugo, 09/12). Les
+  // mêmes champs que la fiche publique, pour qu'une fiche reçue trouve où
+  // atterrir.
+  genre: '',
+  lieu_naissance: '',
+  numero_secu: '',
+  numero_conges_spectacles: '',
+  visite_medicale_le: '',
+  impots_pays: '',
+  abattement_forfaitaire: null,
   actif: true,
   default_tva: 0,
   user_id: null,
@@ -330,7 +342,15 @@ export default function Contacts() {
       vehicule: c.vehicule ?? false,
       tarif_jour_ref: c.tarif_jour_ref || '',
       iban: c.iban || '',
+      bic: c.bic || '',
       siret: c.siret || '',
+      genre: c.genre || '',
+      lieu_naissance: c.lieu_naissance || '',
+      numero_secu: c.numero_secu || '',
+      numero_conges_spectacles: c.numero_conges_spectacles || '',
+      visite_medicale_le: c.visite_medicale_le || '',
+      impots_pays: c.impots_pays || '',
+      abattement_forfaitaire: c.abattement_forfaitaire ?? null,
       notes: c.notes || '',
       actif: c.actif ?? true,
       default_tva: c.default_tva ?? 0,
@@ -368,6 +388,11 @@ export default function Contacts() {
         'siret',
         'tva_intracommunautaire',
         'iban',
+        'genre',
+        'lieu_naissance',
+        'numero_conges_spectacles',
+        'visite_medicale_le',
+        'impots_pays',
         'bic',
         'numero_secu',
         'notes',
@@ -734,6 +759,7 @@ export default function Contacts() {
                 { key: 'identite', label: 'Identité', icon: User },
                 { key: 'contact', label: 'Contact', icon: Mail },
                 { key: 'finance', label: 'Finance', icon: CreditCard },
+                { key: 'intermittence', label: 'Intermittence', icon: FileSignature },
                 { key: 'compte', label: 'Compte', icon: Link2 },
               ].map(({ key, label, icon: Icon }) => (
                 <button
@@ -1002,6 +1028,118 @@ export default function Contacts() {
                         placeholder="FR76 0000 0000 0000 0000 0000 000"
                       />
                     </div>
+                    <div>
+                      <label className="label">BIC</label>
+                      <input
+                        className="input"
+                        value={form.bic}
+                        onChange={(e) => set('bic', e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {/* Section Intermittence — ce qu'il faut avant d'embaucher.
+                    Mêmes champs que la fiche publique /fiche/:token, pour
+                    qu'une fiche reçue trouve exactement où atterrir. */}
+                {activeSection === 'intermittence' && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="label">Genre</label>
+                        <select
+                          className="input"
+                          value={form.genre}
+                          onChange={(e) => set('genre', e.target.value)}
+                        >
+                          <option value="">Non renseigné</option>
+                          <option value="Femme">Femme</option>
+                          <option value="Homme">Homme</option>
+                          <option value="Autre">Autre</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label">Lieu de naissance</label>
+                        <input
+                          className="input"
+                          value={form.lieu_naissance}
+                          onChange={(e) => set('lieu_naissance', e.target.value)}
+                          placeholder="Commune, pays"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="label">N° de sécurité sociale</label>
+                      <input
+                        className="input"
+                        value={form.numero_secu}
+                        onChange={(e) => set('numero_secu', e.target.value)}
+                        placeholder="15 chiffres, clé comprise"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="label">N° congés spectacles</label>
+                        <input
+                          className="input"
+                          value={form.numero_conges_spectacles}
+                          onChange={(e) => set('numero_conges_spectacles', e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Dernière visite médicale</label>
+                        <input
+                          type="date"
+                          className="input"
+                          value={form.visite_medicale_le}
+                          onChange={(e) => set('visite_medicale_le', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="label">Déclaration des impôts</label>
+                        <select
+                          className="input"
+                          value={form.impots_pays}
+                          onChange={(e) => set('impots_pays', e.target.value)}
+                        >
+                          <option value="">Non renseigné</option>
+                          <option value="france">En France</option>
+                          <option value="etranger">À l&rsquo;étranger</option>
+                        </select>
+                      </div>
+                      <div>
+                        {/* Trois états : tant que la question n'a pas été
+                            posée, ce n'est pas un refus. */}
+                        <label className="label">Abattement forfaitaire</label>
+                        <select
+                          className="input"
+                          value={
+                            form.abattement_forfaitaire === true
+                              ? 'oui'
+                              : form.abattement_forfaitaire === false
+                                ? 'non'
+                                : ''
+                          }
+                          onChange={(e) =>
+                            set(
+                              'abattement_forfaitaire',
+                              e.target.value === '' ? null : e.target.value === 'oui',
+                            )
+                          }
+                        >
+                          <option value="">Non renseigné</option>
+                          <option value="oui">Oui</option>
+                          <option value="non">Non</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
+                      Ces champs se remplissent tout seuls quand une fiche
+                      intermittent est reçue et appliquée depuis un dossier
+                      d&rsquo;embauches.
+                    </p>
                   </>
                 )}
 

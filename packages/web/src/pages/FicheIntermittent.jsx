@@ -62,6 +62,54 @@ function Texte({ valeur, onChange, type = 'text', ...rest }) {
   )
 }
 
+function Choix({ valeur, onChange, options, vide = 'Non renseigné' }) {
+  return (
+    <select
+      value={valeur || ''}
+      onChange={(e) => onChange(e.target.value || null)}
+      className="w-full text-sm px-3 py-2 rounded-lg outline-none"
+      style={champStyle}
+    >
+      <option value="">{vide}</option>
+      {options.map(([v, label]) => (
+        <option key={v} value={v}>
+          {label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/**
+ * Oui / Non à trois états : tant qu'on n'a pas répondu, ce n'est pas « non ».
+ * La production doit pouvoir distinguer un refus d'une question sautée.
+ */
+function OuiNon({ valeur, onChange }) {
+  return (
+    <div className="flex gap-2">
+      {[[true, 'Oui'], [false, 'Non']].map(([v, label]) => {
+        const actif = valeur === v
+        return (
+          <button
+            key={label}
+            type="button"
+            onClick={() => onChange(actif ? null : v)}
+            aria-pressed={actif}
+            className="px-4 py-2 rounded-lg text-sm font-medium flex-1"
+            style={{
+              background: actif ? 'var(--blue-bg, rgba(10,132,255,.15))' : 'var(--bg)',
+              border: `1px solid ${actif ? 'var(--blue)' : 'var(--brd)'}`,
+              color: actif ? 'var(--blue)' : 'var(--txt-2)',
+            }}
+          >
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function Section({ titre, sous, children }) {
   return (
     <section
@@ -285,49 +333,22 @@ export default function FicheIntermittent() {
             <Champ label="Téléphone">
               <Texte type="tel" valeur={f.telephone} onChange={(v) => set('telephone', v)} autoComplete="tel" />
             </Champ>
-          </Section>
-
-          <Section
-            titre="État civil"
-            sous="Tel qu’il figure sur votre pièce d’identité : c’est ce que demande la déclaration d’embauche."
-          >
-            <Champ label="Nom de naissance" aide="Seulement s’il diffère de votre nom d’usage.">
-              <Texte valeur={f.nom_naissance} onChange={(v) => set('nom_naissance', v)} />
-            </Champ>
-            <Champ label="Prénoms d’état civil" aide="Tous, dans l’ordre.">
-              <Texte valeur={f.prenoms} onChange={(v) => set('prenoms', v)} />
-            </Champ>
             <Champ label="Date de naissance">
               <Texte type="date" valeur={f.date_naissance} onChange={(v) => set('date_naissance', v)} />
             </Champ>
-            <Champ label="Nationalité">
-              <Texte valeur={f.nationalite} onChange={(v) => set('nationalite', v)} />
-            </Champ>
-            <Champ label="Commune de naissance">
+            <Champ label="Lieu de naissance" aide="Commune, et pays s’il n’est pas la France.">
               <Texte valeur={f.lieu_naissance} onChange={(v) => set('lieu_naissance', v)} />
             </Champ>
-            <Champ label="Pays de naissance">
-              <Texte valeur={f.pays_naissance} onChange={(v) => set('pays_naissance', v)} />
+            <Champ label="Genre">
+              <Choix
+                valeur={f.genre}
+                onChange={(v) => set('genre', v)}
+                options={[['Femme', 'Femme'], ['Homme', 'Homme'], ['Autre', 'Autre']]}
+              />
             </Champ>
-            <div className="sm:col-span-2">
-              <Champ
-                label="Numéro de sécurité sociale"
-                aide={
-                  secuDouteux(f.num_secu)
-                    ? 'Ce numéro ne ressemble pas à un numéro français. Vérifiez, ou laissez tel quel si le vôtre est étranger.'
-                    : '15 chiffres, clé comprise.'
-                }
-              >
-                <Texte
-                  valeur={f.num_secu}
-                  onChange={(v) => set('num_secu', v)}
-                  inputMode="numeric"
-                />
-              </Champ>
-            </div>
           </Section>
 
-          <Section titre="Adresse">
+          <Section titre="Adresse de résidence">
             <div className="sm:col-span-2">
               <Champ label="Rue">
                 <Texte valeur={f.adresse} onChange={(v) => set('adresse', v)} autoComplete="street-address" />
@@ -341,6 +362,60 @@ export default function FicheIntermittent() {
             </Champ>
             <Champ label="Pays">
               <Texte valeur={f.pays} onChange={(v) => set('pays', v)} />
+            </Champ>
+          </Section>
+
+          <Section
+            titre="Intermittence"
+            sous="Ce que demande la déclaration d’embauche. Laissez vide ce que vous n’avez pas sous la main."
+          >
+            <div className="sm:col-span-2">
+              <Champ
+                label="Numéro de sécurité sociale"
+                aide={
+                  secuDouteux(f.numero_secu)
+                    ? 'Ce numéro ne ressemble pas à un numéro français. Vérifiez, ou laissez tel quel si le vôtre est étranger.'
+                    : '15 chiffres, clé comprise.'
+                }
+              >
+                <Texte
+                  valeur={f.numero_secu}
+                  onChange={(v) => set('numero_secu', v)}
+                  inputMode="numeric"
+                />
+              </Champ>
+            </div>
+            <Champ label="N° congés spectacles">
+              <Texte
+                valeur={f.numero_conges_spectacles}
+                onChange={(v) => set('numero_conges_spectacles', v)}
+              />
+            </Champ>
+            <Champ
+              label="Dernière visite médicale"
+              aide="Joignez la copie CMB dans les pièces si vous l’avez."
+            >
+              <Texte
+                type="date"
+                valeur={f.visite_medicale_le}
+                onChange={(v) => set('visite_medicale_le', v)}
+              />
+            </Champ>
+            <Champ label="Vous déclarez vos impôts">
+              <Choix
+                valeur={f.impots_pays}
+                onChange={(v) => set('impots_pays', v)}
+                options={[['france', 'En France'], ['etranger', 'À l’étranger']]}
+              />
+            </Champ>
+            <Champ
+              label="Abattement forfaitaire"
+              aide="Abattement de 20 % pour frais professionnels. Dans le doute, laissez vide."
+            >
+              <OuiNon
+                valeur={f.abattement_forfaitaire}
+                onChange={(v) => set('abattement_forfaitaire', v)}
+              />
             </Champ>
           </Section>
 
@@ -366,8 +441,9 @@ export default function FicheIntermittent() {
               Pièces
             </h2>
             <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--txt-3)' }}>
-              Pièce d’identité, carte vitale, RIB. Photo ou PDF, {MAX_PIECES} au plus.
-              Elles sont effacées dès que votre contrat est signé.
+              Votre RIB et une pièce d’identité (CNI, passeport). Ajoutez la copie
+              CMB si vous l’avez. Photo ou PDF, {MAX_PIECES} au plus. Elles sont
+              effacées dès que votre contrat est signé.
             </p>
 
             {pieces.length > 0 && (
