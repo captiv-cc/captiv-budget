@@ -41,7 +41,7 @@ function Champ({ label, aide, obligatoire, children }) {
       </span>
       {children}
       {aide && (
-        <span className="block text-[10px] mt-1" style={{ color: 'var(--txt-3)' }}>
+        <span className="block text-[11px] mt-1" style={{ color: 'var(--txt-2)', opacity: 0.8 }}>
           {aide}
         </span>
       )}
@@ -120,7 +120,7 @@ function Section({ titre, sous, children }) {
         {titre}
       </h2>
       {sous && (
-        <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--txt-3)' }}>
+        <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--txt-2)', opacity: 0.8 }}>
           {sous}
         </p>
       )}
@@ -142,6 +142,25 @@ function ibanDouteux(v) {
   return !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(net)
 }
 
+/**
+ * Ce sans quoi la production ne peut rien faire : déclarer (sécu), payer
+ * (IBAN), ou simplement reconnaître la personne d'un projet à l'autre (email).
+ *
+ * On ne bloque pas pour autant : quelqu'un dans un train n'a pas son RIB sous
+ * les yeux, et un formulaire qui refuse de partir ne revient jamais. On le dit
+ * une fois, au moment où ça compte, puis on laisse envoyer.
+ */
+const ESSENTIELS = [
+  { test: (f) => !f.email?.trim(), quoi: 'votre email', pourquoi: 'pour vous retrouver d’un projet à l’autre' },
+  { test: (f) => !f.numero_secu?.trim(), quoi: 'votre numéro de sécurité sociale', pourquoi: 'pour vous déclarer' },
+  { test: (f) => !f.iban?.trim(), quoi: 'votre IBAN', pourquoi: 'pour vous payer' },
+]
+
+function listeFr(items) {
+  if (items.length <= 1) return items[0] || ''
+  return `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`
+}
+
 export default function FicheIntermittent() {
   const { token } = useParams()
   const [ctx, setCtx] = useState(null)
@@ -150,6 +169,7 @@ export default function FicheIntermittent() {
   const [envoi, setEnvoi] = useState(false)
   const [envoyee, setEnvoyee] = useState(false)
   const [pieces, setPieces] = useState([])
+  const [force, setForce] = useState(false)
   const [televersement, setTeleversement] = useState(false)
   const fileRef = useRef(null)
 
@@ -157,6 +177,13 @@ export default function FicheIntermittent() {
   // jamais. Une valeur, modifiable.
   const [f, setF] = useState({ pays: 'France' })
   const set = (k, v) => setF((prev) => ({ ...prev, [k]: v }))
+
+  const manquants = ESSENTIELS.filter((e) => e.test(f))
+  // Corriger ce qu'on vient de signaler doit faire disparaître l'avertissement
+  // tout seul, sans redemander un clic pour rien.
+  useEffect(() => {
+    if (manquants.length === 0) setForce(false)
+  }, [manquants.length])
 
   useEffect(() => {
     let vivant = true
@@ -214,6 +241,11 @@ export default function FicheIntermittent() {
     if (envoi) return
     if (!f.nom?.trim()) {
       setErreur('Il faut au moins un nom.')
+      return
+    }
+    // Un seul avertissement : au deuxième clic, la fiche part telle quelle.
+    if (!force && manquants.length > 0) {
+      setForce(true)
       return
     }
     setErreur(null)
@@ -336,9 +368,6 @@ export default function FicheIntermittent() {
             <Champ label="Date de naissance">
               <Texte type="date" valeur={f.date_naissance} onChange={(v) => set('date_naissance', v)} />
             </Champ>
-            <Champ label="Lieu de naissance" aide="Commune, et pays s’il n’est pas la France.">
-              <Texte valeur={f.lieu_naissance} onChange={(v) => set('lieu_naissance', v)} />
-            </Champ>
             <Champ label="Genre">
               <Choix
                 valeur={f.genre}
@@ -346,6 +375,11 @@ export default function FicheIntermittent() {
                 options={[['Femme', 'Femme'], ['Homme', 'Homme'], ['Autre', 'Autre']]}
               />
             </Champ>
+            <div className="sm:col-span-2">
+              <Champ label="Lieu de naissance" aide="Commune, et pays s’il n’est pas la France.">
+                <Texte valeur={f.lieu_naissance} onChange={(v) => set('lieu_naissance', v)} />
+              </Champ>
+            </div>
           </Section>
 
           <Section titre="Adresse de résidence">
@@ -367,7 +401,7 @@ export default function FicheIntermittent() {
 
           <Section
             titre="Intermittence"
-            sous="Ce que demande la déclaration d’embauche. Laissez vide ce que vous n’avez pas sous la main."
+            sous="Ce que demande la déclaration d’embauche. Le numéro de sécurité sociale est le seul indispensable, le reste peut attendre."
           >
             <div className="sm:col-span-2">
               <Champ
@@ -410,7 +444,7 @@ export default function FicheIntermittent() {
             </Champ>
             <Champ
               label="Abattement forfaitaire"
-              aide="Abattement de 20 % pour frais professionnels. Dans le doute, laissez vide."
+              aide="Il baisse vos cotisations, donc votre salaire net monte, mais vos droits (chômage, retraite) baissent d’autant. Si vous ne savez pas, laissez vide : la production vous le redemandera."
             >
               <OuiNon
                 valeur={f.abattement_forfaitaire}
@@ -441,9 +475,10 @@ export default function FicheIntermittent() {
               Pièces
             </h2>
             <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--txt-3)' }}>
-              Votre RIB et une pièce d’identité (CNI, passeport). Ajoutez la copie
-              CMB si vous l’avez. Photo ou PDF, {MAX_PIECES} au plus. Elles sont
-              effacées dès que votre contrat est signé.
+              Votre RIB et une pièce d’identité (CNI, passeport) : ce sont les deux
+              que la production attend. Ajoutez la copie CMB si vous l’avez. Photo
+              ou PDF, {MAX_PIECES} au plus. Elles sont effacées dès que votre
+              contrat est signé.
             </p>
 
             {pieces.length > 0 && (
@@ -497,6 +532,20 @@ export default function FicheIntermittent() {
             )}
           </section>
 
+          {force && manquants.length > 0 && (
+            <div
+              className="rounded-xl px-4 py-3 text-xs flex items-start gap-2"
+              style={{ background: 'rgba(255,159,10,.12)', color: 'var(--amber)' }}
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Il manque {listeFr(manquants.map((m) => m.quoi))}
+                {manquants.length === 1 ? `, ${manquants[0].pourquoi}` : '.'} Vous pouvez
+                envoyer quand même et compléter plus tard avec le même lien.
+              </span>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={envoi}
@@ -504,7 +553,7 @@ export default function FicheIntermittent() {
             style={{ background: org.brand_color || 'var(--blue)', color: '#fff' }}
           >
             {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            Envoyer ma fiche
+            {force && manquants.length > 0 ? 'Envoyer quand même' : 'Envoyer ma fiche'}
           </button>
           <p className="text-[10px] text-center" style={{ color: 'var(--txt-3)' }}>
             Vous pourrez la renvoyer avec le même lien si vous vous êtes trompé.
