@@ -372,7 +372,12 @@ export default function FicheIntermittent() {
   }
 
   const org = ctx.org || {}
-  const logo = pickOrgLogo(org, 'banner')
+  // La page est sombre, donc c'est la variante pour fond sombre qu'il faut,
+  // pas le lockup banner (pensé pour les PDF blancs) qui s'affichait en noir
+  // sur noir. Même choix que SharePageHeader, et comme lui : pas de repli sur
+  // le logo Captiv, l'identité affichée reste celle de l'organisation.
+  const aUnLogo = Boolean(org.logo_url_sombre || org.logo_url_clair || org.logo_banner_url)
+  const logo = aUnLogo ? pickOrgLogo(org, 'dark') : null
   const pour = ctx.projet?.nom || ctx.dossier?.nom
   const couleurs = accent(org.brand_color)
   // Les dates du dossier étaient déjà là et ne servaient à rien : elles disent
