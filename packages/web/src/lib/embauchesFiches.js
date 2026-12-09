@@ -320,13 +320,6 @@ export async function ignorerFiche(ficheId) {
   if (error) throw error
 }
 
-/** Lien signé et temporaire vers une pièce : le bucket est privé. */
-export async function urlPiece(path, secondes = 300) {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, secondes)
-  if (error) throw error
-  return data?.signedUrl || null
-}
-
 /**
  * Efface les pièces d'une fiche. Postgres ne sait pas supprimer un objet de
  * stockage : c'est ici que la purge se fait réellement.
@@ -338,4 +331,26 @@ export async function purgerPieces(fiche) {
   if (error) throw error
   await supabase.from('embauche_fiches').update({ pieces: [] }).eq('id', fiche.id)
   return chemins.length
+}
+
+/**
+ * Supprime une fiche pour de bon, pièces comprises.
+ *
+ * « Ignorer » garde une trace, ce qui est le bon défaut : une fiche écartée
+ * par erreur se retrouve. Mais une fiche de test, un doublon ou ce qu'un lien
+ * diffusé trop largement a ramené n'ont aucune raison de rester. Les objets
+ * de stockage partent d'abord : une fois la ligne effacée, plus personne ne
+ * sait quels fichiers lui appartenaient.
+ */
+export async function supprimerFiche(fiche) {
+  await purgerPieces(fiche)
+  const { error } = await supabase.from('embauche_fiches').delete().eq('id', fiche.id)
+  if (error) throw error
+}
+
+/** Lien signé et temporaire vers une pièce : le bucket est privé. */
+export async function urlPiece(path, secondes = 300) {
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, secondes)
+  if (error) throw error
+  return data?.signedUrl || null
 }

@@ -25,7 +25,8 @@ import { createContactQuick } from '../../lib/crew'
 import { nomEmbauche, estAPourvoir } from '../../lib/embauches'
 import {
   appliquerFiche, comparerFiche, creerToken, ignorerFiche,
-  listFiches, listTokens, rapprocher, revoquerToken, urlFiche, urlPiece,
+  listFiches, listTokens, rapprocher, revoquerToken, supprimerFiche,
+  urlFiche, urlPiece,
 } from '../../lib/embauchesFiches'
 import { Case } from './ui'
 
@@ -254,6 +255,23 @@ function Fiche({ fiche, orgId, embauches, onTraitee }) {
     }
   }
 
+  async function supprimer() {
+    if (!(await confirm({
+      title: 'Supprimer cette fiche ?',
+      message:
+        'Elle disparaîtra avec ses pièces jointes, sans trace. Pour la mettre de '
+        + 'côté sans l’effacer, utilisez « Ignorer ».',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    }))) return
+    try {
+      await supprimerFiche(fiche)
+      onTraitee()
+    } catch (err) {
+      notify.error('Suppression : ' + (err?.message || err))
+    }
+  }
+
   async function ignorer() {
     if (!(await confirm({
       title: 'Ignorer cette fiche ?',
@@ -428,6 +446,16 @@ function Fiche({ fiche, orgId, embauches, onTraitee }) {
         >
           Ignorer
         </button>
+        <button
+          type="button"
+          onClick={supprimer}
+          className="ml-auto w-7 h-7 rounded-lg flex items-center justify-center"
+          style={{ color: 'var(--txt-3)' }}
+          title="Supprimer la fiche et ses pièces"
+          aria-label="Supprimer la fiche"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
       </div>
     </div>
   )
@@ -459,6 +487,23 @@ export default function FichesRecues({ dossier, orgId, embauches = [], onClose, 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  // Appliquée ou ignorée, une fiche reste dans la liste. Pour une fiche de
+  // test ou un doublon, ce n'est pas une trace, c'est un résidu.
+  async function effacer(f) {
+    if (!(await confirm({
+      title: 'Supprimer cette fiche ?',
+      message: 'Elle disparaîtra avec ses pièces jointes, sans trace.',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    }))) return
+    try {
+      await supprimerFiche(f)
+      charger()
+    } catch (err) {
+      notify.error('Suppression : ' + (err?.message || err))
+    }
+  }
 
   const attente = fiches.filter((f) => f.statut === 'en_attente')
   const traitees = fiches.filter((f) => f.statut !== 'en_attente')
@@ -543,6 +588,15 @@ export default function FichesRecues({ dossier, orgId, embauches = [], onClose, 
                         {f.statut === 'appliquee' ? 'appliquée' : 'ignorée'} le{' '}
                         {dateFr(f.traite_le)}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => effacer(f)}
+                        className="w-6 h-6 rounded flex items-center justify-center shrink-0"
+                        style={{ color: 'var(--txt-3)' }}
+                        aria-label={`Supprimer la fiche de ${f.nom}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
                     </li>
                   ))}
                 </ul>
