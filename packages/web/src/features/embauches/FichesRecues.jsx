@@ -29,6 +29,8 @@ import {
 } from '../../lib/embauchesFiches'
 import { Case } from './ui'
 
+const ROLE_PIECE = { rib: 'RIB', identite: 'Identité', autre: '' }
+
 const dateFr = (iso) =>
   iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : ''
 
@@ -390,11 +392,18 @@ function Fiche({ fiche, orgId, embauches, onTraitee }) {
               key={p.path}
               type="button"
               onClick={() => ouvrirPiece(p)}
-              className="px-2.5 py-1 rounded-lg text-[11px] flex items-center gap-1"
+              className="px-2.5 py-1 rounded-lg text-[11px] flex items-center gap-1.5"
               style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
             >
               <Paperclip className="w-3 h-3" />
-              {p.nom}
+              {/* Le formulaire fait nommer la place, donc on sait lequel des
+                  fichiers est le RIB sans avoir à l'ouvrir. */}
+              {ROLE_PIECE[p.role] && (
+                <span className="font-semibold" style={{ color: 'var(--txt)' }}>
+                  {ROLE_PIECE[p.role]}
+                </span>
+              )}
+              <span className="truncate max-w-[160px]">{p.nom}</span>
             </button>
           ))}
         </div>

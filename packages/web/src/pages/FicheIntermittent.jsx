@@ -26,6 +26,70 @@ import SharePageFooter from '../components/share/SharePageFooter'
 
 const MAX_PIECES = 6
 
+const PLACES = [
+  { role: 'rib', label: 'Votre RIB', un: true },
+  { role: 'identite', label: 'Pièce d’identité', aide: 'CNI ou passeport', un: true },
+  { role: 'autre', label: 'Autre document', aide: 'copie CMB, attestation…' },
+]
+
+/**
+ * Un numéro de sécu à quinze chiffres collés est illisible : impossible de
+ * relire ce qu'on vient de taper, donc impossible de voir sa faute. On le
+ * groupe à la saisie comme sur la carte vitale. La base le recolle, donc ça
+ * ne change rien à ce qui est stocké.
+ */
+function formatSecu(v) {
+  const n = (v || '').toUpperCase().replace(/[^0-9AB]/g, '').slice(0, 15)
+  const bouts = [n.slice(0, 1), n.slice(1, 3), n.slice(3, 5), n.slice(5, 7), n.slice(7, 10), n.slice(10, 13), n.slice(13, 15)]
+  return bouts.filter(Boolean).join(' ')
+}
+
+/** Même raison, par groupes de quatre comme sur un RIB. */
+function formatIban(v) {
+  const n = (v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 34)
+  return n.replace(/(.{4})/g, '$1 ').trim()
+}
+
+/**
+ * Le bouton principal prend la couleur de l'organisation. Quand cette couleur
+ * est presque noire (ou presque blanche), le bouton disparaît dans la page ou
+ * avale son propre texte. On ne fait confiance à une couleur qu'après l'avoir
+ * mesurée.
+ */
+function accent(couleur) {
+  const m = /^#?([0-9a-f]{6})$/i.exec((couleur || '').trim())
+  if (!m) return { fond: 'var(--blue)', texte: '#fff' }
+  const n = parseInt(m[1], 16)
+  const canal = (c) => {
+    const x = c / 255
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+  }
+  const L =
+    0.2126 * canal((n >> 16) & 255) +
+    0.7152 * canal((n >> 8) & 255) +
+    0.0722 * canal(n & 255)
+  if (L < 0.06) return { fond: 'var(--blue)', texte: '#fff' }
+  return { fond: `#${m[1]}`, texte: L > 0.45 ? '#111' : '#fff' }
+}
+
+/** « du 24 au 30 novembre », « le 12 janvier 2027 » si l'année n'est pas celle-ci. */
+function periodeFr(debut, fin) {
+  if (!debut) return null
+  const d = new Date(debut)
+  const f = fin ? new Date(fin) : null
+  const memeAn = d.getFullYear() === new Date().getFullYear()
+  const opts = { day: 'numeric', month: 'long', ...(memeAn ? {} : { year: 'numeric' }) }
+  const jour = (x) => x.toLocaleDateString('fr-FR', opts)
+  if (!f || jour(f) === jour(d)) return `le ${jour(d)}`
+  return `du ${d.toLocaleDateString('fr-FR', { day: 'numeric', ...(d.getMonth() === f.getMonth() ? {} : { month: 'long' }) })} au ${jour(f)}`
+}
+
+/** Ce qu'on compte pour la barre d'avancement : ce qui sert vraiment. */
+const SUIVIS = [
+  'nom', 'prenom', 'email', 'telephone', 'date_naissance', 'lieu_naissance',
+  'genre', 'adresse', 'code_postal', 'ville', 'numero_secu', 'iban',
+]
+
 const champStyle = {
   background: 'var(--bg)',
   border: '1px solid var(--brd)',
@@ -49,16 +113,31 @@ function Champ({ label, aide, obligatoire, children }) {
   )
 }
 
-function Texte({ valeur, onChange, type = 'text', ...rest }) {
+/**
+ * `etat` colore la bordure sans jamais bloquer : 'doute' quand la valeur ne
+ * ressemble pas à ce qu'on attend, 'ok' quand elle y ressemble. Un numéro
+ * étranger reste saisissable, il est juste signalé.
+ */
+function Texte({ valeur, onChange, type = 'text', etat, ...rest }) {
+  const bordure =
+    etat === 'doute' ? 'var(--amber)' : etat === 'ok' ? 'var(--green)' : 'var(--brd)'
   return (
-    <input
-      type={type}
-      value={valeur || ''}
-      onChange={(e) => onChange(e.target.value)}
-      className="w-full text-sm px-3 py-2 rounded-lg outline-none"
-      style={champStyle}
-      {...rest}
-    />
+    <div className="relative">
+      <input
+        type={type}
+        value={valeur || ''}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full text-sm px-3 py-2 rounded-lg outline-none transition-colors focus:border-[var(--blue)]"
+        style={{ ...champStyle, border: `1px solid ${bordure}`, paddingRight: etat ? 32 : undefined }}
+        {...rest}
+      />
+      {etat === 'ok' && (
+        <Check
+          className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          style={{ color: 'var(--green)' }}
+        />
+      )}
+    </div>
   )
 }
 
@@ -68,7 +147,7 @@ function Choix({ valeur, onChange, options, vide = 'Non renseigné' }) {
       value={valeur || ''}
       onChange={(e) => onChange(e.target.value || null)}
       className="w-full text-sm px-3 py-2 rounded-lg outline-none"
-      style={champStyle}
+      style={{ ...champStyle, color: valeur ? 'var(--txt)' : 'var(--txt-3)' }}
     >
       <option value="">{vide}</option>
       {options.map(([v, label]) => (
@@ -154,6 +233,7 @@ const ESSENTIELS = [
   { test: (f) => !f.email?.trim(), quoi: 'votre email', pourquoi: 'pour vous retrouver d’un projet à l’autre' },
   { test: (f) => !f.numero_secu?.trim(), quoi: 'votre numéro de sécurité sociale', pourquoi: 'pour vous déclarer' },
   { test: (f) => !f.iban?.trim(), quoi: 'votre IBAN', pourquoi: 'pour vous payer' },
+  { test: (f, pieces) => !pieces.some((p) => p.role === 'identite'), quoi: 'votre pièce d’identité', pourquoi: 'pour établir le contrat' },
 ]
 
 function listeFr(items) {
@@ -170,15 +250,19 @@ export default function FicheIntermittent() {
   const [envoyee, setEnvoyee] = useState(false)
   const [pieces, setPieces] = useState([])
   const [force, setForce] = useState(false)
-  const [televersement, setTeleversement] = useState(false)
-  const fileRef = useRef(null)
+  // Porte le rôle en cours de téléversement, pour n'animer que sa place.
+  const [televersement, setTeleversement] = useState(null)
+  const [survol, setSurvol] = useState(null)
+  const refs = useRef({})
 
   // Le pays n'était qu'un placeholder : il avait l'air rempli et ne partait
   // jamais. Une valeur, modifiable.
   const [f, setF] = useState({ pays: 'France' })
   const set = (k, v) => setF((prev) => ({ ...prev, [k]: v }))
 
-  const manquants = ESSENTIELS.filter((e) => e.test(f))
+  const manquants = ESSENTIELS.filter((e) => e.test(f, pieces))
+  const remplis = SUIVIS.filter((k) => String(f[k] ?? '').trim() !== '').length
+  const avancement = Math.round((remplis / SUIVIS.length) * 100)
   // Corriger ce qu'on vient de signaler doit faire disparaître l'avertissement
   // tout seul, sans redemander un clic pour rien.
   useEffect(() => {
@@ -215,22 +299,24 @@ export default function FicheIntermittent() {
   }, [token])
 
   const ajouterPieces = useCallback(
-    async (liste) => {
+    async (liste, role = 'autre') => {
       const restants = MAX_PIECES - pieces.length
-      const fichiers = [...liste].slice(0, Math.max(0, restants))
+      // Une place « un seul fichier » remplace ce qu'elle contenait : renvoyer
+      // son RIB parce qu'on s'est trompé ne doit pas en laisser deux.
+      const unique = PLACES.find((pl) => pl.role === role)?.un
+      const fichiers = [...liste].slice(0, unique ? 1 : Math.max(0, restants))
       if (fichiers.length === 0) return
-      setTeleversement(true)
+      setTeleversement(role)
       try {
         const ajoutees = []
         for (const file of fichiers) {
-          ajoutees.push(await ficheUpload(ctx.token_id, file))
+          ajoutees.push({ ...(await ficheUpload(ctx.token_id, file)), role })
         }
-        setPieces((prev) => [...prev, ...ajoutees])
+        setPieces((prev) => [...(unique ? prev.filter((x) => x.role !== role) : prev), ...ajoutees])
       } catch (err) {
         setErreur(`Envoi du fichier : ${err?.message || err}`)
       } finally {
-        setTeleversement(false)
-        if (fileRef.current) fileRef.current.value = ''
+        setTeleversement(null)
       }
     },
     [ctx, pieces.length],
@@ -288,6 +374,10 @@ export default function FicheIntermittent() {
   const org = ctx.org || {}
   const logo = pickOrgLogo(org, 'banner')
   const pour = ctx.projet?.nom || ctx.dossier?.nom
+  const couleurs = accent(org.brand_color)
+  // Les dates du dossier étaient déjà là et ne servaient à rien : elles disent
+  // de quel contrat on parle, à quelqu'un qui en a peut-être trois en cours.
+  const periode = periodeFr(ctx.dossier?.date_debut, ctx.dossier?.date_fin)
 
   if (envoyee) {
     return (
@@ -304,10 +394,22 @@ export default function FicheIntermittent() {
           </div>
           <p className="text-base font-bold">C’est envoyé</p>
           <p className="text-xs mt-2 leading-relaxed" style={{ color: 'var(--txt-3)' }}>
-            {org.display_name || org.legal_name || 'La production'} a reçu votre fiche.
-            Vous n’avez rien d’autre à faire. Si vous vous êtes trompé, remplissez-la
-            à nouveau avec le même lien : c’est la dernière qui compte.
+            {org.display_name || org.legal_name || 'La production'} a reçu votre fiche
+            {pieces.length > 0
+              ? ` et ${pieces.length} pièce${pieces.length > 1 ? 's' : ''}`
+              : ''}
+            . Vous n’avez rien d’autre à faire. Si vous vous êtes trompé,
+            remplissez-la à nouveau avec le même lien : c’est la dernière qui compte.
           </p>
+          {manquants.length > 0 && (
+            <p
+              className="text-[11px] mt-3 px-3 py-2 rounded-lg inline-block"
+              style={{ background: 'rgba(255,159,10,.12)', color: 'var(--amber)' }}
+            >
+              Il manquait {listeFr(manquants.map((m) => m.quoi))}. Rouvrez le lien
+              quand vous l’aurez sous la main.
+            </p>
+          )}
         </div>
       </div>
     )
@@ -315,7 +417,16 @@ export default function FicheIntermittent() {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg)', color: 'var(--txt)' }}>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+      {/* Trois pixels en haut de l'écran : la seule chose qui dise, sans un
+          mot et sans prendre de place, qu'on approche de la fin. */}
+      <div className="fixed top-0 left-0 right-0 h-[3px] z-20" style={{ background: 'var(--bg-elev)' }}>
+        <div
+          className="h-full transition-[width] duration-300"
+          style={{ width: `${avancement}%`, background: couleurs.fond }}
+        />
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-28 sm:pb-8">
         {logo ? (
           <img src={logo} alt={org.display_name || ''} className="h-7 mb-6 object-contain" />
         ) : (
@@ -325,6 +436,7 @@ export default function FicheIntermittent() {
         <h1 className="text-xl sm:text-2xl font-bold">Fiche intermittent</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--txt-2)' }}>
           {pour ? `Pour ${pour}` : 'Pour votre prochain contrat'}
+          {periode ? ` · ${periode}` : ''}
           {ctx.destinataire ? ` · ${ctx.destinataire}` : ''}
         </p>
 
@@ -366,7 +478,13 @@ export default function FicheIntermittent() {
               <Texte type="tel" valeur={f.telephone} onChange={(v) => set('telephone', v)} autoComplete="tel" />
             </Champ>
             <Champ label="Date de naissance">
-              <Texte type="date" valeur={f.date_naissance} onChange={(v) => set('date_naissance', v)} />
+              <Texte
+                type="date"
+                valeur={f.date_naissance}
+                onChange={(v) => set('date_naissance', v)}
+                autoComplete="bday"
+                max={new Date().toISOString().slice(0, 10)}
+              />
             </Champ>
             <Champ label="Genre">
               <Choix
@@ -389,13 +507,18 @@ export default function FicheIntermittent() {
               </Champ>
             </div>
             <Champ label="Code postal">
-              <Texte valeur={f.code_postal} onChange={(v) => set('code_postal', v)} autoComplete="postal-code" />
+              <Texte
+                valeur={f.code_postal}
+                onChange={(v) => set('code_postal', v)}
+                autoComplete="postal-code"
+                inputMode="numeric"
+              />
             </Champ>
             <Champ label="Ville">
-              <Texte valeur={f.ville} onChange={(v) => set('ville', v)} />
+              <Texte valeur={f.ville} onChange={(v) => set('ville', v)} autoComplete="address-level2" />
             </Champ>
             <Champ label="Pays">
-              <Texte valeur={f.pays} onChange={(v) => set('pays', v)} />
+              <Texte valeur={f.pays} onChange={(v) => set('pays', v)} autoComplete="country-name" />
             </Champ>
           </Section>
 
@@ -414,8 +537,10 @@ export default function FicheIntermittent() {
               >
                 <Texte
                   valeur={f.numero_secu}
-                  onChange={(v) => set('numero_secu', v)}
+                  onChange={(v) => set('numero_secu', formatSecu(v))}
                   inputMode="numeric"
+                  placeholder="1 85 04 75 116 024 58"
+                  etat={!f.numero_secu ? null : secuDouteux(f.numero_secu) ? 'doute' : 'ok'}
                 />
               </Champ>
             </div>
@@ -459,11 +584,20 @@ export default function FicheIntermittent() {
                 label="IBAN"
                 aide={ibanDouteux(f.iban) ? 'Cet IBAN semble incomplet.' : null}
               >
-                <Texte valeur={f.iban} onChange={(v) => set('iban', v)} placeholder="FR76 …" />
+                <Texte
+                  valeur={f.iban}
+                  onChange={(v) => set('iban', formatIban(v))}
+                  placeholder="FR76 1234 5678 9012 3456 7890 123"
+                  etat={!f.iban ? null : ibanDouteux(f.iban) ? 'doute' : 'ok'}
+                />
               </Champ>
             </div>
-            <Champ label="BIC">
-              <Texte valeur={f.bic} onChange={(v) => set('bic', v)} />
+            <Champ label="BIC" aide="Sur le même RIB, parfois appelé SWIFT.">
+              <Texte
+                valeur={f.bic}
+                onChange={(v) => set('bic', v.toUpperCase().replace(/\s/g, ''))}
+                placeholder="BNPAFRPP"
+              />
             </Champ>
           </Section>
 
@@ -474,62 +608,128 @@ export default function FicheIntermittent() {
             <h2 className="text-sm font-bold" style={{ color: 'var(--txt)' }}>
               Pièces
             </h2>
-            <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--txt-3)' }}>
-              Votre RIB et une pièce d’identité (CNI, passeport) : ce sont les deux
-              que la production attend. Ajoutez la copie CMB si vous l’avez. Photo
-              ou PDF, {MAX_PIECES} au plus. Elles sont effacées dès que votre
-              contrat est signé.
+            <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--txt-2)', opacity: 0.8 }}>
+              Photo ou PDF. Elles sont effacées dès que votre contrat est signé.
             </p>
 
-            {pieces.length > 0 && (
-              <ul className="space-y-1.5 mb-3">
-                {pieces.map((p) => (
-                  <li
-                    key={p.path}
-                    className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg"
-                    style={{ background: 'var(--bg-elev)' }}
-                  >
-                    <Paperclip className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--txt-3)' }} />
-                    <span className="truncate flex-1">{p.nom}</span>
-                    <button
-                      type="button"
-                      onClick={() => setPieces((prev) => prev.filter((x) => x.path !== p.path))}
-                      aria-label={`Retirer ${p.nom}`}
-                      style={{ color: 'var(--txt-3)' }}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {PLACES.map((place) => {
+                const dedans = pieces.filter((x) => x.role === place.role)
+                const occupe = place.un && dedans.length > 0
+                const charge = televersement === place.role
+                const vise = survol === place.role
+                return (
+                  <div key={place.role}>
+                    <input
+                      ref={(el) => {
+                        refs.current[place.role] = el
+                      }}
+                      type="file"
+                      multiple={!place.un}
+                      accept="image/jpeg,image/png,image/heic,image/webp,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        ajouterPieces(e.target.files, place.role)
+                        e.target.value = ''
+                      }}
+                    />
+                    {occupe ? (
+                      <div
+                        className="rounded-xl px-3 py-3 h-full flex items-center gap-2"
+                        style={{
+                          background: 'rgba(0,200,117,.08)',
+                          border: '1px solid rgba(0,200,117,.35)',
+                        }}
+                      >
+                        <Check className="w-4 h-4 shrink-0" style={{ color: 'var(--green)' }} />
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className="block text-[11px] font-semibold"
+                            style={{ color: 'var(--txt)' }}
+                          >
+                            {place.label}
+                          </span>
+                          <span className="block text-[10px] truncate" style={{ color: 'var(--txt-3)' }}>
+                            {dedans[0].nom}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPieces((prev) => prev.filter((x) => x.path !== dedans[0].path))
+                          }
+                          aria-label={`Retirer ${dedans[0].nom}`}
+                          style={{ color: 'var(--txt-3)' }}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      /* Toute la case est la cible : viser un petit bouton sur
+                         un téléphone est le genre de détail qui fait abandonner. */
+                      <button
+                        type="button"
+                        disabled={Boolean(televersement)}
+                        onClick={() => refs.current[place.role]?.click()}
+                        onDragOver={(e) => {
+                          e.preventDefault()
+                          setSurvol(place.role)
+                        }}
+                        onDragLeave={() => setSurvol(null)}
+                        onDrop={(e) => {
+                          e.preventDefault()
+                          setSurvol(null)
+                          ajouterPieces(e.dataTransfer.files, place.role)
+                        }}
+                        className="w-full rounded-xl px-3 py-3 h-full text-left flex items-center gap-2 disabled:opacity-50 transition-colors"
+                        style={{
+                          background: vise ? 'var(--bg-elev)' : 'transparent',
+                          border: `1px dashed ${vise ? 'var(--blue)' : 'var(--brd)'}`,
+                        }}
+                      >
+                        {charge ? (
+                          <Loader2 className="w-4 h-4 shrink-0 animate-spin" style={{ color: 'var(--txt-3)' }} />
+                        ) : (
+                          <FileUp className="w-4 h-4 shrink-0" style={{ color: 'var(--txt-3)' }} />
+                        )}
+                        <span className="min-w-0">
+                          <span className="block text-[11px] font-semibold" style={{ color: 'var(--txt-2)' }}>
+                            {place.label}
+                          </span>
+                          <span className="block text-[10px]" style={{ color: 'var(--txt-3)' }}>
+                            {place.aide || 'photo ou PDF'}
+                          </span>
+                        </span>
+                      </button>
+                    )}
 
-            {pieces.length < MAX_PIECES && (
-              <>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  multiple
-                  accept="image/jpeg,image/png,image/heic,image/webp,application/pdf"
-                  className="hidden"
-                  onChange={(e) => ajouterPieces(e.target.files)}
-                />
-                <button
-                  type="button"
-                  disabled={televersement}
-                  onClick={() => fileRef.current?.click()}
-                  className="px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 disabled:opacity-50"
-                  style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
-                >
-                  {televersement ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <FileUp className="w-3.5 h-3.5" />
-                  )}
-                  Ajouter un fichier
-                </button>
-              </>
-            )}
+                    {/* Les autres documents s'empilent sous leur case. */}
+                    {!place.un && dedans.length > 0 && (
+                      <ul className="mt-1.5 space-y-1">
+                        {dedans.map((x) => (
+                          <li
+                            key={x.path}
+                            className="flex items-center gap-1.5 text-[10px] px-2 py-1.5 rounded-lg"
+                            style={{ background: 'var(--bg-elev)' }}
+                          >
+                            <Paperclip className="w-3 h-3 shrink-0" style={{ color: 'var(--txt-3)' }} />
+                            <span className="truncate flex-1">{x.nom}</span>
+                            <button
+                              type="button"
+                              onClick={() => setPieces((prev) => prev.filter((y) => y.path !== x.path))}
+                              aria-label={`Retirer ${x.nom}`}
+                              style={{ color: 'var(--txt-3)' }}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </section>
 
           {force && manquants.length > 0 && (
@@ -546,18 +746,32 @@ export default function FicheIntermittent() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={envoi}
-            className="w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50"
-            style={{ background: org.brand_color || 'var(--blue)', color: '#fff' }}
+          {/* Sur un téléphone le bouton était à des écrans de distance dès
+              qu'on remontait corriger quelque chose. Il reste maintenant sous
+              le pouce ; sur grand écran rien ne change. */}
+          <div
+            className="fixed sm:static bottom-0 left-0 right-0 z-10 px-4 pt-10 pb-4 sm:p-0 pointer-events-none sm:pointer-events-auto"
+            style={{
+              // Le dégradé doit être assez haut pour que le champ qui passe
+              // dessous s'efface au lieu d'être tranché net.
+              background: 'linear-gradient(to top, var(--bg) 55%, transparent)',
+            }}
           >
-            {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            {force && manquants.length > 0 ? 'Envoyer quand même' : 'Envoyer ma fiche'}
-          </button>
-          <p className="text-[10px] text-center" style={{ color: 'var(--txt-3)' }}>
-            Vous pourrez la renvoyer avec le même lien si vous vous êtes trompé.
-          </p>
+            <div className="max-w-3xl mx-auto sm:max-w-none pointer-events-auto">
+              <button
+                type="submit"
+                disabled={envoi}
+                className="w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[.99] transition-transform"
+                style={{ background: couleurs.fond, color: couleurs.texte }}
+              >
+                {envoi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {force && manquants.length > 0 ? 'Envoyer quand même' : 'Envoyer ma fiche'}
+              </button>
+              <p className="text-[10px] text-center mt-2" style={{ color: 'var(--txt-3)' }}>
+                Vous pourrez la renvoyer avec le même lien si vous vous êtes trompé.
+              </p>
+            </div>
+          </div>
         </form>
 
         <SharePageFooter />
