@@ -2,8 +2,89 @@
 
 > Cadrage du 2026-11-23, arbitrages Hugo intégrés. Module de suivi des
 > contrats d'intermittence, en portage auprès d'autres sociétés de
-> production comme sur les projets Captiv. Rien n'est codé : ce document
-> est la proposition à valider.
+> production comme sur les projets Captiv.
+>
+> **Ce document mélange deux choses** : le cadrage d'origine (sections 1 à
+> 10), qui dit le pourquoi et reste valable, et les arbitrages (section 11),
+> qui disent ce qui a été décidé en route et priment sur le cadrage quand
+> les deux divergent. Avant de coder quoi que ce soit ici, lire la section
+> 0 puis la fin de la section 11.
+
+---
+
+## 0. Où on en est — chantier mis de côté le 2026-12-10
+
+Les phases 1, 2 et 3 sont **livrées et en production**. Le module est
+utilisé. Le chantier est en pause, pas abandonné : la phase 4 n'est pas
+commencée.
+
+### Ce qui tourne
+
+| Bout | Où |
+|---|---|
+| Calculs purs (brut, majorations, assiette, facturé, marge) | `lib/embauches.js` + `embauches.test.js` |
+| Accès données dossiers / embauches / jours | `lib/embauchesData.js` |
+| Tableur, dossiers, configurateur d'heures, vue argent | `features/embauches/` |
+| Vue d'ensemble admin | `pages/Embauches.jsx`, route `/embauches` (admin seul) |
+| Onglet projet | `pages/tabs/EmbauchesTab.jsx`, route `projets/:id/embauches` |
+| Récap client PDF (paysage A4) | `features/embauches/embauchesPdfExport.js` |
+| Fiche intermittent, formulaire public | `pages/FicheIntermittent.jsx`, route `/fiche/:token` |
+| Liens, relecture, application des fiches | `features/embauches/FichesRecues.jsx`, `lib/embauchesFiches.js` |
+
+Migrations appliquées, dans l'ordre : `20261123a` à `20261123e`,
+`20261203a`, `20261204a`, `20261209a`, `20261210a`. Toutes passées en
+production au 2026-12-10.
+
+### Ce qui reste à faire
+
+**Phase 4 — bouclage**, par ordre de valeur telle qu'estimée le 10/12 :
+
+1. **Remontée vers le budget réel.** Le Budget Réel estime aujourd'hui un
+   intermittent à `budget_convenu × 1,67` (`TAUX_INTERM` dans
+   `features/budget-reel/utils.js`), un forfait. Le dossier d'embauches
+   connaît le montant réellement facturé, à l'euro. Brancher l'un sur
+   l'autre remplace une estimation par un fait, sur le chiffre qui dit si
+   un projet tient. Le plus gros des trois, et la raison d'être du module.
+2. **Les alertes** : sous-minimum conventionnel (la grille est en base),
+   contrat non signé, infos manquantes. À la ligne et en tête de dossier.
+   Presque tout est de l'affichage sur des données déjà présentes. Se
+   glisse naturellement dans le chantier 1, mêmes écrans.
+3. **Cohérence avec le devis** : comparer ce qui a été vendu en
+   `Ext. Intermittent` avec ce qui est réellement embauché.
+
+**Reliquat de phase 3** : le **lien client en lecture filtrée**. Déclassé
+une fois le récap PDF livré, qui couvre le besoin. À ne reprendre que si
+un client demande à consulter en ligne.
+
+**Côté Hugo, pas côté code** : les **taux de majoration de la 3252** dans
+« Règles de calcul » sont toujours vides. Il les a mis de côté
+volontairement le 04/12. Ne pas les réclamer à chaque fois.
+
+### Ce qu'Hugo a explicitement écarté — ne pas reproposer
+
+- Retirer les postes à pourvoir du PDF client (04/12).
+- Un champ « Facture n° » (04/12).
+- Nom de naissance, prénoms d'état civil, pays de naissance, nationalité
+  dans la fiche intermittent (09/12) : sa liste de champs fait foi.
+
+### Les pièges, pour ne pas les repayer
+
+- **Un onglet projet a trois branchements**, pas deux : route dans
+  `App.jsx`, entrée dans `ProjetLayout.ALL_TABS`, **et** une clé dans
+  `ProjectSideNav.GROUPS`. Sans la troisième, l'onglet est invisible, sans
+  erreur. Coûté deux fois.
+- **Une policy RLS ouverte à `anon` ne doit jamais interroger une table
+  dont la RLS exclut `anon`** : la sous-requête renvoie zéro ligne et la
+  condition est toujours fausse. Passer par une fonction `SECURITY
+  DEFINER`. Coûté un dépôt de pièces muet (cf. arbitrage 47).
+- **PostgREST tronque à 1000 lignes sans le dire.** Paginer, et trier sur
+  une clé unique.
+- **`contacts` est lisible par tout user de l'organisation**, prestataires
+  compris. Le numéro de sécu et l'IBAN y sont, choix assumé (arbitrage
+  35). Si ça doit changer, c'est la policy `contacts_scoped_read` qu'on
+  reprend, pour toutes les colonnes sensibles d'un coup.
+- **autoTable répète la ligne `foot` sur chaque page** par défaut :
+  `showFoot: 'lastPage'`.
 
 ---
 
@@ -310,33 +391,40 @@ dans `ProjectSideNav.GROUPS`. Param de route projet = `id`.
 Le formulaire collecte du numéro de sécurité sociale, de la date et du
 lieu de naissance, un IBAN. Donnée sensible transitant par une URL.
 
-- Token **à usage unique**, expiration courte (7 jours par défaut),
-  révocable.
+> ⚠️ **Trois points de ce cadrage ont été tranchés autrement.** Voir les
+> arbitrages 35, 36 et 37, qui priment.
+
+- ~~Token à usage unique, expiration 7 jours~~ → **expiration 30 jours,
+  révocation, plafond d'usages** (arbitrage 36) : un lien qui se consume
+  au premier envoi se grille sur une faute de frappe.
 - Le token n'ouvre **aucune lecture** : il ne sert qu'à écrire sa propre
-  fiche.
-- RPC en whitelist stricte de colonnes, jamais `select *`.
-- Accès aux colonnes sensibles de `contacts` restreint par RLS.
-- Règle de purge à définir.
+  fiche. ✅ tenu, et c'est ce qui porte tout le reste.
+- RPC en whitelist stricte de colonnes, jamais `select *`. ✅ tenu.
+- ~~Accès aux colonnes sensibles de `contacts` restreint par RLS~~ → **non
+  restreint**, choix assumé (arbitrage 35) : l'IBAN y était déjà et
+  `contacts` est lisible par toute l'organisation.
+- ~~Règle de purge à définir~~ → **les pièces partent au contrat signé**
+  (arbitrage 37).
 
 ---
 
 ## 10. Découpage
 
-**Phase 1 — le tableur interne** (point de départ validé)
+**Phase 1 — le tableur interne** ✅ livrée
 Migration, `lib/embauches.js` (calculs purs, testés), dossiers avec leur
 mode, embauches, configurateur d'heures, tableur éditable, vue mensuelle
 globale, onglet latéral admin, clé outil `embauches`, template métier
 « Gestion sociale ».
 
-**Phase 2 — rattachement projet**
+**Phase 2 — rattachement projet** ✅ livrée
 Lien dossier ↔ projet, onglet « Embauches » dans le projet, reprise des
 membres et des dates depuis l'équipe.
 
-**Phase 3 — partages**
+**Phase 3 — partages** ✅ livrée, sauf le lien client (déclassé)
 Lien client (lecture filtrée serveur), formulaire intermittent, colonnes
 légales sur `contacts`, export PDF du récap client.
 
-**Phase 4 — bouclage**
+**Phase 4 — bouclage** ⏸ non commencée, cf. section 0
 Remontée vers le budget réel, cohérence avec le régime
 `Ext. Intermittent` du devis, alertes (contrat non signé, infos
 manquantes, sous-minimum conventionnel).
@@ -396,3 +484,19 @@ manquantes, sous-minimum conventionnel).
 | 47 | **Piège RLS** (10/12) : une policy storage qui vérifie un droit en lisant une table protégée par RLS ne marche pas pour un anonyme, la lecture renvoie zéro ligne et la condition est fausse. Le dépôt de pièces était refusé en silence. La vérification passe par une fonction SECURITY DEFINER qui ne répond que oui ou non. Même règle ailleurs : une policy ouverte à `anon` ne doit jamais interroger directement une table dont la RLS exclut `anon`. |
 | 48 | `split_part(name, '/', 1)::uuid` dans une policy lève une exception sur un chemin mal formé au lieu de refuser. Le cast est protégé par un test de forme. |
 | 49 | Pas de liste blanche de types MIME sur le bucket : une photo prise au téléphone arrive souvent sans type déclaré et part en `application/octet-stream`, que la liste recalait. Le garde-fou utile est la taille (10 Mo), vérifiée côté client avec un message clair. Les erreurs de dépôt sont traduites : « new row violates row-level security policy » n'apprend rien à quelqu'un qui envoie sa carte d'identité. |
+
+---
+
+## 12. Reprise
+
+Chantier mis de côté le **2026-12-10**, phases 1 à 3 en production.
+
+Pour le reprendre : **section 0** pour l'état et ce qui reste,
+**section 11** pour les décisions prises en route. Les arbitrages les plus
+récents sont en bas de la table.
+
+Tous les commits portent le préfixe `(embauches)` :
+
+```
+git log --oneline --grep=embauches -i
+```
