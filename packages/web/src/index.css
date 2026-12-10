@@ -21,7 +21,7 @@
   /* ── Text — fort contraste ────────────────────────────────────────────── */
   --txt: #f0f0f0; /* primary  — quasi blanc */
   --txt-2: #a8a8a8; /* secondary — gris clair lisible */
-  --txt-3: #5c5c5c; /* muted */
+  --txt-3: #8a8a8a; /* muted — 5,47:1 sur --bg, conforme AA */
 
   /* ── Accent neutre (blanc pour CTA) ──────────────────────────────────── */
   --acc: #ffffff;
