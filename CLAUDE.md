@@ -65,10 +65,30 @@ touche la table plutôt qu'en se fiant aux migrations.
 Il y a aussi 34 fichiers `.sql` à la racine de `supabase/`, hors du dossier
 `migrations/`, dont on ne sait pas s'ils sont passés.
 
-### Nommage
+### Les migrations ne reconstruisent pas la base
 
-`supabase/migrations/AAAAMMJJ<lettre>_sujet.sql`, exemple
-`20261210a_embauche_pieces_anon.sql`.
+Vérifié le 10/12/2026 en montant une pile Supabase locale : **elle échoue à la
+première migration.** `20260412_clients_enrich.sql` fait un
+`ALTER TABLE clients RENAME COLUMN` sur une table qui n'existe pas encore, parce
+que la base d'origine vient de `supabase/schema.sql`, collé à la main dans
+l'éditeur SQL en avril et jamais entré dans la chaîne des migrations.
+
+Donc `supabase/migrations/` n'est pas un historique rejouable, c'est une pile de
+correctifs posés sur une base créée ailleurs. Tant que le schéma de production
+n'est pas extrait et posé en migration de base, **on ne peut pas monter de base
+locale**, et `supabase db push` reste interdit.
+
+### Nommage : pas de suffixe lettre
+
+Le CLI Supabase n'accepte que `<timestamp>_nom.sql` avec un timestamp purement
+numérique. **Il ignore silencieusement tout fichier dont le nombre est suivi
+d'une lettre** (`20261210a_...`), en affichant juste `Skipping migration`.
+
+**57 des 163 migrations du dossier sont dans ce cas**, donc invisibles pour
+l'outillage. L'ancienne convention `AAAAMMJJ<lettre>_sujet.sql` était une erreur.
+
+Pour les nouvelles : `AAAAMMJJHHMMSS_sujet.sql`, exemple
+`20261210143000_embauche_pieces_anon.sql`.
 
 ---
 
