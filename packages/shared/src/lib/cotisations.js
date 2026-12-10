@@ -228,19 +228,25 @@ export const fmtEur = (v) =>
     minimumFractionDigits: 2,
   })
 
-export const fmtPct = (v) => `${(Number(v || 0) * 100).toFixed(1)} %`
+// toFixed() écrit toujours un point décimal : en français il faut une virgule,
+// comme le font déjà fmtEur et fmtNum juste au-dessus et au-dessous.
+export const fmtPct = (v) =>
+  `${(Number(v || 0) * 100).toLocaleString('fr-FR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })} %`
 
 export const fmtNum = (v, d = 2) =>
   Number(v || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })
 
 export const DETAIL_TAUX = {
-  'Maladie / AT (pat.)': '7.00 %',
-  'Retraite base': '8.55 %',
-  'Retraite compl. AGIRC-ARRCO T1': '6.40 %',
-  'Chômage spécifique intermittent': '6.40 %',
-  'Congés spectacles (CACF)': '15.50 %',
-  'AFDAS (formation)': '2.10 %',
-  'Fnal / CSA': '0.50 %',
-  'Divers (CMB, etc.)': '20.55 %',
-  'TOTAL utilisé par CAPTIV': '67.00 %',
+  'Maladie / AT (pat.)': '7,00 %',
+  'Retraite base': '8,55 %',
+  'Retraite compl. AGIRC-ARRCO T1': '6,40 %',
+  'Chômage spécifique intermittent': '6,40 %',
+  'Congés spectacles (CACF)': '15,50 %',
+  'AFDAS (formation)': '2,10 %',
+  'Fnal / CSA': '0,50 %',
+  'Divers (CMB, etc.)': '20,55 %',
+  'TOTAL utilisé par CAPTIV': '67,00 %',
 }

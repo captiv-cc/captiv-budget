@@ -756,10 +756,10 @@ describe('fmtEur / fmtPct / fmtNum', () => {
     expect(fmtEur('')).toContain('0,00')
   })
 
-  it('fmtPct — ratio décimal vers pourcentage à 1 décimale', () => {
-    expect(fmtPct(0.337)).toBe('33.7 %')
-    expect(fmtPct(0)).toBe('0.0 %')
-    expect(fmtPct(null)).toBe('0.0 %')
+  it('fmtPct — ratio décimal vers pourcentage à 1 décimale, séparateur français', () => {
+    expect(fmtPct(0.337)).toBe('33,7 %')
+    expect(fmtPct(0)).toBe('0,0 %')
+    expect(fmtPct(null)).toBe('0,0 %')
   })
 
   it('fmtNum — deux décimales par défaut', () => {
