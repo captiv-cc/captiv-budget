@@ -73,3 +73,140 @@ VALUES ('33333333-3333-3333-3333-333333333333',
         current_date, current_date + 30,
         '22222222-2222-2222-2222-222222222221')
 ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- De quoi remplir les grilles denses.
+--
+-- Sans ces lignes, le devis, l'annuaire et le matériel s'affichent vides, et
+-- on ne peut rien vérifier dessus : ni la tenue des colonnes en vue
+-- téléphone, ni le plancher tactile, ni les totaux.
+--
+-- Les montants sont plausibles mais inventés, les personnes aussi.
+-- ============================================================================
+
+-- ── Le devis ────────────────────────────────────────────────────────────────
+INSERT INTO public.devis_lots (id, project_id, title, sort_order)
+VALUES ('44444444-0000-0000-0000-000000000001',
+        '33333333-3333-3333-3333-333333333333', 'Principal', 0)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis (id, project_id, lot_id, version_number, title, status,
+                          tva_rate, acompte_pct, marge_globale_pct, assurance_pct,
+                          message_client, created_by)
+VALUES ('44444444-0000-0000-0000-000000000010',
+        '33333333-3333-3333-3333-333333333333',
+        '44444444-0000-0000-0000-000000000001',
+        1, 'Captation du festival, 3 jours', 'brouillon',
+        20, 40, 12, 1.5,
+        'Devis de démonstration, monté pour éprouver les écrans denses.',
+        '22222222-2222-2222-2222-222222222221')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis_categories (id, devis_id, name, sort_order, dans_marge) VALUES
+  ('44444444-0000-0000-0000-000000000101','44444444-0000-0000-0000-000000000010','Équipe technique',   0, true),
+  ('44444444-0000-0000-0000-000000000102','44444444-0000-0000-0000-000000000010','Matériel image',     1, true),
+  ('44444444-0000-0000-0000-000000000103','44444444-0000-0000-0000-000000000010','Son et lumière',     2, true),
+  ('44444444-0000-0000-0000-000000000104','44444444-0000-0000-0000-000000000010','Post-production',    3, true),
+  ('44444444-0000-0000-0000-000000000105','44444444-0000-0000-0000-000000000010','Frais de tournage',  4, false)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis_lines
+  (devis_id, category_id, ref, produit, description, regime, use_line, quantite, unite, tarif_ht, cout_ht, nb, sort_order, is_crew)
+VALUES
+  -- Équipe technique
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000101','TEC-01','Réalisateur',           'Préparation, tournage, suivi montage','Intermittent Technicien', true,  5, 'jour', 650, 420, 1,  0, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000101','TEC-02','Chef opérateur',        'Trois jours de captation',            'Intermittent Technicien', true,  3, 'jour', 580, 390, 1,  1, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000101','TEC-03','Cadreur',               'Deux postes en simultané',            'Intermittent Technicien', true,  3, 'jour', 420, 290, 2,  2, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000101','TEC-04','Assistant caméra',      NULL,                                  'Intermittent Technicien', true,  3, 'jour', 320, 215, 1,  3, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000101','TEC-05','Ingénieur du son',      'Captation multipiste',                'Intermittent Technicien', true,  3, 'jour', 480, 320, 1,  4, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000101','TEC-06','Chargé de production',  'Coordination sur site',               'Interne',                 true,  6, 'jour', 390, 260, 1,  5, true),
+
+  -- Matériel image
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000102','IMG-01','Sony FX6, corps',       'Avec cage et accessoires',            'Location matériel', true, 3, 'jour', 180, 95,  2,  6, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000102','IMG-02','Série optiques Sigma',  '18-35 et 50-100',                     'Location matériel', true, 3, 'jour', 140, 70,  1,  7, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000102','IMG-03','Trépied Sachtler',      NULL,                                  'Location matériel', true, 3, 'jour', 45,  22,  2,  8, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000102','IMG-04','Stabilisateur Ronin',   'Pour les plans d''ambiance',          'Location matériel', true, 2, 'jour', 95,  48,  1,  9, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000102','IMG-05','Cartes et stockage',    '4 To, sauvegarde double',             'Location matériel', true, 1, 'forfait', 320, 180, 1, 10, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000102','IMG-06','Moniteur de retour',    'Atomos Shogun',                       'Location matériel', true, 3, 'jour', 60,  30,  2, 11, false),
+
+  -- Son et lumière
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000103','SON-01','Kit micros HF',         'Quatre émetteurs',                    'Location matériel', true, 3, 'jour', 110, 55,  1, 12, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000103','SON-02','Enregistreur Sound Devices', NULL,                             'Location matériel', true, 3, 'jour', 85,  42,  1, 13, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000103','SON-03','Perche et bonnette',    NULL,                                  'Location matériel', true, 3, 'jour', 25,  12,  1, 14, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000103','LUM-01','Kit LED Aputure',       'Deux 600d et un 300x',                'Location matériel', true, 3, 'jour', 190, 95,  1, 15, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000103','LUM-02','Pieds, drapeaux, gélatines', NULL,                             'Location matériel', true, 3, 'jour', 70,  35,  1, 16, false),
+
+  -- Post-production
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000104','POS-01','Montage',               'Aftermovie 3 minutes et teaser',      'Intermittent Technicien', true, 8, 'jour', 450, 300, 1, 17, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000104','POS-02','Étalonnage',            'DaVinci Resolve',                     'Prestation facturée',     true, 2, 'jour', 520, 340, 1, 18, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000104','POS-03','Mixage son',            NULL,                                  'Prestation facturée',     true, 1, 'jour', 480, 310, 1, 19, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000104','POS-04','Habillage graphique',   'Générique et bandeaux',               'Prestation facturée',     true, 3, 'jour', 400, 260, 1, 20, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000104','POS-05','Droits musicaux',       'Deux titres, licence 3 ans',          'Frais divers',            true, 1, 'forfait', 850, 850, 1, 21, false),
+
+  -- Frais de tournage
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000105','FRA-01','Transport équipe',      'Deux véhicules, 3 jours',             'Frais', true, 1, 'forfait', 480, 480, 1, 22, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000105','FRA-02','Hébergement',           '6 personnes, 3 nuits',                'Frais', true, 18, 'nuit',    95, 95,  1, 23, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000105','FRA-03','Repas',                 'Défraiement conventionnel',           'Frais', true, 54, 'repas',   22, 22,  1, 24, false),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000105','FRA-04','Carburant et péages',   NULL,                                  'Frais', true, 1, 'forfait', 260, 260, 1, 25, false)
+ON CONFLICT DO NOTHING;
+
+-- ── L'annuaire ──────────────────────────────────────────────────────────────
+INSERT INTO public.contacts (org_id, nom, prenom, email, telephone, regime, specialite, tarif_jour_ref, ville, actif) VALUES
+  ('11111111-1111-1111-1111-111111111111','Berger',   'Camille', 'camille.berger@example.test',  '06 12 34 56 78','Intermittent Technicien','Chef opérateur',      580, 'Paris',     true),
+  ('11111111-1111-1111-1111-111111111111','Nguyen',   'Linh',    'linh.nguyen@example.test',     '06 23 45 67 89','Intermittent Technicien','Cadreur',             420, 'Lyon',      true),
+  ('11111111-1111-1111-1111-111111111111','Dufour',   'Sacha',   'sacha.dufour@example.test',    '06 34 56 78 90','Intermittent Technicien','Ingénieur du son',    480, 'Nantes',    true),
+  ('11111111-1111-1111-1111-111111111111','Moreau',   'Alix',    'alix.moreau@example.test',     '06 45 67 89 01','Intermittent Technicien','Monteur',             450, 'Paris',     true),
+  ('11111111-1111-1111-1111-111111111111','Lemaire',  'Noa',     'noa.lemaire@example.test',     '06 56 78 90 12','Intermittent Technicien','Assistant caméra',    320, 'Bordeaux',  true),
+  ('11111111-1111-1111-1111-111111111111','Fontaine', 'Charlie', 'charlie.fontaine@example.test','06 67 89 01 23','Intermittent Artiste',   'Musicien',            390, 'Marseille', true),
+  ('11111111-1111-1111-1111-111111111111','Roussel',  'Maé',     'mae.roussel@example.test',     '06 78 90 12 34','Interne',                'Chargé de production',390, 'Paris',     true),
+  ('11111111-1111-1111-1111-111111111111','Girard',   'Yann',    'yann.girard@example.test',     '06 89 01 23 45','Interne',                'Coordination',        360, 'Paris',     true),
+  ('11111111-1111-1111-1111-111111111111','Perrin',   'Ines',    'ines.perrin@example.test',     '06 90 12 34 56','Externe',                'Étalonneuse',         520, 'Lille',     true),
+  ('11111111-1111-1111-1111-111111111111','Bonnet',   'Théo',    'theo.bonnet@example.test',     '07 01 23 45 67','Externe',                'Mixage son',          480, 'Toulouse',  true),
+  ('11111111-1111-1111-1111-111111111111','Leroy',    'Jade',    'jade.leroy@example.test',      '07 12 34 56 78','Technique',              'Régie générale',      410, 'Rennes',    true),
+  ('11111111-1111-1111-1111-111111111111','Marchand', 'Elio',    'elio.marchand@example.test',   '07 23 45 67 89','Intermittent Technicien','Machiniste',          300, 'Strasbourg',false)
+ON CONFLICT DO NOTHING;
+
+-- ── Le matériel ─────────────────────────────────────────────────────────────
+INSERT INTO public.matos_listes (id, project_id, titre, sort_order, created_by)
+VALUES ('55555555-0000-0000-0000-000000000001',
+        '33333333-3333-3333-3333-333333333333', 'Captation principale', 0,
+        '22222222-2222-2222-2222-222222222221')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.matos_versions (id, project_id, matos_liste_id, numero, label, is_active, created_by)
+VALUES ('55555555-0000-0000-0000-000000000010',
+        '33333333-3333-3333-3333-333333333333',
+        '55555555-0000-0000-0000-000000000001',
+        1, 'Départ tournage', true,
+        '22222222-2222-2222-2222-222222222221')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.matos_blocks (id, version_id, titre, couleur, sort_order) VALUES
+  ('55555555-0000-0000-0000-000000000101','55555555-0000-0000-0000-000000000010','Caméra',  '#4d9fff', 0),
+  ('55555555-0000-0000-0000-000000000102','55555555-0000-0000-0000-000000000010','Son',     '#22c55e', 1),
+  ('55555555-0000-0000-0000-000000000103','55555555-0000-0000-0000-000000000010','Lumière', '#f59e0b', 2),
+  ('55555555-0000-0000-0000-000000000104','55555555-0000-0000-0000-000000000010','Régie',   '#a855f7', 3)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.matos_items (block_id, designation, label, quantite, remarques, sort_order) VALUES
+  ('55555555-0000-0000-0000-000000000101','Sony FX6',                 'CAM-01', 2, 'Vérifier les firmwares',  0),
+  ('55555555-0000-0000-0000-000000000101','Sigma 18-35 f1.8',         'OPT-01', 1, NULL,                      1),
+  ('55555555-0000-0000-0000-000000000101','Sigma 50-100 f1.8',        'OPT-02', 1, NULL,                      2),
+  ('55555555-0000-0000-0000-000000000101','Trépied Sachtler Ace',     'TRE-01', 2, NULL,                      3),
+  ('55555555-0000-0000-0000-000000000101','DJI Ronin RS3',            'STA-01', 1, 'Batteries chargées',      4),
+  ('55555555-0000-0000-0000-000000000101','Moniteur Atomos Shogun',   'MON-01', 2, NULL,                      5),
+  ('55555555-0000-0000-0000-000000000101','Cartes CFexpress 512 Go',  'CAR-01', 6, 'Formatées la veille',     6),
+  ('55555555-0000-0000-0000-000000000102','Sound Devices MixPre-6',   'ENR-01', 1, NULL,                      7),
+  ('55555555-0000-0000-0000-000000000102','Micros HF Sennheiser',     'HF-01',  4, 'Piles neuves',            8),
+  ('55555555-0000-0000-0000-000000000102','Perche Rode',              'PER-01', 1, NULL,                      9),
+  ('55555555-0000-0000-0000-000000000102','Bonnette anti-vent',       'BON-01', 1, NULL,                     10),
+  ('55555555-0000-0000-0000-000000000102','Casques de contrôle',      'CAS-01', 2, NULL,                     11),
+  ('55555555-0000-0000-0000-000000000103','Aputure 600d',             'LED-01', 2, NULL,                     12),
+  ('55555555-0000-0000-0000-000000000103','Aputure 300x',             'LED-02', 1, NULL,                     13),
+  ('55555555-0000-0000-0000-000000000103','Pieds C-stand',            'PIE-01', 4, NULL,                     14),
+  ('55555555-0000-0000-0000-000000000103','Drapeaux et gélatines',    'GEL-01', 1, 'Jeu complet',            15),
+  ('55555555-0000-0000-0000-000000000104','Rallonges et multiprises', 'REG-01', 8, NULL,                     16),
+  ('55555555-0000-0000-0000-000000000104','Talkies',                  'REG-02', 6, 'Vérifier les canaux',    17),
+  ('55555555-0000-0000-0000-000000000104','Malle à outils',           'REG-03', 1, NULL,                     18),
+  ('55555555-0000-0000-0000-000000000104','Gaffer et consommables',   'REG-04', 1, NULL,                     19)
+ON CONFLICT DO NOTHING;
