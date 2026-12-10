@@ -230,7 +230,7 @@ export default function CardDrawer({
   function reactionTooltip(emoji) {
     const users = usersByEmoji[emoji] || []
     if (users.length === 0) {
-      return `${REACTION_LABELS[emoji]} — clique pour réagir`
+      return `${REACTION_LABELS[emoji]}, clique pour réagir`
     }
     const names = users.map((u) => userDisplayName(u))
     const verb = users.length > 1 ? 'ont réagi' : 'a réagi'
@@ -1129,7 +1129,7 @@ function TagsEditor({ cardTags, projectId, canEdit, onAdd, onRemove }) {
             marginTop: 4,
           }}
         >
-          Aucun tag — clique sur + pour organiser cette carte
+          Aucun tag, clique sur + pour organiser cette carte
         </div>
       )}
     </div>

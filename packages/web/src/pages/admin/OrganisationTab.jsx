@@ -672,7 +672,7 @@ function ImageUploader({ orgId, kind, label, hint, currentUrl, onChange, preview
         return
       }
     } catch {
-      setError('Image illisible — fichier corrompu ou format inhabituel.')
+      setError('Image illisible, fichier corrompu ou format inhabituel.')
       return
     }
     setUploading(true)

@@ -400,7 +400,7 @@ export default function LivrablesTab() {
   const handleExportPdf = useCallback(async () => {
     try {
       const versionStr = await prompt({
-        title: 'Export PDF — Vue ensemble',
+        title: 'Export PDF, Vue ensemble',
         message:
           'Numéro de version du document (V1, V2, V3…). ' +
           'Apparaîtra dans le bandeau d\'en-tête et dans le nom du fichier.',
@@ -896,7 +896,7 @@ export default function LivrablesTab() {
         <PdfPreviewModal
           open={true}
           onClose={handleClosePdfPreview}
-          title="Vue ensemble — Livrables"
+          title="Vue ensemble, Livrables"
           url={pdfExport.url}
           filename={pdfExport.filename}
           onDownload={() => pdfExport.download?.()}
@@ -1073,7 +1073,7 @@ function LivrablesHeader({
                   ? 'Effacer tous les filtres'
                   : s.active
                     ? `Désactiver le filtre ${s.label}`
-                    : `${s.label} — cliquer pour filtrer`
+                    : `${s.label}, cliquer pour filtrer`
               }
             >
               <ActiveIcon
@@ -1105,7 +1105,7 @@ function LivrablesHeader({
             type="button"
             onClick={onOpenTrash}
             aria-label="Corbeille"
-            title="Corbeille — éléments supprimés"
+            title="Corbeille, éléments supprimés"
             className="flex items-center justify-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md transition-all shrink-0"
             style={{
               background: 'var(--bg-elev)',
@@ -1145,7 +1145,7 @@ function LivrablesHeader({
               e.currentTarget.style.color = 'var(--txt-2)'
               e.currentTarget.style.borderColor = 'var(--brd)'
             }}
-            title="Partager — liens publics pour le client"
+            title="Partager, liens publics pour le client"
           >
             <Share2 className="w-3 h-3" />
             <span className="hidden sm:inline">Partager</span>
@@ -1172,7 +1172,7 @@ function LivrablesHeader({
               e.currentTarget.style.color = 'var(--txt-2)'
               e.currentTarget.style.borderColor = 'var(--brd)'
             }}
-            title="Export PDF — Vue ensemble"
+            title="Export PDF, Vue ensemble"
           >
             <FileText className="w-3 h-3" />
             <span className="hidden sm:inline">Export PDF</span>
@@ -1234,7 +1234,7 @@ function ProchainChip({ prochain, onOpen }) {
         cursor: isEmpty ? 'default' : 'pointer',
         maxWidth: 220,
       }}
-      title={isEmpty ? 'Aucun livrable à venir' : `Prochain : ${label} — ${relative}`}
+      title={isEmpty ? 'Aucun livrable à venir' : `Prochain : ${label}, ${relative}`}
     >
       <ArrowRight
         className="w-3 h-3 shrink-0"

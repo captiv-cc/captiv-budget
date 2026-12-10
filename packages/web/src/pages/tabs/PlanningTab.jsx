@@ -310,11 +310,11 @@ export default function PlanningTab() {
 
   async function handleAddView(kind) {
     if (!PLANNING_VIEW_KINDS[kind]?.implemented) {
-      notify.info('Cette vue arrive bientôt — reste branché.')
+      notify.info('Cette vue arrive bientôt, reste branché.')
       return
     }
     if (!projectId || !project?.org_id) {
-      notify.error('Projet introuvable — impossible de créer la vue.')
+      notify.error('Projet introuvable, impossible de créer la vue.')
       return
     }
     try {
@@ -391,11 +391,11 @@ export default function PlanningTab() {
       return
     }
     if (!PLANNING_VIEW_KINDS[preset.kind]?.implemented) {
-      notify.info('Cette vue arrive bientôt — reste branché.')
+      notify.info('Cette vue arrive bientôt, reste branché.')
       return
     }
     if (!projectId || !project?.org_id) {
-      notify.error('Projet introuvable — impossible de créer la vue.')
+      notify.error('Projet introuvable, impossible de créer la vue.')
       return
     }
     try {
@@ -594,7 +594,7 @@ export default function PlanningTab() {
   // faudrait ouvrir un EventMoveScopeModal comme pour les dates.
   async function handleMoveCard(ev, groupBy, nextKey) {
     if (!canEdit) {
-      notify.error('Permission « Planning — Éditer » requise pour déplacer une carte.')
+      notify.error('Permission « Planning, Éditer » requise pour déplacer une carte.')
       return
     }
     if (!ev || !groupBy) return
@@ -774,7 +774,7 @@ export default function PlanningTab() {
   }
   function handleNewEvent() {
     if (!canEdit) {
-      notify.error('Permission « Planning — Éditer » requise pour créer un événement.')
+      notify.error('Permission « Planning, Éditer » requise pour créer un événement.')
       return
     }
     setEditingEvent(null)
@@ -805,7 +805,7 @@ export default function PlanningTab() {
   // détecte isNew=true mais lit typeId/lotId/locationId depuis nos valeurs.
   function handleAddEventInColumn(groupBy, colKey) {
     if (!canEdit) {
-      notify.error('Permission « Planning — Éditer » requise pour créer un événement.')
+      notify.error('Permission « Planning, Éditer » requise pour créer un événement.')
       return
     }
     if (!groupBy) return
@@ -839,7 +839,7 @@ export default function PlanningTab() {
   // alors la modale de scope ; sinon on applique directement la modif.
   function handleEventMove(ev, newStart, newEnd) {
     if (!canEdit) {
-      notify.error('Permission « Planning — Éditer » requise pour déplacer un événement.')
+      notify.error('Permission « Planning, Éditer » requise pour déplacer un événement.')
       return
     }
     if (ev._is_occurrence) {
@@ -851,7 +851,7 @@ export default function PlanningTab() {
 
   function handleEventResize(ev, newEnd) {
     if (!canEdit) {
-      notify.error('Permission « Planning — Éditer » requise pour redimensionner un événement.')
+      notify.error('Permission « Planning, Éditer » requise pour redimensionner un événement.')
       return
     }
     const start = new Date(ev.starts_at)

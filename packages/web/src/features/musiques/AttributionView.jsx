@@ -1312,7 +1312,7 @@ function LivrableColumn({
                 }}
                 title={
                   lk.remarque
-                    ? `${artistName} · ${p.titre} — ${lk.remarque}`
+                    ? `${artistName} · ${p.titre}, ${lk.remarque}`
                     : `${artistName} · ${p.titre}`
                 }
               >

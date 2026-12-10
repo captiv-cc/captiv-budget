@@ -419,8 +419,8 @@ export default function AttributionRow({
                 }}
                 title={
                   persona.contact_id
-                    ? `${fullName} — voir tous ses postes`
-                    : `${fullName} (hors annuaire) — voir tous ses postes`
+                    ? `${fullName}, voir tous ses postes`
+                    : `${fullName} (hors annuaire), voir tous ses postes`
                 }
                 className="truncate text-left transition-colors"
                 style={{

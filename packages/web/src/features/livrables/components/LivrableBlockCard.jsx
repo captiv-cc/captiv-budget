@@ -397,7 +397,7 @@ export default function LivrableBlockCard({
     async (livrable) => {
       if (!canEdit || !livrable) return
       const next = await uiPrompt({
-        title: `Notes — ${livrable.nom || livrable.numero || 'Livrable'}`,
+        title: `Notes, ${livrable.nom || livrable.numero || 'Livrable'}`,
         message: 'Notes internes (non partagées avec le client).',
         multiline: true,
         initialValue: livrable.notes || '',
@@ -658,7 +658,7 @@ export default function LivrableBlockCard({
               cursor: canEdit ? 'text' : 'default',
             }}
             title={canEdit
-              ? `Préfixe du bloc « ${block.prefixe} » — cliquer pour modifier`
+              ? `Préfixe du bloc « ${block.prefixe} », cliquer pour modifier`
               : `Préfixe du bloc : ${block.prefixe}`}
           >
             {block.prefixe}
@@ -838,7 +838,7 @@ export default function LivrableBlockCard({
                     className="px-3 py-4 text-center italic"
                     style={{ color: 'var(--txt-3)' }}
                   >
-                    Aucun livrable — ajoute-en un ci-dessous.
+                    Aucun livrable, ajoute-en un ci-dessous.
                   </td>
                 </tr>
               ) : (
@@ -916,7 +916,7 @@ export default function LivrableBlockCard({
               className="px-3 py-4 text-center italic text-xs"
               style={{ color: 'var(--txt-3)' }}
             >
-              Aucun livrable — ajoute-en un ci-dessous.
+              Aucun livrable, ajoute-en un ci-dessous.
             </div>
           ) : (
             livrables.map((l) => (

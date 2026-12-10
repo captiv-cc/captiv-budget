@@ -755,7 +755,7 @@ export default function DevisTab() {
                 )}
                 {!canEdit && (
                   <p className="text-xs italic" style={{ color: 'var(--txt-3)' }}>
-                    Vous avez accès en lecture seule — demandez un accès édition pour créer des devis.
+                    Vous avez accès en lecture seule, demandez un accès édition pour créer des devis.
                   </p>
                 )}
               </div>
@@ -1179,7 +1179,7 @@ function LotAccordion({
                               onClick={(e) => onRenameDevis(dv, e)}
                               title={
                                 isDuplicate
-                                  ? 'Plusieurs versions portent ce nom — renomme pour les distinguer'
+                                  ? 'Plusieurs versions portent ce nom, renomme pour les distinguer'
                                   : 'Renommer cette version'
                               }
                               className={`p-1 rounded transition-colors ${

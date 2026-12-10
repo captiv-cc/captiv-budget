@@ -112,7 +112,7 @@ function SidebarLink({ to, icon: Icon, label }) {
 function SidebarSearchButton() {
   function handleClick() {
     notify.error(
-      '🚧 Recherche globale — fonctionnalité en développement.\n\nElle te permettra bientôt de chercher projets, devis, clients, crew… via Cmd+K.',
+      '🚧 Recherche globale, fonctionnalité en développement.\n\nElle te permettra bientôt de chercher projets, devis, clients, crew… via Cmd+K.',
     )
   }
 
@@ -315,7 +315,7 @@ export default function Layout() {
                   zIndex: 50,
                 }}
               >
-                {profile?.full_name || 'Utilisateur'} — {ROLE_LABELS[role] || role}
+                {profile?.full_name || 'Utilisateur'}, {ROLE_LABELS[role] || role}
               </span>
             </div>
 

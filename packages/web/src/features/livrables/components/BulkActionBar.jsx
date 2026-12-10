@@ -95,7 +95,7 @@ export default function BulkActionBar({
   // ─── Monteur (uiPrompt texte libre) ──────────────────────────────────────
   const handleMonteurEdit = useCallback(async () => {
     const next = await uiPrompt({
-      title: `Monteur — ${count} livrable${count > 1 ? 's' : ''}`,
+      title: `Monteur, ${count} livrable${count > 1 ? 's' : ''}`,
       message: 'Nom du monteur (laisse vide pour effacer).',
       placeholder: 'Ex : Hugo',
       initialValue: '',
@@ -114,7 +114,7 @@ export default function BulkActionBar({
   // format incorrect — l'utilisateur peut retenter ou annuler).
   const handleDateEdit = useCallback(async () => {
     const next = await uiPrompt({
-      title: `Date de livraison — ${count} livrable${count > 1 ? 's' : ''}`,
+      title: `Date de livraison, ${count} livrable${count > 1 ? 's' : ''}`,
       message: 'Format AAAA-MM-JJ (ex : 2026-05-15). Laisse vide pour effacer.',
       placeholder: 'AAAA-MM-JJ',
       initialValue: '',
@@ -136,7 +136,7 @@ export default function BulkActionBar({
   const handleLinkEdit = useCallback(
     async (field, label) => {
       const next = await uiPrompt({
-        title: `Lien ${label} — ${count} livrable${count > 1 ? 's' : ''}`,
+        title: `Lien ${label}, ${count} livrable${count > 1 ? 's' : ''}`,
         message: `Colle l'URL ${label} (laisse vide pour effacer).`,
         placeholder: 'https://…',
         initialValue: '',

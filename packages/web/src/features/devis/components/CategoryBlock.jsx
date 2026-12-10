@@ -53,7 +53,7 @@ export default function CategoryBlock({
   const dansMarge = cat.dans_marge !== false
   const accentColor = info.color || CAT_ACCENT_COLORS[0]
   const displayLabel = info.isCanonical ? info.label : cat.name
-  const _numLabel = num != null ? `${num} — ` : ''
+  const _numLabel = num != null ? `${num}, ` : ''
 
   // ── Calculs agrégés de la catégorie ───────────────────────────────────────
   const activeLines = cat.lines.filter((l) => l.use_line)

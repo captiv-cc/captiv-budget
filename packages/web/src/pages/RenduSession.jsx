@@ -611,7 +611,7 @@ function NamePrompt({ onSubmit, session }) {
             </p>
             <p className="text-sm font-medium" style={{ color: 'var(--txt)' }}>
               {session?.project?.title || 'Projet'}
-              {session?.version?.label ? ` — ${session.version.label}` : ''}
+              {session?.version?.label ? `, ${session.version.label}` : ''}
             </p>
           </div>
         </div>
@@ -748,7 +748,7 @@ function RenduHeader({
               border: '1px solid var(--brd)',
               color: 'var(--txt-2)',
             }}
-            title={mode === 'authed' ? `Identifiant interne — ${userName}` : userName || undefined}
+            title={mode === 'authed' ? `Identifiant interne, ${userName}` : userName || undefined}
             aria-label={userName || undefined}
           >
             <span className="hidden sm:inline">{userName}</span>
@@ -801,7 +801,7 @@ function EmptyFilteredState({ onReset }) {
         Aucun item pour ce loueur.
       </p>
       <p className="text-xs mt-2" style={{ color: 'var(--txt-3)' }}>
-        Le filtre masque tous les blocs — change de loueur ou reviens à la liste globale.
+        Le filtre masque tous les blocs, change de loueur ou reviens à la liste globale.
       </p>
       <button
         type="button"
@@ -1206,7 +1206,7 @@ function RenduFeedbackBanner({ scope = 'global', loueurName = null, value, onSav
             rows={3}
             placeholder={
               disabled
-                ? 'Clôturé — lecture seule'
+                ? 'Clôturé, lecture seule'
                 : isLoueurScope
                   ? 'Ex: Pas de caution retenue, petite rayure signalée sur housse camera 1…'
                   : 'Ex: Retour échelonné : Arri lundi matin, TSF mardi AM. Caisses à rapporter dans les housses d’origine.'

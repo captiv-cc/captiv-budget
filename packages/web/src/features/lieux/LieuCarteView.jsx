@@ -646,7 +646,7 @@ export default function LieuCarteView({ projectId, project, plans = [], canEdit 
 
       {!canEdit && (
         <p className="mt-2 text-xs flex items-center gap-1.5" style={{ color: 'var(--txt-3)' }}>
-          <Check className="w-3.5 h-3.5" /> Lecture seule — calage géré par la production.
+          <Check className="w-3.5 h-3.5" /> Lecture seule, calage géré par la production.
         </p>
       )}
       {selectedPlan && (

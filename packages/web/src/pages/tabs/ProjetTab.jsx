@@ -88,17 +88,17 @@ const PROJET_FIELDS_DEF = [
     placeholder: 'Ex : MP4 H264, ProRes…',
     group: 'livrables_specs',
   },
-  { key: 'prepa_jours', label: 'Prépa — jours', placeholder: 'Ex : 2j', group: 'planning' },
+  { key: 'prepa_jours', label: 'Jours de prépa', placeholder: 'Ex : 2j', group: 'planning' },
   {
     key: 'prepa_dates',
-    label: 'Prépa — dates',
+    label: 'Dates de prépa',
     placeholder: 'Ex : 01-02/05/2026',
     group: 'planning',
   },
-  { key: 'tournage_jours', label: 'Tournage — jours', placeholder: 'Ex : 3j', group: 'planning' },
+  { key: 'tournage_jours', label: 'Jours de tournage', placeholder: 'Ex : 3j', group: 'planning' },
   {
     key: 'tournage_dates',
-    label: 'Tournage — dates',
+    label: 'Dates de tournage',
     placeholder: 'Ex : 05-07/05/2026',
     group: 'planning',
   },
@@ -875,7 +875,7 @@ function ProjectCoverUploader({ projectId, project, currentUrl, onChange }) {
             )}
           </div>
           <p className="text-[11px] text-gray-400">
-            JPG, PNG ou WebP — 5 Mo max. À défaut, le logo du client (s&apos;il existe) ou les
+            JPG, PNG ou WebP : 5 Mo max. À défaut, le logo du client (s&apos;il existe) ou les
             initiales du projet seront utilisés.
           </p>
           {error && <p className="text-[11px] text-red-600">{error}</p>}
@@ -1448,7 +1448,7 @@ function LieuField({ draft, setDraft }) {
             setDraft((p) => ({ ...p, lieu_text: v }))
           }}
           onBlur={() => tryGeocode(draft.lieu_text)}
-          placeholder="Ex: Vand'B Fest, Vendeuvre-sur-Barse — ou Marseille — ou 44.84, -0.58"
+          placeholder="Ex: Vand'B Fest, Vendeuvre-sur-Barse : ou Marseille : ou 44.84, -0.58"
         />
         <MapPin
           size={14}

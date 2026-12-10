@@ -247,7 +247,7 @@ function ItemTile({ item, onPlace }) {
       style={{ background: 'var(--bg)', border: '1px solid var(--brd)' }}
       onMouseEnter={(e) => { e.currentTarget.style.borderColor = item.color }}
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--brd)' }}
-      title={`${item.label} — clic ou glisser sur le plan`}
+      title={`${item.label}, clic ou glisser sur le plan`}
     >
       <div className="w-7 h-7">
         <Glyph glyph={item.glyph} color={item.color} label={item.label} />

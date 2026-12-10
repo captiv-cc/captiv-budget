@@ -201,11 +201,11 @@ export default function FeedbackDrawer({
       const ok = await copyTicketToClipboard(ticket, attachments, comments)
       if (ok) {
         notify.success(
-          'Markdown copié — colle dans Claude pour résolution',
+          'Markdown copié, colle dans Claude pour résolution',
           false,
         )
       } else {
-        notify.error('Copie KO — autorise le presse-papier ?')
+        notify.error('Copie KO, autorise le presse-papier ?')
       }
     } finally {
       setExporting(false)

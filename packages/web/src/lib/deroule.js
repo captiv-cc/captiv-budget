@@ -1281,7 +1281,7 @@ export async function importPresencesFromTechlist(derouleId, membres) {
 
   const globalLane = lanes?.[0]
   if (!globalLane || globalLane.sort_order !== 0) {
-    throw new Error('Lane Global introuvable — corruption ?')
+    throw new Error('Lane Global introuvable, corruption ?')
   }
 
   // Suggestion via helper pur

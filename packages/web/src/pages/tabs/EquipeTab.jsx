@@ -729,7 +729,7 @@ export default function EquipeTab() {
         style={{ background: 'var(--bg-elev)', border: '1px solid var(--brd-sub)' }}
       >
         {[
-          { k: 'techlist', l: 'Crew list', hint: 'Vue terrain — qui est là quand, secteur, présence, hébergement' },
+          { k: 'techlist', l: 'Crew list', hint: 'Vue terrain : qui est là quand, secteur, présence, hébergement' },
           // EQUIPE-PERM : Attribution masquée pour un prestataire en mode
           // "vue" (canSeeAttribution = canEditEquipe).
           ...(canSeeAttribution
@@ -980,7 +980,7 @@ function AttributionView({
                 {bloc.label}
               </span>
               <span className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-                — {blocLines.length} poste{blocLines.length > 1 ? 's' : ''}
+                · {blocLines.length} poste{blocLines.length > 1 ? 's' : ''}
               </span>
             </div>
             <div className="space-y-3">
@@ -1070,7 +1070,7 @@ function AttributionView({
                 {lot.title}
               </span>
               <span className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-                — {lines.length} poste{lines.length > 1 ? 's' : ''}
+                · {lines.length} poste{lines.length > 1 ? 's' : ''}
               </span>
               {/* Mini-KPI à droite */}
               <div className="ml-auto flex items-center gap-3 text-[11px]">
@@ -1513,7 +1513,7 @@ function PersonSearch({ onAdd, _roleHint, regime }) {
                 )}
                 {query && results.length === 0 && (
                   <p className="text-xs text-center py-6" style={{ color: 'var(--txt-3)' }}>
-                    Aucun résultat — essayez &quot;Saisie libre&quot;
+                    Aucun résultat, essayez &quot;Saisie libre&quot;
                   </p>
                 )}
                 {results.map((c) => (
@@ -2012,7 +2012,7 @@ function PersonCard({
             )}
             {person.user_id && (
               <span
-                title="Compte app actif — cette personne peut se connecter"
+                title="Compte app actif, cette personne peut se connecter"
                 className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold inline-flex items-center gap-0.5"
                 style={{ background: 'rgba(0,200,117,.12)', color: 'var(--green)' }}
               >

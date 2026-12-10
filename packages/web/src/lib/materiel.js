@@ -1680,7 +1680,7 @@ export async function fetchRecapProjet(projectId) {
         const lignes = bloc.lignes.map((l) => ({ ...l, key: `${liste.id}:${l.key}` }))
         g.blocs.push({
           ...bloc,
-          titre: bloc.titre ? `${liste.titre} — ${bloc.titre}` : liste.titre,
+          titre: bloc.titre ? `${liste.titre}, ${bloc.titre}` : liste.titre,
           listeTitre: liste.titre,
           lignes,
         })

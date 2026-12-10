@@ -278,7 +278,7 @@ export default function PlansFondsView() {
       if (res.errors.length === 0) {
         notify.success(`${res.success} plan${res.success > 1 ? 's' : ''} archivé${res.success > 1 ? 's' : ''}`)
       } else {
-        notify.error(`${res.success}/${ids.length} archivés — ${res.errors.length} erreur${res.errors.length > 1 ? 's' : ''}`)
+        notify.error(`${res.success}/${ids.length} archivés, ${res.errors.length} erreur${res.errors.length > 1 ? 's' : ''}`)
       }
     } catch (err) {
       notify.error('Erreur : ' + (err?.message || err))
@@ -296,7 +296,7 @@ export default function PlansFondsView() {
       if (res.errors.length === 0) {
         notify.success(`${res.success} plan${res.success > 1 ? 's' : ''} restauré${res.success > 1 ? 's' : ''}`)
       } else {
-        notify.error(`${res.success}/${ids.length} restaurés — ${res.errors.length} erreur${res.errors.length > 1 ? 's' : ''}`)
+        notify.error(`${res.success}/${ids.length} restaurés, ${res.errors.length} erreur${res.errors.length > 1 ? 's' : ''}`)
       }
     } catch (err) {
       notify.error('Erreur : ' + (err?.message || err))
@@ -315,7 +315,7 @@ export default function PlansFondsView() {
     }
     const ok = await confirm({
       title: `Supprimer définitivement ${ids.length} fichier${ids.length > 1 ? 's' : ''} ?`,
-      message: 'Cette action est irréversible — fichiers et versions seront effacés.',
+      message: 'Cette action est irréversible, fichiers et versions seront effacés.',
       confirmLabel: 'Supprimer',
       danger: true,
     })
@@ -326,7 +326,7 @@ export default function PlansFondsView() {
       if (res.errors.length === 0) {
         notify.success(`${res.success} plan${res.success > 1 ? 's' : ''} supprimé${res.success > 1 ? 's' : ''}`)
       } else {
-        notify.error(`${res.success}/${ids.length} supprimés — ${res.errors.length} erreur${res.errors.length > 1 ? 's' : ''}`)
+        notify.error(`${res.success}/${ids.length} supprimés, ${res.errors.length} erreur${res.errors.length > 1 ? 's' : ''}`)
       }
     } catch (err) {
       notify.error('Erreur : ' + (err?.message || err))
@@ -799,14 +799,14 @@ function ViewModeToggle({ mode, onChange }) {
         onClick={() => onChange('grid')}
         Icon={LayoutGrid}
         label="Grille"
-        title="Vue grille — vignettes"
+        title="Vue grille, vignettes"
       />
       <ViewModeButton
         active={mode === 'list'}
         onClick={() => onChange('list')}
         Icon={ListIcon}
         label="Liste"
-        title="Vue liste — compacte (recommandé pour gros volumes)"
+        title="Vue liste, compacte (recommandé pour gros volumes)"
       />
     </div>
   )

@@ -30,7 +30,7 @@ import {
 import { confirm } from '../../../lib/confirm'
 
 function versionLabel(v) {
-  return `V${v.numero}` + (v.label ? ` — ${v.label}` : '')
+  return `V${v.numero}` + (v.label ? `, ${v.label}` : '')
 }
 
 export default function VersionSwitcher({

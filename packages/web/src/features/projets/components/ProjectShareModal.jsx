@@ -73,7 +73,7 @@ import { notify } from '../../../lib/notify'
 const PAGE_DEFS = {
   equipe: {
     label: 'Équipe',
-    description: 'Crew list — postes, présence, secteurs',
+    description: 'Crew list : postes, présence, secteurs',
     Icon: Users,
     color: 'var(--purple)',
     bgColor: 'var(--purple-bg)',
@@ -87,21 +87,21 @@ const PAGE_DEFS = {
   },
   materiel: {
     label: 'Matériel',
-    description: 'Liste matériel — version active ou figée',
+    description: 'Liste matériel, version active ou figée',
     Icon: Package,
     color: 'var(--orange)',
     bgColor: 'var(--orange-bg)',
   },
   plans: {
     label: 'Plans',
-    description: 'Plans techniques — caméra, lumière, son, plateau…',
+    description: 'Plans techniques : caméra, lumière, son, plateau…',
     Icon: MapIcon,
     color: 'var(--blue)',
     bgColor: 'var(--blue-bg)',
   },
   deroule: {
     label: 'Déroulé',
-    description: 'Planning par journée — créneaux, équipes, lieux',
+    description: 'Planning par journée : créneaux, équipes, lieux',
     Icon: Clock,
     color: 'var(--green)',
     bgColor: 'var(--green-bg)',
@@ -750,7 +750,7 @@ function CreateFormSection({
       ? 'Nouveau portail'
       : 'Créer votre premier portail'
   const headerSubtitle = isEditMode
-    ? 'Le lien public reste le même — seules les pages et options changent.'
+    ? 'Le lien public reste le même, seules les pages et options changent.'
     : 'Choisissez un destinataire et les pages à exposer.'
 
   return (
@@ -1104,7 +1104,7 @@ function PasswordSection({
           <div className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
             {enabled
               ? 'Le destinataire devra saisir le mot de passe pour accéder au portail.'
-              : 'Désactivé — le portail est accessible directement avec le lien.'}
+              : 'Désactivé, le portail est accessible directement avec le lien.'}
           </div>
         </div>
       </label>
@@ -1127,7 +1127,7 @@ function PasswordSection({
               onChange={(e) => setValue(e.target.value)}
               placeholder={
                 isEditMode && hadPasswordOnEntry
-                  ? '(inchangé — taper un nouveau mdp pour le remplacer)'
+                  ? '(inchangé, taper un nouveau mdp pour le remplacer)'
                   : 'Ex : Renault2026, codeProd…'
               }
               autoComplete="new-password"
@@ -1168,7 +1168,7 @@ function PasswordSection({
               }}
             />
             <p className="text-[10px] mt-1" style={{ color: 'var(--txt-3)' }}>
-              Affiché AVANT authentification — éviter d&rsquo;y mettre le mdp.
+              Affiché AVANT authentification, éviter d&rsquo;y mettre le mdp.
             </p>
           </div>
         </div>
@@ -1288,7 +1288,7 @@ function EquipeSubForm({ config, onConfigChange, lots, lotInfoMap }) {
                 }}
               />
               <span>
-                Filtrage strict — seules les attributions de ce lot seront visibles.
+                Filtrage strict, seules les attributions de ce lot seront visibles.
               </span>
             </div>
           )}
@@ -1506,7 +1506,7 @@ function MaterielSubForm({ config, onConfigChange, versions = [] }) {
                 color: versionMode === 'snapshot' ? 'var(--blue)' : 'var(--txt-3)',
               }}
             >
-              Snapshot — le lien ne change pas si une autre version devient active.
+              Snapshot, le lien ne change pas si une autre version devient active.
             </div>
           </button>
         </div>
@@ -1635,7 +1635,7 @@ function PlansSubForm({ config, onConfigChange, plans = [], categories = [] }) {
               className="text-[9px] mt-0.5 leading-snug"
               style={{ color: scope === 'all' ? 'var(--blue)' : 'var(--txt-3)' }}
             >
-              {plans.length} plan{plans.length > 1 ? 's' : ''} actif{plans.length > 1 ? 's' : ''} — suit l&apos;évolution.
+              {plans.length} plan{plans.length > 1 ? 's' : ''} actif{plans.length > 1 ? 's' : ''}, suit l&apos;évolution.
             </div>
           </button>
           <button

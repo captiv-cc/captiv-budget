@@ -716,8 +716,8 @@ export default function TechListView({
       // Title affiché dans le header de la preview modal
       const scopedLot = scope !== 'all' ? lotsWithRef.find((l) => l.id === scope) : null
       const title = scope === 'all'
-        ? 'Crew list — tous lots'
-        : `Crew list — Lot · ${scopedLot?.title || '—'}`
+        ? 'Crew list, tous lots'
+        : `Crew list, Lot · ${scopedLot?.title || '—'}`
       setPreviewState({
         open: true,
         title,
@@ -1959,7 +1959,7 @@ function NewCategoryModal({ open, onClose, onCreate, existingCategories = [] }) 
               Nouvelle catégorie
             </h2>
             <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
-              Crew list — bloc personnalisé
+              Crew list, bloc personnalisé
             </p>
           </div>
         </header>

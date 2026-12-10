@@ -885,7 +885,7 @@ export async function purgeVersion(versionId) {
 const ETAPE_EDITABLE_FIELDS = [
   'nom',
   'kind',
-  'event_type_id',     // LIV-9 — type planning (remplace l'enum kind côté UI)
+  'event_type_id',     // LIV-9, type planning (remplace l'enum kind côté UI)
   'date_debut',
   'date_fin',
   'assignee_profile_id',

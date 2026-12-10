@@ -349,7 +349,7 @@ export function DocDropZone({ onFiles, disabled = false, children }) {
     const rejected = files.length - accepted.length
     if (rejected > 0) {
       notify.error(
-        `${rejected} fichier${rejected > 1 ? 's' : ''} ignoré${rejected > 1 ? 's' : ''} — formats acceptés : PDF, PNG, JPG`,
+        `${rejected} fichier${rejected > 1 ? 's' : ''} ignoré${rejected > 1 ? 's' : ''}, formats acceptés : PDF, PNG, JPG`,
       )
     }
     if (accepted.length > 0) onFiles?.(accepted)

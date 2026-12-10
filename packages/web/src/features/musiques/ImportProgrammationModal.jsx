@@ -375,7 +375,7 @@ export default function ImportProgrammationModal({
                       <span style={{ fontWeight: 400 }}> ou clique pour choisir</span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--txt-3)' }}>
-                      PDF, JPG, PNG, WebP — max {MAX_FILE_SIZE_MB}MB
+                      PDF, JPG, PNG, WebP : max {MAX_FILE_SIZE_MB}MB
                     </div>
                   </>
                 )}
@@ -678,7 +678,7 @@ export default function ImportProgrammationModal({
                               background: 'rgba(217,119,6,0.15)',
                               color: '#D97706',
                             }}
-                            title="L'IA n'est pas sûre de sa lecture (typo stylisée, zone illisible…) — vérifie ce nom"
+                            title="L'IA n'est pas sûre de sa lecture (typo stylisée, zone illisible…): vérifie ce nom"
                           >
                             <AlertCircle size={9} />
                             à vérifier

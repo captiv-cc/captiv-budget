@@ -383,7 +383,7 @@ function drawSynthesisLine(doc, { y, stats }) {
   if (nPb > 0) parts.push(`${nPb} problème${nPb > 1 ? 's' : ''}`)
   else if (nAtt > 0) parts.push(`${nAtt} attention${nAtt > 1 ? 's' : ''}`)
 
-  const text = 'Synthèse — ' + parts.join(' · ')
+  const text = 'Synthèse, ' + parts.join(' · ')
 
   doc.setFont('WS', 'normal')
   doc.setFontSize(8.5)
@@ -627,7 +627,7 @@ function buildCommentRow(c) {
   const body = (c.body || '').trim() || '(vide)'
   return [
     {
-      content: `»  ${author} · ${date}  —  ${body}`,
+      content: `»  ${author} · ${date}  ·  ${body}`,
       colSpan: 6,
       _comment: true,
       styles: {
@@ -1096,7 +1096,7 @@ export async function buildBonRetourGlobalPdf(snapshot, { org, photoDataMap = nu
   const renderPageHeader = () =>
     drawHeader(doc, {
       title: 'BON DE RETOUR',
-      subtitle: 'Rendu matériel — vue d\'ensemble',
+      subtitle: 'Rendu matériel, vue d\'ensemble',
       project: snapshot.project,
       version: snapshot.version,
       bannerImage: assets.bannerImage,
@@ -1114,7 +1114,7 @@ export async function buildBonRetourGlobalPdf(snapshot, { org, photoDataMap = nu
   // MAT-13G : feedback global (no-op si vide).
   y = drawFeedbackBlock(doc, {
     y,
-    title: 'Feedback rendu — tous loueurs',
+    title: 'Feedback rendu, tous loueurs',
     body: snapshot.version?.rendu_feedback || '',
     renderPageHeader,
   })

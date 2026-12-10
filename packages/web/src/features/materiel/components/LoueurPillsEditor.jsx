@@ -119,7 +119,7 @@ export default function LoueurPillsEditor({
   const handleCreateAndAttach = useCallback(
     async ({ nom, couleur }) => {
       if (!orgId) {
-        notify.error('Organisation introuvable — impossible de créer un loueur.')
+        notify.error('Organisation introuvable, impossible de créer un loueur.')
         return
       }
       try {

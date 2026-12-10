@@ -182,7 +182,7 @@ export default function AddMemberModal({
               Ajouter à l&rsquo;équipe
             </h2>
             <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
-              Crew list — sans ligne de devis
+              Crew list, sans ligne de devis
             </p>
           </div>
           <button

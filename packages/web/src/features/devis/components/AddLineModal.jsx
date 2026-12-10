@@ -24,14 +24,14 @@ export const REGIMES_LIST = [
     label: 'Intermittent Technicien',
     color: 'var(--purple)',
     bg: 'rgba(156,95,253,.12)',
-    desc: 'CDDU — Grille CCPA',
+    desc: 'CDDU, Grille CCPA',
   },
   {
     key: 'Intermittent Artiste',
     label: 'Intermittent Artiste',
     color: 'var(--purple)',
     bg: 'rgba(156,95,253,.12)',
-    desc: 'CDDU — Grille CCPA',
+    desc: 'CDDU, Grille CCPA',
   },
   {
     key: 'Ext. Intermittent',
@@ -172,7 +172,7 @@ export default function AddLineModal({
     const uniteMap = { semaine_35h: 'S', semaine_39h: 'S', jour_7h: 'J', jour_8h: 'J' }
     onConfirm({
       produit: selectedPoste + (isSpec ? ' (spécialisé)' : ''),
-      description: `${TYPES_OEUVRE.find((t) => t.key === typeOeuvre)?.label} — ${UNITES_MINIMAS.find((u) => u.key === unite)?.label}`,
+      description: `${TYPES_OEUVRE.find((t) => t.key === typeOeuvre)?.label}, ${UNITES_MINIMAS.find((u) => u.key === unite)?.label}`,
       regime,
       quantite: 1,
       unite: uniteMap[unite] || 'J',
@@ -230,8 +230,8 @@ export default function AddLineModal({
               {step === 'regime'
                 ? 'Choisissez le régime de la prestation'
                 : step === 'intermittent'
-                  ? `${regime} — Grille conventionnelle CCPA`
-                  : `${regime} — Saisie libre`}
+                  ? `${regime}, Grille conventionnelle CCPA`
+                  : `${regime}, Saisie libre`}
             </p>
           </div>
           <button

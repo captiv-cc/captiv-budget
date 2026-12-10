@@ -627,7 +627,7 @@ export default function PropositionDetailDrawer({
                   onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                   disabled={!canEdit || saving}
                   placeholder="Artiste"
-                  title="Crédit du track (tel qu'il apparaît sur les demandes d'autorisation) — le lien annuaire ne le modifie pas"
+                  title="Crédit du track (tel qu'il apparaît sur les demandes d'autorisation), le lien annuaire ne le modifie pas"
                   style={{ ...inputStyleCompact(), flex: 1 }}
                 />
                 {canEdit && (
@@ -637,7 +637,7 @@ export default function PropositionDetailDrawer({
                     disabled={saving}
                     title={
                       p.artiste?.nom
-                        ? `Lié à ${p.artiste.nom} — changer ou délier`
+                        ? `Lié à ${p.artiste.nom}, changer ou délier`
                         : "Lier à un artiste de l'annuaire (cas des feats : le son apparaît alors sur son jour)"
                     }
                     style={{
@@ -1338,7 +1338,7 @@ function InlineMetaChips({ bpm, durationMs, loudness, source, jour, scene, onEdi
             ? source
               ? `Tempo : ${bpm} BPM (source ${source === 'manual' ? 'saisie manuelle' : source})`
               : `Tempo : ${bpm} BPM`
-            : 'Tempo inconnu') + (onEditBpm ? ' — clic pour corriger' : '')
+            : 'Tempo inconnu') + (onEditBpm ? ', clic pour corriger' : '')
         }
       >
         {bpm ? `${bpm} BPM` : 'BPM ?'}
@@ -1376,7 +1376,7 @@ function InlineMetaChips({ bpm, durationMs, loudness, source, jour, scene, onEdi
           color: 'var(--txt-3)',
           fontVariantNumeric: 'tabular-nums',
         }}
-        title="Loudness — sortie nominale du master"
+        title="Loudness, sortie nominale du master"
       >
         <Volume2 size={10} />
         {loudness > 0 ? '+' : ''}

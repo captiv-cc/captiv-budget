@@ -612,7 +612,7 @@ function EssaisDropdown({
             <EssaisDropdownItem
               icon={FileSearch}
               label="Exporter bilan"
-              description="Global, ZIP ou loueur unique — avec preview"
+              description="Global, ZIP ou loueur unique, avec preview"
               onClick={() => {
                 setOpen(false)
                 onPreviewBilan?.()

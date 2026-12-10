@@ -139,7 +139,7 @@ export default function PlanCategoriesTab() {
           Catégories utilisées dans la tab <strong>Plans</strong> de chaque
           projet. 10 catégories par défaut sont seedées automatiquement à la
           création de l&apos;organisation. Tu peux les renommer, en ajouter,
-          en archiver ou les réorganiser librement — les modifications
+          en archiver ou les réorganiser librement, les modifications
           s&apos;appliquent à tous les projets de l&apos;organisation.
         </p>
       </div>

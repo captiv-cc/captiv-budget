@@ -120,7 +120,7 @@ export default function PlanDatesPickerModal({
             </h2>
             <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
               {selectedDates.size === 0
-                ? 'Aucun jour — le plan vaut pour tous les jours'
+                ? 'Aucun jour, le plan vaut pour tous les jours'
                 : `${selectedDates.size} jour${selectedDates.size > 1 ? 's' : ''} sélectionné${selectedDates.size > 1 ? 's' : ''}`}
             </p>
           </div>

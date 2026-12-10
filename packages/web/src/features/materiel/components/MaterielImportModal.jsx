@@ -112,7 +112,7 @@ export default function MaterielImportModal({ blocks = [], onImport, onClose }) 
           Importer des items
         </h2>
         <p className="text-[11px] mb-4" style={{ color: 'var(--txt-3)' }}>
-          Fichier CSV ou Excel — la 1re ligne doit contenir les en-têtes de colonnes.
+          Fichier CSV ou Excel, la 1re ligne doit contenir les en-têtes de colonnes.
         </p>
 
         {/* Étape 1 : fichier */}

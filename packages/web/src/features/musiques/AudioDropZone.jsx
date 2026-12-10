@@ -49,7 +49,7 @@ export default function AudioDropZone({
 
     const aEnvoyer = plan.filter((item) => item.cible)
     if (aEnvoyer.length === 0) {
-      notify.error('Aucun fichier reconnu — renomme en « Artiste - Titre.mp3 »')
+      notify.error('Aucun fichier reconnu, renomme en « Artiste - Titre.mp3 »')
       return
     }
 

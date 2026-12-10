@@ -177,7 +177,7 @@ export default function PlanShareModal({ canvas, onClose, onStatutChange }) {
               {mode === 'frozen' && (
                 <span className="block text-[11px] mt-1" style={{ color: 'var(--txt-3)' }}>
                   Le destinataire ne voit que les révisions figées (bouton
-                  Versions) — le travail en cours reste invisible.
+                  Versions), le travail en cours reste invisible.
                 </span>
               )}
             </label>

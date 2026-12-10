@@ -378,7 +378,7 @@ export default function MonthCalendar({
                   const baseTitle = ev.title
                   const titleWithPrefix =
                     livMeta && !bar.continuesLeft
-                      ? `🔗 ${livMeta.livrable_label} — ${baseTitle}`
+                      ? `🔗 ${livMeta.livrable_label}, ${baseTitle}`
                       : baseTitle
                   const title = bar.continuesLeft
                     ? `… ${titleWithPrefix}`

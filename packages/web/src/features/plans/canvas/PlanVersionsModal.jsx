@@ -140,7 +140,7 @@ export default function PlanVersionsModal({
               Versions du plan
             </h2>
             <p className="text-xs mt-0.5" style={{ color: 'var(--txt-3)' }}>
-              Fige des états nommés ({`le plan est en V${canvas.version_current || 1}`}) —
+              Fige des états nommés ({`le plan est en V${canvas.version_current || 1}`}),
               l’autosave continue entre deux versions.
             </p>
           </div>
@@ -155,7 +155,7 @@ export default function PlanVersionsModal({
             type="text"
             value={commentaire}
             onChange={(e) => setCommentaire(e.target.value)}
-            placeholder='Commentaire — ex : "Envoyée au client", "Config validée DOP"'
+            placeholder='Commentaire, ex : "Envoyée au client", "Config validée DOP"'
             className="flex-1 min-w-0 text-xs px-3 py-2 rounded-md outline-none"
             style={fieldStyle}
           />
@@ -218,7 +218,7 @@ export default function PlanVersionsModal({
                     {v.commentaire && (
                       <span className="font-normal" style={{ color: 'var(--txt-2)' }}>
                         {' '}
-                        — {v.commentaire}
+                        · {v.commentaire}
                       </span>
                     )}
                   </div>

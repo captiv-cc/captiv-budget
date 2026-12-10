@@ -578,8 +578,8 @@ function DayColumn({
             }}
             title={
               hasConflict
-                ? `${ev.title} — ${fmtTime(start)}-${fmtTime(end)}\n⚠ ${evConflicts.length} conflit${evConflicts.length > 1 ? 's' : ''} équipe`
-                : `${ev.title} — ${fmtTime(start)}-${fmtTime(end)}`
+                ? `${ev.title}, ${fmtTime(start)}-${fmtTime(end)}\n⚠ ${evConflicts.length} conflit${evConflicts.length > 1 ? 's' : ''} équipe`
+                : `${ev.title}, ${fmtTime(start)}-${fmtTime(end)}`
             }
           >
             <div

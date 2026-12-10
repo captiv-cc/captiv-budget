@@ -145,7 +145,7 @@ export default function AttachModal({
               style={{ color: 'var(--txt-3)' }}
             >
               <span className="truncate">
-                {personaName} — {childPoste}
+                {personaName}, {childPoste}
               </span>
               {childLot && <LotBadge lot={childLot} size="md" />}
             </div>

@@ -1602,7 +1602,7 @@ function InviteLinkDisplay({ link, onCopy }) {
   return (
     <div className="space-y-1.5">
       <p className="text-[11px] font-medium" style={{ color: 'var(--green)' }}>
-        ✓ Lien d&apos;invitation généré — copié dans le presse-papier
+        ✓ Lien d&apos;invitation généré, copié dans le presse-papier
       </p>
       <div className="flex gap-1.5">
         <input

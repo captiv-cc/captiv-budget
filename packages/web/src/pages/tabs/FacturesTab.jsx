@@ -361,7 +361,7 @@ function FactureLine({
   const retardLabel = facture.statut === 'planifiee' ? 'À émettre' : 'Retard'
   const retardTitle =
     facture.statut === 'planifiee'
-      ? `Échéance dépassée de ${Math.abs(joursRestants || 0)} j — à émettre dans Qonto`
+      ? `Échéance dépassée de ${Math.abs(joursRestants || 0)} j, à émettre dans Qonto`
       : `${Math.abs(joursRestants || 0)} j de retard de règlement`
 
   // Sous-bloc commun "type + numero + qonto" réutilisé desktop et mobile.
@@ -855,7 +855,7 @@ function FactureModal({
             )}
             {!devisHT && selectedLot && (
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--amber)' }}>
-                Aucun devis de référence pour « {selectedLot.title} » — saisie libre
+                Aucun devis de référence pour « {selectedLot.title} », saisie libre
               </p>
             )}
           </div>
@@ -974,7 +974,7 @@ function FactureModal({
             >
               <ExternalLink className="w-3 h-3" />
               Lien Qonto
-              <span className="font-normal lowercase">— optionnel</span>
+              <span className="font-normal lowercase">, optionnel</span>
             </span>
             <input
               type="url"
@@ -1595,7 +1595,7 @@ export default function FacturesTab() {
       >
         <Receipt className="w-5 h-5" />
         <p className="text-sm">
-          Accès refusé — vous n&apos;avez pas accès aux factures de ce projet.
+          Accès refusé, vous n&apos;avez pas accès aux factures de ce projet.
         </p>
       </div>
     )
@@ -1660,7 +1660,7 @@ export default function FacturesTab() {
         >
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>
-            Vous avez accès en lecture seule — demandez un accès édition pour saisir des factures.
+            Vous avez accès en lecture seule, demandez un accès édition pour saisir des factures.
           </span>
         </div>
       )}

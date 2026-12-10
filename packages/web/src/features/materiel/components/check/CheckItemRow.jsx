@@ -786,7 +786,7 @@ function CommentsThread({
       const detail = err?.message || err?.details || err?.hint
       toast.error(
         detail
-          ? `Commentaire non envoyé — ${detail}`
+          ? `Commentaire non envoyé, ${detail}`
           : 'Commentaire non envoyé',
       )
     } finally {

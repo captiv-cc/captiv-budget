@@ -697,7 +697,7 @@ export default function PlanEditor({ canvasId, onClose, readOnly = false }) {
   async function handleExport(format) {
     if (exporting) return
     setExporting(true)
-    const title = `${canvas?.titre || 'Plan'} — export ${format === 'png' ? 'PNG' : 'PDF'}`
+    const title = `${canvas?.titre || 'Plan'}, export ${format === 'png' ? 'PNG' : 'PDF'}`
     // La modale s'ouvre TOUT DE SUITE en état de chargement (spinner) :
     // le rendu du canvas peut prendre quelques secondes sur un grand plan.
     setExportPreview({ handle: null, isImage: format === 'png', title })
@@ -936,7 +936,7 @@ export default function PlanEditor({ canvasId, onClose, readOnly = false }) {
             <span
               className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
               style={{ background: 'var(--bg)', color: 'var(--txt-3)', border: '1px solid var(--brd)' }}
-              title="Version en cours — fige-la via le bouton Versions"
+              title="Version en cours, fige-la via le bouton Versions"
             >
               V{canvas.version_current || 1} · en cours
             </span>
@@ -1260,7 +1260,7 @@ export default function PlanEditor({ canvasId, onClose, readOnly = false }) {
                 className="absolute top-3 left-1/2 -translate-x-1/2 text-xs font-semibold px-3 py-2 rounded-lg pointer-events-none"
                 style={{ background: 'var(--bg-elev)', border: '1px solid var(--brd)', color: 'var(--txt)' }}
               >
-                Clique le sujet sur le plan — distance mesurée depuis la caméra
+                Clique le sujet sur le plan, distance mesurée depuis la caméra
               </div>
             </div>
           )}

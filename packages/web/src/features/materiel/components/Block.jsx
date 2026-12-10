@@ -711,7 +711,7 @@ export default function Block({
                   className="px-3 py-4 text-center italic"
                   style={{ color: 'var(--txt-3)' }}
                 >
-                  Aucun item — ajoute-en un ci-dessous
+                  Aucun item, ajoute-en un ci-dessous
                 </td>
               </tr>
             ) : (
@@ -765,7 +765,7 @@ export default function Block({
               className="px-3 py-4 text-center italic text-xs"
               style={{ color: 'var(--txt-3)' }}
             >
-              Aucun item — ajoute-en un ci-dessous
+              Aucun item, ajoute-en un ci-dessous
             </div>
           ) : (
             items.map((item) => (

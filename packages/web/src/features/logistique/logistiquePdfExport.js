@@ -115,7 +115,7 @@ function drawHeader(doc, { project, bannerImage }) {
   doc.setFont('WS', 'normal')
   doc.setFontSize(7.5)
   doc.setTextColor(...C.gray)
-  doc.text('Synthèse — repas · hébergements · arrivées & départs', PW - M, 18, {
+  doc.text('Synthèse : repas · hébergements · arrivées & départs', PW - M, 18, {
     align: 'right',
   })
   doc.setFontSize(7)

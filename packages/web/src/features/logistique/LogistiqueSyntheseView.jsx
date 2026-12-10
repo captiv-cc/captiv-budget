@@ -81,7 +81,7 @@ export default function LogistiqueSyntheseView({ projectId, project = null, org 
     <div className="px-1 pb-8 flex flex-col gap-6">
       <div className="flex items-center gap-2">
         <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
-          Chiffres calculés depuis la grille — repas Client = à commander au festival.
+          Chiffres calculés depuis la grille, repas Client = à commander au festival.
         </p>
         <button
           type="button"
@@ -101,7 +101,7 @@ export default function LogistiqueSyntheseView({ projectId, project = null, org 
           style={{ background: 'var(--bg-surf)', border: '1px dashed var(--brd)' }}
         >
           <p className="text-sm" style={{ color: 'var(--txt-2)' }}>
-            Rien à synthétiser — remplis la grille (repas, nuits, trajets).
+            Rien à synthétiser, remplis la grille (repas, nuits, trajets).
           </p>
         </div>
       ) : (

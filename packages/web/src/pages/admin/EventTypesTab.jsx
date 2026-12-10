@@ -177,7 +177,7 @@ export default function EventTypesTab() {
 
   async function handleDelete(type) {
     if (type.is_system) {
-      notify.error('Les types système ne peuvent pas être supprimés — archive-les à la place.')
+      notify.error('Les types système ne peuvent pas être supprimés, archive-les à la place.')
       return
     }
     if (!confirm(`Supprimer définitivement « ${type.label} » ?\nCette action est irréversible.`)) return
@@ -345,7 +345,7 @@ function EventTypeCard({ type, busy, onEdit, onArchive, onRestore, onDelete }) {
               <span
                 className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded"
                 style={{ background: 'rgba(100,100,100,.15)', color: 'var(--txt-3)' }}
-                title="Type système — archivable mais non supprimable"
+                title="Type système, archivable mais non supprimable"
               >
                 <Lock className="w-3 h-3" /> Système
               </span>
@@ -429,7 +429,7 @@ function EventTypeCard({ type, busy, onEdit, onArchive, onRestore, onDelete }) {
             opacity: isSystem ? 0.4 : 1,
             cursor: isSystem ? 'not-allowed' : 'pointer',
           }}
-          title={isSystem ? 'Type système — non supprimable' : 'Supprimer définitivement'}
+          title={isSystem ? 'Type système, non supprimable' : 'Supprimer définitivement'}
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
@@ -473,7 +473,7 @@ function EventTypeEditorModal({ type, isNew, orgId, onClose, onSaved }) {
       }
       if (isNew) {
         if (!orgId) {
-          notify.error("Organisation introuvable — impossible de créer le type.")
+          notify.error("Organisation introuvable, impossible de créer le type.")
           return
         }
         await createEventType({ ...payload, org_id: orgId })
@@ -520,7 +520,7 @@ function EventTypeEditorModal({ type, isNew, orgId, onClose, onSaved }) {
               </h3>
               {isSystem && (
                 <p className="text-[11px] mt-0.5" style={{ color: 'var(--txt-3)' }}>
-                  Type système — libellé modifiable, couleur et icône aussi.
+                  Type système, libellé modifiable, couleur et icône aussi.
                 </p>
               )}
             </div>

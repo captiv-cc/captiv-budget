@@ -78,7 +78,7 @@ function TokenRow({ token, justCreated, onRevoke, onRestore }) {
         setCopied(which)
         setTimeout(() => setCopied(null), 1500)
       } catch {
-        notify?.('Impossible de copier — copiez manuellement le lien', 'error')
+        notify?.('Impossible de copier, copiez manuellement le lien', 'error')
       }
     }
     copy()
@@ -255,7 +255,7 @@ export default function ICalExportDrawer({
   async function handleCreate(e) {
     e?.preventDefault?.()
     if (!orgId) {
-      notify?.('Organisation introuvable — impossible de créer le lien', 'error')
+      notify?.('Organisation introuvable, impossible de créer le lien', 'error')
       return
     }
     try {
@@ -270,7 +270,7 @@ export default function ICalExportDrawer({
       setJustCreatedId(created.id)
       setShowCreate(false)
       setNewLabel('')
-      notify?.('Lien iCal créé — copie-le pour le partager', 'success')
+      notify?.('Lien iCal créé, copie-le pour le partager', 'success')
     } catch (err) {
       notify?.('Création échouée : ' + err.message, 'error')
     } finally {

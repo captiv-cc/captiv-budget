@@ -335,7 +335,7 @@ export default function DashboardProjetTab() {
       >
         <BarChart3 className="w-10 h-10 opacity-30" />
         <p className="text-sm">
-          Accès refusé — vous n&apos;avez pas accès au dashboard financier de ce projet.
+          Accès refusé, vous n&apos;avez pas accès au dashboard financier de ce projet.
         </p>
       </div>
     )
@@ -504,7 +504,7 @@ export default function DashboardProjetTab() {
           ) : (
             <div className="space-y-4">
               <BudgetJauge
-                label={scope === '__all__' ? 'Total global' : `Total — ${scopeLot?.title || 'Lot'}`}
+                label={scope === '__all__' ? 'Total global' : `Total, ${scopeLot?.title || 'Lot'}`}
                 reel={totalReel}
                 devis={scopedSynth.totalHTFinal}
                 color={scopeColor}
@@ -932,7 +932,7 @@ export default function DashboardProjetTab() {
                   ? isMultiLot
                     ? 'Décomposition HT (agrégée)'
                     : 'Décomposition HT'
-                  : `Décomposition — ${scopeLot?.title || 'Lot'}`
+                  : `Décomposition, ${scopeLot?.title || 'Lot'}`
               }
             />
             <div className="space-y-2">

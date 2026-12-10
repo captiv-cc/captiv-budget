@@ -752,7 +752,7 @@ export default function CreneauInspector({
             <Tooltip
               text={
                 creneau?.source_creneau_id
-                  ? 'Lié à un créneau source — cliquez pour gérer'
+                  ? 'Lié à un créneau source, cliquez pour gérer'
                   : 'Lier à un créneau existant'
               }
             >
@@ -1117,7 +1117,7 @@ function CompactView({
                 style={{ color }}
               >
                 {SOURCE_TIMING_ISSUE_LABELS[issue]}
-                {isSevere ? ' — hors plage source' : ''}
+                {isSevere ? ', hors plage source' : ''}
               </div>
               <div
                 className="text-[10px] mt-0.5"
@@ -1946,7 +1946,7 @@ function InlineAlerte({ alerteText, alerteNiveau, canEdit, editMode, onSave }) {
         disabled={!canEdit}
         title={
           canEdit
-            ? `Niveau : ${(editing ? draftNiveau : niveau) === 'important' ? 'Important' : 'Info'} — clic pour basculer`
+            ? `Niveau : ${(editing ? draftNiveau : niveau) === 'important' ? 'Important' : 'Info'}, clic pour basculer`
             : (editing ? draftNiveau : niveau) === 'important'
             ? 'Important'
             : 'Info'

@@ -443,7 +443,7 @@ function CreateForm({
                     lotInfoMap[scope]?.color || 'var(--txt-3)',
                 }}
               />
-              <span>Filtrage strict — les attributions ad-hoc seront masquées.</span>
+              <span>Filtrage strict, les attributions ad-hoc seront masquées.</span>
             </div>
           )}
         </div>

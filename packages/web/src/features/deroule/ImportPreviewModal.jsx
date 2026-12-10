@@ -781,7 +781,7 @@ export default function ImportPreviewModal({
                             textTransform: 'uppercase',
                             letterSpacing: 0.3,
                           }}
-                          title="L'IA n'est pas sûre de sa lecture (nom ou horaires) — vérifie cette ligne avant d'importer"
+                          title="L'IA n'est pas sûre de sa lecture (nom ou horaires), vérifie cette ligne avant d'importer"
                         >
                           à vérifier
                         </span>

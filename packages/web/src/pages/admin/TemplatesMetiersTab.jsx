@@ -129,7 +129,7 @@ export default function TemplatesMetiersTab() {
     try {
       const { data, error } = await supabase.rpc('clone_metier_template', { source_id: sourceId })
       if (error) throw error
-      notify.success('Template cloné — édite-le librement')
+      notify.success('Template cloné, édite-le librement')
       await loadAll()
       // Ouvre direct l&apos;éditeur sur le nouveau template
       const newTpl = (await supabase.from('metiers_template').select('*').eq('id', data).single())

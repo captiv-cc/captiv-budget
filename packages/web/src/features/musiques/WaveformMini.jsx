@@ -48,7 +48,7 @@ export default function WaveformMini({
             'repeating-linear-gradient(90deg, var(--brd-sub) 0 1px, transparent 1px 4px)',
           opacity: 0.5,
         }}
-        title="Aucun fichier déposé — lecture limitée à l’extrait"
+        title="Aucun fichier déposé, lecture limitée à l’extrait"
       />
     )
   }

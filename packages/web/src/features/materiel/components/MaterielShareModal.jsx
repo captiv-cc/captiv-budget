@@ -445,7 +445,7 @@ function CreateFormSection({
       ? 'Nouveau lien'
       : 'Créer votre premier lien'
   const headerSubtitle = isEditMode
-    ? 'Le lien public reste le même — seules les options changent.'
+    ? 'Le lien public reste le même, seules les options changent.'
     : 'Choisissez la version à exposer et les options d\u2019affichage.'
 
   return (
@@ -912,7 +912,7 @@ function VersionBadge({ mode, snapshotVersion }) {
         background: 'rgba(251,191,36,0.20)',
         color: 'rgb(202,138,4)',
       }}
-      title="Version figée — le lien ne change pas si une autre version devient active."
+      title="Version figée, le lien ne change pas si une autre version devient active."
     >
       {snapshotVersion ? formatVersionLabel(snapshotVersion) : 'Version figée'}
     </span>

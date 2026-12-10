@@ -861,7 +861,7 @@ export const PLANNING_VIEW_PRESETS_BY_KEY = Object.fromEntries(
 export const PLANNING_VIEW_PRESETS_GLOBAL = [
   {
     key:         'global_mois',
-    label:       'Mois — tous projets',
+    label:       'Mois, tous projets',
     description: 'Calendrier mois avec tous les projets agrégés',
     icon:        'Calendar',
     kind:        'calendar_month',
@@ -1136,7 +1136,7 @@ export async function createPlanningView(payload) {
 export async function updatePlanningView(id, patch) {
   if (!id) throw new Error('id requis')
   if (typeof id === 'string' && id.startsWith('builtin:')) {
-    throw new Error('Vue built-in non modifiable — dupliquez-la d\u2019abord')
+    throw new Error('Vue built-in non modifiable, dupliquez-la d\u2019abord')
   }
   const { data, error } = await supabase
     .from('planning_views')

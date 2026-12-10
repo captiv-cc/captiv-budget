@@ -451,7 +451,7 @@ export async function updateArtiste(artisteId, patch = {}) {
         .maybeSingle()
       if (conflict) {
         const err = new Error(
-          `« ${conflict.nom} » existe déjà dans l'annuaire — fusionne les deux fiches plutôt que de renommer.`,
+          `« ${conflict.nom} » existe déjà dans l'annuaire, fusionne les deux fiches plutôt que de renommer.`,
         )
         err.code = 'DUPLICATE_NOM'
         err.conflictArtiste = conflict

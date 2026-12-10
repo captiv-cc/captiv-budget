@@ -162,7 +162,7 @@ export default function PlanVersionViewer({
     try {
       const logoImages = canvas.cartouche ? await resolveCartoucheLogos(canvas.cartouche) : []
       const handle = await exportPlanPdf(editor, {
-        titre: `${canvas.titre} — V${version.version}`,
+        titre: `${canvas.titre}, V${version.version}`,
         sousTitre: version.commentaire || '',
         footer: 'Généré par DESK.',
         cartouche: canvas.cartouche || null,
@@ -201,7 +201,7 @@ export default function PlanVersionViewer({
             {version.commentaire && (
               <span className="font-normal text-xs" style={{ color: 'var(--txt-3)' }}>
                 {' '}
-                — {version.commentaire}
+                · {version.commentaire}
               </span>
             )}
           </div>

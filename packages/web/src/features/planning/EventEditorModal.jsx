@@ -273,7 +273,7 @@ export default function EventEditorModal({
 
   async function save() {
     if (readOnly) {
-      notify.error('Mode lecture seule — permission « Planning — Éditer » requise.')
+      notify.error('Mode lecture seule, permission « Planning : Éditer » requise.')
       return
     }
     if (!title.trim()) {
@@ -375,7 +375,7 @@ export default function EventEditorModal({
 
   async function handleDelete() {
     if (readOnly) {
-      notify.error('Mode lecture seule — permission « Planning — Éditer » requise.')
+      notify.error('Mode lecture seule, permission « Planning : Éditer » requise.')
       return
     }
     if (!confirmDelete) {
@@ -576,8 +576,8 @@ export default function EventEditorModal({
                 color: 'var(--txt-3)',
               }}
             >
-              Mode lecture seule — vous n&apos;avez pas la permission
-              <strong> « Planning — Éditer » </strong>
+              Mode lecture seule, vous n&apos;avez pas la permission
+              <strong> « Planning, Éditer » </strong>
               sur ce projet.
             </div>
           )}
@@ -619,7 +619,7 @@ export default function EventEditorModal({
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-3 py-2 rounded-lg text-sm"
               style={inputStyle}
-              placeholder="Ex. Tournage J1 — Extérieur parc"
+              placeholder="Ex. Tournage J1, Extérieur parc"
               autoFocus
             />
           </Field>

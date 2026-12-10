@@ -154,7 +154,7 @@ function makeDoc(assets, { orientation = 'portrait' } = {}) {
 function versionLabel(v) {
   if (!v) return ''
   const num = `V${v.numero ?? v.version_number ?? '?'}`
-  return v.label ? `${num} — ${v.label}` : num
+  return v.label ? `${num}, ${v.label}` : num
 }
 
 function projectRef(project) {
@@ -1101,7 +1101,7 @@ function renderLoueurSection(
     doc.setFont('WS', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(...C.gray)
-    doc.text('Contrôle de stock — toutes sections confondues', PW - M, ty, { align: 'right' })
+    doc.text('Contrôle de stock, toutes sections confondues', PW - M, ty, { align: 'right' })
     ty += 3.5
 
     // MAT-OUTILS ⑤ : la remarque n'apparaît dans un total QUE si toutes les
@@ -1318,7 +1318,7 @@ function maybeDrawInfosLoueursGlobal(doc, {
   doc.setFont('WS', 'normal')
   doc.setFontSize(bodyFontSize)
   const rows = entries.map((e) => {
-    const prefix = `${e.loueur.nom} — `
+    const prefix = `${e.loueur.nom}, `
     doc.setFont('WS', 'bold')
     const prefixW = doc.getTextWidth(prefix)
     doc.setFont('WS', 'normal')

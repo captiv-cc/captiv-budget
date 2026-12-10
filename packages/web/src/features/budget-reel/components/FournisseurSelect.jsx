@@ -218,7 +218,7 @@ export default function FournisseurSelect({
                   textAlign: 'center',
                 }}
               >
-                Aucun fournisseur — saisissez un nom
+                Aucun fournisseur, saisissez un nom
               </p>
             )}
             {filtered.map((f) => (

@@ -404,7 +404,7 @@ export default function ShareChecklistModal({
                 onChange={(e) => setNewLabel(e.target.value)}
                 placeholder={
                   phase === 'rendu'
-                    ? 'Ex. Loueur VDEF — retour (facultatif)'
+                    ? 'Ex. Loueur VDEF, retour (facultatif)'
                     : 'Ex. Équipe caméra (facultatif)'
                 }
                 className="flex-1 min-w-0 px-3 py-2 rounded-md text-sm"

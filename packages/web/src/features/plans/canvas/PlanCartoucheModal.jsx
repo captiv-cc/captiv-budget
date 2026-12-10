@@ -151,7 +151,7 @@ export default function PlanCartoucheModal({ canvas, org, onClose, onSaved }) {
               Mise en page du PDF
             </div>
             <div className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-              Cartouche en bas de page — mémorisé pour ce plan. Version et date
+              Cartouche en bas de page, mémorisé pour ce plan. Version et date
               d’édition sont ajoutées automatiquement.
             </div>
           </div>

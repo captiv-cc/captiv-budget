@@ -149,7 +149,7 @@ export default function UnifiedSearchBar({
             opacity: 0.4,
             flexShrink: 0,
           }}
-          title="Recherche intelligente — bientôt (MVP5)"
+          title="Recherche intelligente, bientôt (MVP5)"
         />
       )}
       {/* Animation spin déclarée localement pour ne pas dépendre du CSS global */}

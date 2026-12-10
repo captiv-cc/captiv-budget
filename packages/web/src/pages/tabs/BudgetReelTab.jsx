@@ -812,7 +812,7 @@ export default function BudgetReelTab() {
     return (
       <div className="p-12 text-center">
         <p className="text-sm" style={{ color: 'var(--txt-3)' }}>
-          Accès refusé — vous n&apos;avez pas accès au suivi budgétaire de ce projet.
+          Accès refusé, vous n&apos;avez pas accès au suivi budgétaire de ce projet.
         </p>
       </div>
     )
@@ -899,7 +899,7 @@ export default function BudgetReelTab() {
             border: '1px solid var(--brd-sub)',
           }}
         >
-          Vous avez accès en lecture seule — demandez un accès édition pour saisir le budget réel.
+          Vous avez accès en lecture seule, demandez un accès édition pour saisir le budget réel.
         </div>
       )}
 

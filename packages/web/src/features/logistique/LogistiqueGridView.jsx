@@ -457,7 +457,7 @@ export default function LogistiqueGridView({ projectId, project = null, membres 
     if (sessions.length === 0) {
       try {
         await createSession(membre.id, { presence_days: [day] })
-        notify.success('Première session du projet créée — nomme-la dans l’onglet Équipe')
+        notify.success('Première session du projet créée, nomme-la dans l’onglet Équipe')
         await load()
       } catch (err) {
         notify.error('Présence : ' + (err?.message || err))
@@ -625,7 +625,7 @@ export default function LogistiqueGridView({ projectId, project = null, membres 
           Aucune présence planifiée.
         </p>
         <p className="text-xs mt-1.5" style={{ color: 'var(--txt-3)' }}>
-          Configure les sessions et jours de présence dans l&apos;onglet Équipe — la
+          Configure les sessions et jours de présence dans l&apos;onglet Équipe, la
           grille logistique se construit dessus.
         </p>
       </div>
@@ -678,7 +678,7 @@ export default function LogistiqueGridView({ projectId, project = null, membres 
               color: 'var(--txt-2)',
               border: '1px solid var(--brd)',
             }}
-            title="Déclarer les hébergements du projet (hôtel, Airbnb…) — rattachement par personne dans les fiches"
+            title="Déclarer les hébergements du projet (hôtel, Airbnb…): rattachement par personne dans les fiches"
           >
             Hébergements{logi.hebergements.length ? ` (${logi.hebergements.length})` : ''}
           </button>
@@ -694,7 +694,7 @@ export default function LogistiqueGridView({ projectId, project = null, membres 
               color: 'var(--txt-2)',
               border: '1px solid var(--brd)',
             }}
-            title="Pose repas Client midi+soir et nuits sur les jours de présence — n'écrase rien, ne touche pas à l'Équipe"
+            title="Pose repas Client midi+soir et nuits sur les jours de présence, n'écrase rien, ne touche pas à l'Équipe"
           >
             {initing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1154,10 +1154,10 @@ function MembreRow({
                   onClick={() => onTogglePresence(membre, d)}
                   title={
                     present
-                      ? `Présent · ${sessionLabelByDay.get(d) || 'session'} (cliquer pour retirer — modifie l’Équipe)`
+                      ? `Présent · ${sessionLabelByDay.get(d) || 'session'} (cliquer pour retirer, modifie l’Équipe)`
                       : hasSession
-                        ? 'Absent (cliquer pour marquer présent — modifie l’Équipe)'
-                        : 'Absent — cliquer pour marquer présent (rejoint une session du projet)'
+                        ? 'Absent (cliquer pour marquer présent, modifie l’Équipe)'
+                        : 'Absent, cliquer pour marquer présent (rejoint une session du projet)'
                   }
                   className="w-4 h-4 rounded-sm shrink-0 flex items-center justify-center text-[9px] font-bold transition-all"
                   style={{
@@ -1422,7 +1422,7 @@ function SessionTravelMarker({ kind, time, onClick }) {
         border: '1px solid rgba(167,139,250,0.4)',
         cursor: onClick ? 'pointer' : 'default',
       }}
-      title={`${label} (session Équipe)${time ? ` · ${time}` : ''}${onClick ? ' — cliquer pour créer le trajet détaillé' : ''}`}
+      title={`${label} (session Équipe)${time ? ` · ${time}` : ''}${onClick ? ', cliquer pour créer le trajet détaillé' : ''}`}
     >
       <Icon className="w-2.5 h-2.5" />
       {time || ''}

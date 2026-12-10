@@ -99,7 +99,7 @@ export default function HebergementsModal({
     const ok = await confirm({
       title: `Supprimer « ${h.nom} » ?`,
       message: n
-        ? `${n} personne${n > 1 ? 's' : ''} y ${n > 1 ? 'sont rattachées' : 'est rattachée'} — les rattachements seront supprimés, les nuits cochées resteront (sans hébergement).`
+        ? `${n} personne${n > 1 ? 's' : ''} y ${n > 1 ? 'sont rattachées' : 'est rattachée'}, les rattachements seront supprimés, les nuits cochées resteront (sans hébergement).`
         : 'Aucune personne rattachée. Action irréversible.',
       confirmLabel: 'Supprimer',
       danger: true,
@@ -434,7 +434,7 @@ function HebergementCard({
           <label
             className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-md cursor-pointer self-start"
             style={{ color: 'var(--txt-3)', border: '1px dashed var(--brd)' }}
-            title="Ajouter des documents (résa, plan d'accès…) — PDF, PNG, JPG, ou glisser-déposer"
+            title="Ajouter des documents (résa, plan d'accès…): PDF, PNG, JPG, ou glisser-déposer"
           >
             {uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
             Doc
@@ -467,7 +467,7 @@ function HebergementCard({
           </p>
           {personIds.length === 0 && (
             <p className="text-[11px] italic" style={{ color: 'var(--txt-3)' }}>
-              Personne pour l&apos;instant — coche des nuits 🌙 dans la grille, les
+              Personne pour l&apos;instant, coche des nuits 🌙 dans la grille, les
               personnes apparaîtront ici automatiquement.
             </p>
           )}
@@ -495,7 +495,7 @@ function HebergementCard({
                   title={
                     nCount
                       ? 'Nuits cochées dans la grille'
-                      : 'Plus aucune nuit ici — infos chambre/PDJ conservées'
+                      : 'Plus aucune nuit ici, infos chambre/PDJ conservées'
                   }
                 >
                   {formatSejour(datesByMembre.get(membreId) || [])}

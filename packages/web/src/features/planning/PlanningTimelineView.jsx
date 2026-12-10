@@ -1571,7 +1571,7 @@ function Scrubber({ windowStart, windowDays, events, onJump }) {
           borderRadius: 4,
           cursor: 'pointer',
         }}
-        aria-label="Vue d'ensemble — glisser pour naviguer"
+        aria-label="Vue d'ensemble, glisser pour naviguer"
         role="slider"
         aria-valuemin={0}
         aria-valuemax={SCRUBBER_TOTAL_DAYS}

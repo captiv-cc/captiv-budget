@@ -324,14 +324,14 @@ describe('versionLabel', () => {
   it('renvoie "V1" quand pas de label', () => {
     expect(versionLabel({ numero: 1 })).toBe('V1')
   })
-  it('renvoie "V2 — Essais" avec label', () => {
-    expect(versionLabel({ numero: 2, label: 'Essais' })).toBe('V2 — Essais')
+  it('renvoie "V2, Essais" avec label', () => {
+    expect(versionLabel({ numero: 2, label: 'Essais' })).toBe('V2, Essais')
   })
   it('supporte version_number legacy', () => {
     expect(versionLabel({ version_number: 3 })).toBe('V3')
   })
   it('fallback "V?" si aucun numéro', () => {
-    expect(versionLabel({ label: 'Orphelin' })).toBe('V? — Orphelin')
+    expect(versionLabel({ label: 'Orphelin' })).toBe('V?, Orphelin')
   })
 })
 

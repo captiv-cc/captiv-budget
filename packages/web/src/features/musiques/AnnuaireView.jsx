@@ -229,7 +229,7 @@ export default function AnnuaireView({ projectId, canEdit = false, onMutated }) 
       message:
         nCren || nProps
           ? `${nCren} créneau${nCren > 1 ? 'x' : ''} déroulé et ${nProps} proposition${nProps > 1 ? 's' : ''} garderont leur contenu mais perdront le lien artiste.`
-          : 'Cet artiste ne porte aucun lien — suppression sans impact.',
+          : 'Cet artiste ne porte aucun lien, suppression sans impact.',
       confirmLabel: 'Supprimer',
       danger: true,
     })
@@ -271,7 +271,7 @@ export default function AnnuaireView({ projectId, canEdit = false, onMutated }) 
       message:
         nCren || nProps
           ? `${nCren} créneau${nCren > 1 ? 'x' : ''} déroulé et ${nProps} proposition${nProps > 1 ? 's' : ''} garderont leur contenu mais perdront le lien artiste. Action irréversible.`
-          : 'Ces artistes ne portent aucun lien — suppression sans impact. Action irréversible.',
+          : 'Ces artistes ne portent aucun lien, suppression sans impact. Action irréversible.',
       confirmLabel: `Supprimer (${ids.length})`,
       danger: true,
     })
@@ -334,7 +334,7 @@ export default function AnnuaireView({ projectId, canEdit = false, onMutated }) 
           label={`Doublons ? (${duplicateIds.size})`}
           warn={duplicateIds.size > 0}
           onClick={() => setFilter('doublons')}
-          title="Noms très proches — probablement le même artiste mal orthographié"
+          title="Noms très proches, probablement le même artiste mal orthographié"
         />
         <select
           value={sourceFilter}
@@ -345,7 +345,7 @@ export default function AnnuaireView({ projectId, canEdit = false, onMutated }) 
             color: sourceFilter ? 'var(--blue)' : 'var(--txt-2)',
             border: `1px solid ${sourceFilter ? 'var(--blue)' : 'var(--brd)'}`,
           }}
-          title="Filtrer par source d'import — pratique pour vider un import raté"
+          title="Filtrer par source d'import, pratique pour vider un import raté"
         >
           <option value="">Toutes sources</option>
           <option value="affiche">Affiche</option>
@@ -391,7 +391,7 @@ export default function AnnuaireView({ projectId, canEdit = false, onMutated }) 
           <Users className="w-8 h-8 mx-auto mb-3 opacity-40" style={{ color: 'var(--txt-3)' }} />
           <p className="text-sm font-medium" style={{ color: 'var(--txt-2)' }}>
             {artistes.length === 0
-              ? "Annuaire vide — importe une affiche ou une timetable pour l'alimenter."
+              ? "Annuaire vide, importe une affiche ou une timetable pour l'alimenter."
               : 'Aucun artiste ne correspond aux filtres.'}
           </p>
         </div>
@@ -561,7 +561,7 @@ function ArtisteRow({
             <span
               className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0"
               style={{ background: 'var(--amber-bg, #78350f33)', color: 'var(--amber, #f59e0b)' }}
-              title="Un autre artiste porte un nom très proche — probable doublon à fusionner"
+              title="Un autre artiste porte un nom très proche, probable doublon à fusionner"
             >
               <AlertTriangle className="w-3 h-3" />
               doublon ?
@@ -569,7 +569,7 @@ function ArtisteRow({
                 <button
                   type="button"
                   onClick={onDupOk}
-                  title="Ce n'est PAS un doublon — ne plus signaler cet artiste"
+                  title="Ce n'est PAS un doublon, ne plus signaler cet artiste"
                   className="inline-flex items-center rounded-full transition-opacity opacity-60 hover:opacity-100"
                   style={{ color: 'inherit' }}
                 >
@@ -620,7 +620,7 @@ function ArtisteRow({
           <span
             className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
             style={{ background: 'var(--amber-bg, #78350f33)', color: 'var(--amber, #f59e0b)' }}
-            title="Aucun créneau déroulé — artiste vu sur l'affiche mais absent de la grille (ou nom mal lu)"
+            title="Aucun créneau déroulé, artiste vu sur l'affiche mais absent de la grille (ou nom mal lu)"
           >
             0
           </span>
@@ -807,7 +807,7 @@ function EditableSelect({ value, options = [], derived = '', canEdit, onSave }) 
         }}
         title={
           showDerived
-            ? `Issue des créneaux du déroulé : ${derived} — choisir une valeur pour la figer sur la fiche`
+            ? `Issue des créneaux du déroulé : ${derived}, choisir une valeur pour la figer sur la fiche`
             : 'Choisir parmi les jours/scènes du projet'
         }
       >

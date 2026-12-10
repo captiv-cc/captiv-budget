@@ -170,7 +170,7 @@ export default function ExportLoueurModal({
                 color: 'var(--txt-3)',
               }}
             >
-              Aucun loueur affecté à cette version — affecte un loueur à un item
+              Aucun loueur affecté à cette version, affecte un loueur à un item
               d&apos;abord.
             </div>
           ) : (

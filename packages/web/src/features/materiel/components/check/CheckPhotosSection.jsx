@@ -568,7 +568,7 @@ export default function CheckPhotosSection({
                   <div
                     className="w-full h-full flex items-center justify-center"
                     style={{ color: 'var(--txt-3)' }}
-                    title="Aperçu indisponible — photo toujours stockée"
+                    title="Aperçu indisponible, photo toujours stockée"
                   >
                     <Camera className="w-4 h-4" />
                   </div>
@@ -689,7 +689,7 @@ export default function CheckPhotosSection({
                       ) : (
                         <p className="italic opacity-70">
                           {canEditCaption
-                            ? 'Aucune légende — clic pour en ajouter'
+                            ? 'Aucune légende, clic pour en ajouter'
                             : 'Aucune légende'}
                         </p>
                       )}

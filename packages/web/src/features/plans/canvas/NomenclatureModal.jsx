@@ -160,7 +160,7 @@ export default function NomenclatureModal({ editor, canvas, onClose }) {
               Nomenclature
             </h2>
             <p className="text-xs mt-0.5" style={{ color: 'var(--txt-3)' }}>
-              Dérivée du contenu du plan{nom.mpp ? '' : ' — définis l’échelle pour les métrages'}.
+              Dérivée du contenu du plan{nom.mpp ? '' : ', définis l’échelle pour les métrages'}.
             </p>
           </div>
           <button
@@ -298,7 +298,7 @@ export default function NomenclatureModal({ editor, canvas, onClose }) {
 
           {nom.cams.length === 0 && nom.items.length === 0 && nom.cables.length === 0 && (
             <div className="text-center py-8" style={th}>
-              Le plan est vide — pose des caméras, éléments et câbles pour
+              Le plan est vide, pose des caméras, éléments et câbles pour
               générer la nomenclature.
             </div>
           )}

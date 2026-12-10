@@ -278,7 +278,7 @@ function MetaRow({ items }) {
                   border: '1px solid rgba(255,255,255,0.2)',
                   color: 'rgba(255,255,255,0.95)',
                 }}
-                title="Portail protégé par mot de passe — ne pas partager le lien"
+                title="Portail protégé par mot de passe, ne pas partager le lien"
               >
                 <Lock className="w-2.5 h-2.5" />
                 {item.value || 'Portail privé'}

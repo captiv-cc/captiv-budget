@@ -122,7 +122,7 @@ export default function PlanningViewActionModal({
             La vue{' '}
             <strong style={{ color: 'var(--txt)' }}>« {view?.name} »</strong>{' '}
             sera supprimée définitivement. Les événements sous-jacents ne sont
-            pas affectés — seule cette configuration de vue est perdue.
+            pas affectés, seule cette configuration de vue est perdue.
           </p>
         ) : (
           <div className="flex flex-col gap-1.5">
@@ -139,7 +139,7 @@ export default function PlanningViewActionModal({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Mois — tournages"
+              placeholder="Mois, tournages"
               maxLength={120}
               className="w-full px-3 py-2 rounded-lg text-sm outline-none"
               style={{

@@ -406,7 +406,7 @@ export default function MoodboardTab() {
             }}
           >
             <span style={{ flex: 1 }}>
-              Astuce — colle (Ctrl+V) une URL, une image, ou glisse un
+              Astuce : colle (Ctrl+V) une URL, une image, ou glisse un
               fichier n&apos;importe où sur la page pour ajouter une carte.
             </span>
             <button

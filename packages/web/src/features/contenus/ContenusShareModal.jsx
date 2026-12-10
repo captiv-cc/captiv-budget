@@ -82,7 +82,7 @@ export default function ContenusShareModal({ projectId, onClose }) {
       setCopied(token.id)
       setTimeout(() => setCopied(null), 1800)
     } catch {
-      notify.error('Copie impossible — ' + url)
+      notify.error('Copie impossible, ' + url)
     }
   }
 

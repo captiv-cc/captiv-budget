@@ -230,7 +230,7 @@ function SuggestionsPanel({
           style={{ color: 'var(--txt-3)' }}
         >
           {query
-            ? `Aucun profil pour « ${query} » — sera enregistré comme texte libre.`
+            ? `Aucun profil pour « ${query} », sera enregistré comme texte libre.`
             : 'Aucun profil dans cette organisation.'}
         </div>
       ) : (

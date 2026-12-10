@@ -340,7 +340,7 @@ export default function PlanningGlobal() {
       .catch((err) => {
         console.error('[PlanningGlobal] load types/locations/lots/projets:', err)
         if (cancelled) return
-        toast.error('Types/lieux/projets indisponibles — édition limitée')
+        toast.error('Types/lieux/projets indisponibles, édition limitée')
       })
       .finally(() => {
         if (!cancelled) setProjectsReady(true)
@@ -587,11 +587,11 @@ export default function PlanningGlobal() {
   // DB dès qu'une vue globale existe).
   const handleAddView = useCallback(async (kind) => {
     if (!PLANNING_VIEW_KINDS[kind]?.implemented) {
-      notify.info('Cette vue arrive bientôt — reste branché.')
+      notify.info('Cette vue arrive bientôt, reste branché.')
       return
     }
     if (!orgId) {
-      notify.error('Organisation indisponible — impossible de créer la vue.')
+      notify.error('Organisation indisponible, impossible de créer la vue.')
       return
     }
     try {
@@ -631,11 +631,11 @@ export default function PlanningGlobal() {
       return
     }
     if (!PLANNING_VIEW_KINDS[preset.kind]?.implemented) {
-      notify.info('Cette vue arrive bientôt — reste branché.')
+      notify.info('Cette vue arrive bientôt, reste branché.')
       return
     }
     if (!orgId) {
-      notify.error('Organisation indisponible — impossible de créer la vue.')
+      notify.error('Organisation indisponible, impossible de créer la vue.')
       return
     }
     try {
@@ -663,7 +663,7 @@ export default function PlanningGlobal() {
   const handleDuplicateView = useCallback(async (view) => {
     if (!view) return
     if (!orgId) {
-      notify.error('Organisation indisponible — impossible de dupliquer.')
+      notify.error('Organisation indisponible, impossible de dupliquer.')
       return
     }
     try {
@@ -750,7 +750,7 @@ export default function PlanningGlobal() {
   const handleSaveConfig = useCallback(async (nextConfig) => {
     if (!activeView) return
     if (!orgId) {
-      notify.error('Organisation indisponible — impossible d\u2019enregistrer.')
+      notify.error('Organisation indisponible, impossible d\u2019enregistrer.')
       return
     }
     try {
@@ -806,7 +806,7 @@ export default function PlanningGlobal() {
   // doit pas voir de projet proposé à la création.
   const handleClickNewEvent = useCallback(() => {
     if (!editableProjects.length) {
-      toast.error('Aucun projet avec permission « Planning — Éditer »')
+      toast.error('Aucun projet avec permission « Planning, Éditer »')
       return
     }
     if (editableProjects.length === 1) {
@@ -886,7 +886,7 @@ export default function PlanningGlobal() {
 
   function handleEventMove(ev, newStart, newEnd) {
     if (!canEditEventProject(ev)) {
-      notify.error('Permission « Planning — Éditer » requise sur ce projet.')
+      notify.error('Permission « Planning, Éditer » requise sur ce projet.')
       return
     }
     if (ev._is_occurrence) {
@@ -898,7 +898,7 @@ export default function PlanningGlobal() {
 
   function handleEventResize(ev, newEnd) {
     if (!canEditEventProject(ev)) {
-      notify.error('Permission « Planning — Éditer » requise sur ce projet.')
+      notify.error('Permission « Planning, Éditer » requise sur ce projet.')
       return
     }
     const start = new Date(ev.starts_at)
@@ -973,7 +973,7 @@ export default function PlanningGlobal() {
   // ── Drag & drop Kanban (déplace une carte d'une colonne à l'autre) ───────
   async function handleMoveCard(ev, groupBy, nextKey) {
     if (!canEditEventProject(ev)) {
-      notify.error('Permission « Planning — Éditer » requise sur ce projet.')
+      notify.error('Permission « Planning, Éditer » requise sur ce projet.')
       return
     }
     if (!ev || !groupBy) return
@@ -1436,7 +1436,7 @@ function ProjectPickerModal({ projects, onPick, onCancel }) {
           <div className="flex items-center gap-2">
             <FolderOpen className="w-4 h-4" style={{ color: 'var(--blue)' }} />
             <div className="text-sm font-semibold" style={{ color: 'var(--txt)' }}>
-              Nouvel événement — choisir un projet
+              Nouvel événement, choisir un projet
             </div>
           </div>
           <button

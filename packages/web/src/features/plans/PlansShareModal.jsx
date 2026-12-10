@@ -433,7 +433,7 @@ function CreateForm({
             checked={scope === SHARE_SCOPES.ALL}
             onChange={() => setScope(SHARE_SCOPES.ALL)}
             label="Tous les plans"
-            hint={`${plans.length} plan${plans.length > 1 ? 's' : ''} actif${plans.length > 1 ? 's' : ''} aujourd'hui — la liste suit l'évolution du projet.`}
+            hint={`${plans.length} plan${plans.length > 1 ? 's' : ''} actif${plans.length > 1 ? 's' : ''} aujourd'hui, la liste suit l'évolution du projet.`}
           />
           <ScopeRadio
             checked={scope === SHARE_SCOPES.SELECTION}

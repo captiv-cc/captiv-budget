@@ -201,12 +201,12 @@ export function fmtShortRangeFR(days) {
   const sameMonth = isSameMonth(first, last)
   const sameYear = first.getFullYear() === last.getFullYear()
   if (sameMonth) {
-    return `${first.getDate()} — ${last.getDate()} ${MONTHS_FR[first.getMonth()].toLowerCase()} ${first.getFullYear()}`
+    return `${first.getDate()} au ${last.getDate()} ${MONTHS_FR[first.getMonth()].toLowerCase()} ${first.getFullYear()}`
   }
   if (sameYear) {
-    return `${first.getDate()} ${MONTHS_FR[first.getMonth()].toLowerCase()} — ${last.getDate()} ${MONTHS_FR[last.getMonth()].toLowerCase()} ${first.getFullYear()}`
+    return `${first.getDate()} ${MONTHS_FR[first.getMonth()].toLowerCase()} au ${last.getDate()} ${MONTHS_FR[last.getMonth()].toLowerCase()} ${first.getFullYear()}`
   }
-  return `${first.getDate()} ${MONTHS_FR[first.getMonth()].toLowerCase()} ${first.getFullYear()} — ${last.getDate()} ${MONTHS_FR[last.getMonth()].toLowerCase()} ${last.getFullYear()}`
+  return `${first.getDate()} ${MONTHS_FR[first.getMonth()].toLowerCase()} ${first.getFullYear()} au ${last.getDate()} ${MONTHS_FR[last.getMonth()].toLowerCase()} ${last.getFullYear()}`
 }
 
 /** "Semaine du 14 au 20 avril 2026" */

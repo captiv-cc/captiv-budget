@@ -153,7 +153,7 @@ export async function deleteBerceau(id) {
  */
 export async function addBloc({ projectId, berceauId, proposition, sortOrder }) {
   const duree = dureeExploitableMs(proposition)
-  if (!duree) throw new Error('Ce morceau n’a ni fichier déposé ni extrait — rien à jouer.')
+  if (!duree) throw new Error('Ce morceau n’a ni fichier déposé ni extrait, rien à jouer.')
   const { data, error } = await supabase
     .from('projet_musique_berceau_blocs')
     .insert({

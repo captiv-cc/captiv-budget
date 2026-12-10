@@ -286,7 +286,7 @@ function drawSynthesisLine(doc, { y, stats }) {
   if (nPb > 0) parts.push(`${nPb} problème${nPb > 1 ? 's' : ''}`)
   else if (nAtt > 0) parts.push(`${nAtt} attention${nAtt > 1 ? 's' : ''}`)
 
-  const text = 'Synthèse — ' + parts.join(' · ')
+  const text = 'Synthèse, ' + parts.join(' · ')
 
   doc.setFont('WS', 'normal')
   doc.setFontSize(8.5)
@@ -585,7 +585,7 @@ function buildCommentRow(c) {
   // Format compact 1 ligne (wrap auto si trop long) : « » auteur · date — corps
   return [
     {
-      content: `»  ${author} · ${date}  —  ${body}`,
+      content: `»  ${author} · ${date}  ·  ${body}`,
       colSpan: 6,
       _comment: true,
       styles: {

@@ -580,7 +580,7 @@ function NamePrompt({ onSubmit, session }) {
             <p className="text-sm font-medium" style={{ color: 'var(--txt)' }}>
               {/* La RPC renvoie `title` (alias de projects.title), pas `nom`. */}
               {session?.project?.title || 'Projet'}
-              {session?.version?.label ? ` — ${session.version.label}` : ''}
+              {session?.version?.label ? `, ${session.version.label}` : ''}
             </p>
           </div>
         </div>
@@ -712,7 +712,7 @@ function CheckHeader({
               border: '1px solid var(--brd)',
               color: 'var(--txt-2)',
             }}
-            title={userName ? `Changer de prénom — connecté comme ${userName}` : 'Changer de prénom'}
+            title={userName ? `Changer de prénom, connecté comme ${userName}` : 'Changer de prénom'}
             aria-label={userName ? `Changer de prénom (actuellement ${userName})` : 'Changer de prénom'}
           >
             <span className="hidden sm:inline">{userName}</span>
@@ -726,7 +726,7 @@ function CheckHeader({
               border: '1px solid var(--brd)',
               color: 'var(--txt-2)',
             }}
-            title={mode === 'authed' ? `Identifiant interne — ${userName || ''}` : userName || undefined}
+            title={mode === 'authed' ? `Identifiant interne, ${userName || ''}` : userName || undefined}
             aria-label={userName || undefined}
           >
             <span className="hidden sm:inline">{userName}</span>
@@ -947,7 +947,7 @@ function ClotureConfirmModal({ onConfirm, onCancel, closing, error, isAlreadyClo
           </ul>
           {!isAlreadyClosed && (
             <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
-              Les items resteront modifiables après clôture — tu peux re-clôturer
+              Les items resteront modifiables après clôture, tu peux re-clôturer
               à tout moment pour regénérer le bilan.
             </p>
           )}
@@ -1038,7 +1038,7 @@ function EmptyFilteredState({ onReset }) {
         Aucun item pour ce loueur.
       </p>
       <p className="text-xs mt-2" style={{ color: 'var(--txt-3)' }}>
-        Le filtre masque tous les blocs — change de loueur ou reviens à la liste globale.
+        Le filtre masque tous les blocs, change de loueur ou reviens à la liste globale.
       </p>
       <button
         type="button"

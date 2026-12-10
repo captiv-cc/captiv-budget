@@ -250,7 +250,7 @@ function LoueurCard({
         infosLogistique,
         includeRemarques: showRemarques,
       })
-      onPreview(result, `Matériel — ${loueur.nom}`)
+      onPreview(result, `Matériel: ${loueur.nom}`)
     } catch (err) {
       notify.error('Erreur export PDF : ' + (err?.message || err))
     } finally {

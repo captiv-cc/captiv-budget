@@ -77,7 +77,7 @@ export default function Unauthorized() {
           <span style={{ color: 'var(--txt-2)' }}>{displayName}</span>
           {role && (
             <>
-              {' '}— rôle{' '}
+              {' '}· rôle{' '}
               <span
                 className="font-mono px-1.5 py-0.5 rounded text-[11px]"
                 style={{

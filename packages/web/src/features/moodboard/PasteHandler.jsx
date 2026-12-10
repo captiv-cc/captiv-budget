@@ -53,7 +53,7 @@ export default function PasteHandler({ projectId, sections, onCreated }) {
   async function createLinkCard(url) {
     const target = defaultSection()
     if (!target) {
-      notify.error('Aucune section disponible — crée-en une d\'abord')
+      notify.error('Aucune section disponible, crée-en une d\'abord')
       return null
     }
     const toastId = notify.info(`Récupération du preview…`, {
@@ -89,7 +89,7 @@ export default function PasteHandler({ projectId, sections, onCreated }) {
   async function createMediaCard(file) {
     const target = defaultSection()
     if (!target) {
-      notify.error('Aucune section disponible — crée-en une d\'abord')
+      notify.error('Aucune section disponible, crée-en une d\'abord')
       return null
     }
     const mime = (file.type || '').toLowerCase()

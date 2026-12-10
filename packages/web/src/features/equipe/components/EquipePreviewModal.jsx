@@ -174,7 +174,7 @@ export default function EquipePreviewModal({
       className="fixed inset-0 z-50 flex flex-col"
       style={{ background: 'var(--bg)' }}
       role="dialog"
-      aria-label="Vue seule — Crew list"
+      aria-label="Vue seule, Crew list"
     >
       {/* ─── Header ─────────────────────────────────────────────────── */}
       <header

@@ -560,7 +560,7 @@ function VersionsTrigger({ label, count, onClick, canEdit }) {
         background: 'var(--blue-bg)',
         color: 'var(--blue)',
       }}
-      title={`${count} version${count > 1 ? 's' : ''} — cliquer pour voir l'historique`}
+      title={`${count} version${count > 1 ? 's' : ''}, cliquer pour voir l'historique`}
     >
       <History className="w-3 h-3 shrink-0" />
       <span className="font-mono">{label || `V${count}`}</span>
@@ -614,7 +614,7 @@ function EtapesTrigger({ count, onClick, canEdit }) {
         background: 'var(--green-bg)',
         color: 'var(--green)',
       }}
-      title={`${count} étape${count > 1 ? 's' : ''} — cliquer pour voir le pipeline`}
+      title={`${count} étape${count > 1 ? 's' : ''}, cliquer pour voir le pipeline`}
     >
       <ListTodo className="w-3 h-3 shrink-0" />
       <span className="font-mono">{count}</span>
@@ -638,7 +638,7 @@ function MusiquesTrigger({ count, onClick }) {
       }}
       title={`${count} musique${count > 1 ? 's' : ''} liée${
         count > 1 ? 's' : ''
-      } — cliquer pour voir la setlist`}
+      } · cliquer pour voir la setlist`}
     >
       <Music className="w-3 h-3 shrink-0" />
       <span className="font-mono">{count}</span>

@@ -158,7 +158,7 @@ export function FocaleCalc({
       {!defaultModele && (
         <label>
           <span className="block text-[10px] font-semibold mb-0.5" style={{ color: 'var(--txt-3)' }}>
-            Caméra (optionnel — pré-remplit le capteur)
+            Caméra (optionnel, pré-remplit le capteur)
           </span>
           <input
             type="text"
@@ -184,7 +184,7 @@ export function FocaleCalc({
       <div className="flex items-end gap-2">
         <label className="flex-1 min-w-0">
           <span className="block text-[10px] font-semibold mb-0.5" style={{ color: 'var(--txt-3)' }}>
-            Largeur capteur (mm){defaultModele ? ` — ${defaultModele}` : ''}
+            Largeur capteur (mm){defaultModele ? `, ${defaultModele}` : ''}
           </span>
           <input
             type="text"
@@ -210,7 +210,7 @@ export function FocaleCalc({
                 background: ratio === key ? 'var(--blue)' : 'var(--bg)',
                 color: ratio === key ? '#fff' : 'var(--txt-3)',
               }}
-              title={key === '169' ? 'Vidéo 16:9 — hauteur capteur dérivée' : 'Photo 3:2'}
+              title={key === '169' ? 'Vidéo 16:9, hauteur capteur dérivée' : 'Photo 3:2'}
             >
               {label}
             </button>

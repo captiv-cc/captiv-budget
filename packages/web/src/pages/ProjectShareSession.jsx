@@ -65,7 +65,7 @@ const PAGE_REGISTRY = {
   },
   materiel: {
     label: 'Matériel',
-    description: 'Liste matériel — version active ou figée',
+    description: 'Liste matériel, version active ou figée',
     Icon: Package,
     color: 'var(--orange)',
     bgColor: 'var(--orange-bg)',
@@ -79,7 +79,7 @@ const PAGE_REGISTRY = {
   },
   plans: {
     label: 'Plans',
-    description: 'Plans techniques — caméra, lumière, son, plateau…',
+    description: 'Plans techniques : caméra, lumière, son, plateau…',
     Icon: MapIcon,
     color: 'var(--blue)',
     bgColor: 'var(--blue-bg)',
@@ -92,7 +92,7 @@ const PAGE_REGISTRY = {
   },
   deroule: {
     label: 'Déroulé',
-    description: 'Planning par journée — créneaux, équipes, lieux',
+    description: 'Planning par journée : créneaux, équipes, lieux',
     Icon: Clock,
     color: 'var(--green)',
     bgColor: 'var(--green-bg)',

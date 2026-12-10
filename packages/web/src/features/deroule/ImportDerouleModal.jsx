@@ -309,7 +309,7 @@ export default function ImportDerouleModal({ open, onClose, onResult }) {
                     marginTop: 4,
                   }}
                 >
-                  PDF, PNG, JPG, GIF, WebP — max {MAX_FILE_MB}MB
+                  PDF, PNG, JPG, GIF, WebP : max {MAX_FILE_MB}MB
                 </div>
                 <div
                   style={{

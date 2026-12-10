@@ -198,7 +198,7 @@ export default function LogistiqueSyntheseSections({ synthese, showNuitsSansHebN
         ))}
       {showNuitsSansHebNote && nuitsSansHeb > 0 && (
         <p className="text-[11px] px-1" style={{ color: 'var(--amber, #f59e0b)' }}>
-          {nuitsSansHeb} nuit{nuitsSansHeb > 1 ? 's' : ''} sans hébergement — à affecter via la
+          {nuitsSansHeb} nuit{nuitsSansHeb > 1 ? 's' : ''} sans hébergement, à affecter via la
           modale Hébergements.
         </p>
       )}

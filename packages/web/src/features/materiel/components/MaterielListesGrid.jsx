@@ -391,7 +391,7 @@ export default function MaterielListesGrid({
             title="Récap loueurs toutes listes confondues"
           >
             <Users className="w-3.5 h-3.5" />
-            Récap loueurs — projet
+            Récap loueurs, projet
           </button>
         )}
         {canEdit && (

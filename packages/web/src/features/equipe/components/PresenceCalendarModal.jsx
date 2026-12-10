@@ -272,7 +272,7 @@ export default function PresenceCalendarModal({
       const colMissing = /column\s+[\w."]+\s+does not exist/i.exec(msg)
       if (colMissing) {
         notify.error(
-          `Enregistrement impossible : ${colMissing[0]}. La migration SQL n'a probablement pas été passée — vérifiez les fichiers supabase/migrations/ avec votre admin.`,
+          `Enregistrement impossible : ${colMissing[0]}. La migration SQL n'a probablement pas été passée, vérifiez les fichiers supabase/migrations/ avec votre admin.`,
         )
       } else {
         notify.error('Enregistrement échoué : ' + msg)
@@ -567,7 +567,7 @@ export default function PresenceCalendarModal({
                 ? `${effectiveLabel(s)} · ${s.lieu_principal_text}`
                 : effectiveLabel(s)
               const title = isShared
-                ? `${baseTitle}\n— Partagée avec ${sharedCount - 1} autre${sharedCount - 1 > 1 ? 's' : ''} membre${sharedCount - 1 > 1 ? 's' : ''}. Modifier le nom ou le lieu affecte tout le monde.`
+                ? `${baseTitle}\n, Partagée avec ${sharedCount - 1} autre${sharedCount - 1 > 1 ? 's' : ''} membre${sharedCount - 1 > 1 ? 's' : ''}. Modifier le nom ou le lieu affecte tout le monde.`
                 : baseTitle
               // Le bouton × n'apparaît que sur la chip ACTIVE — sinon il
               // faudrait nester un button-dans-button pour déclencher

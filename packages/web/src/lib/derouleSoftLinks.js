@@ -396,7 +396,7 @@ export function validateLinkTarget(child, source, creneaux = []) {
   // V1 : refuser si le child EST déjà une source pour d'autres (sinon
   // contamination remontante au moment de la propagation)
   if (isSourceOf(creneaux, child.id)) {
-    return "Ce créneau est déjà source d'autres créneaux — il ne peut pas devenir lui-même un enfant"
+    return "Ce créneau est déjà source d'autres créneaux, il ne peut pas devenir lui-même un enfant"
   }
   return null
 }

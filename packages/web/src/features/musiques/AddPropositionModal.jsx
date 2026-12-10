@@ -778,7 +778,7 @@ function DuplicateWarning({ warning, onCancel, busy }) {
             cursor: 'pointer',
           }}
         >
-          Annuler — ne pas ajouter
+          Annuler, ne pas ajouter
         </button>
         <button
           type="button"
@@ -911,7 +911,7 @@ function ProgRecap({
             fontStyle: 'italic',
           }}
         >
-          {open ? '— click pour rechercher' : ''}
+          {open ? ', click pour rechercher' : ''}
         </span>
       </button>
       {open && (
@@ -980,10 +980,10 @@ function ProgRecap({
                           a.scene
                             ? `Rechercher ${a.nom} (${a.scene}${
                                 a.headliner ? ' · tête d\'affiche' : ''
-                              }) — clic droit pour plus d'options`
+                              }), clic droit pour plus d'options`
                             : `Rechercher ${a.nom}${
                                 a.headliner ? ' (tête d\'affiche)' : ''
-                              } — clic droit pour plus d'options`
+                              } · clic droit pour plus d'options`
                         }
                         style={{
                           display: 'inline-flex',

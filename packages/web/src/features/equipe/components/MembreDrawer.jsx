@@ -247,7 +247,7 @@ export default function MembreDrawer({
           boxShadow: '-10px 0 30px rgba(0,0,0,0.25)',
         }}
         role="dialog"
-        aria-label={`Détails membre — ${fullName}`}
+        aria-label={`Détails membre, ${fullName}`}
       >
         {/* ─── Header ──────────────────────────────────────────────────── */}
         <header
@@ -799,7 +799,7 @@ function PosteCard({
             }}
             onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--blue-bg)')}
             onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-            title="Rattacher ce poste à un autre — le poste devient enfant et n'apparaît plus comme ligne séparée."
+            title="Rattacher ce poste à un autre, le poste devient enfant et n'apparaît plus comme ligne séparée."
           >
             <GitMerge className="w-2.5 h-2.5" />
             Rattacher
@@ -1613,7 +1613,7 @@ function AnnuaireIdentityPanel({ persona, onUpdateContact }) {
         style={{ color: 'var(--txt-3)' }}
       >
         Ces modifications mettent à jour la fiche dans l&rsquo;annuaire de
-        l&rsquo;organisation — visible sur tous les projets.
+        l&rsquo;organisation, visible sur tous les projets.
       </p>
     </div>
   )

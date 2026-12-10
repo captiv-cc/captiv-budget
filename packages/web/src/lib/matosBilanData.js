@@ -310,7 +310,7 @@ function emptyStats() {
 export function versionLabel(version) {
   if (!version) return ''
   const num = `V${version.numero ?? version.version_number ?? '?'}`
-  return version.label ? `${num} — ${version.label}` : num
+  return version.label ? `${num}, ${version.label}` : num
 }
 
 /**

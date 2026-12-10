@@ -203,7 +203,7 @@ export default function QuickCreateMenu({
         </strong>
         {heureFin && (
           <>
-            {' '}—{' '}
+            {' '}·{' '}
             <span style={{ color: 'var(--txt-3)' }}>
               {formatMinHHMM(heureFin)}
             </span>

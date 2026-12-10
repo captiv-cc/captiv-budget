@@ -292,7 +292,7 @@ export default function PlanFormModal({
           {/* Tags */}
           <Field
             label="Tags"
-            hint="Optionnel — pour recherche rapide"
+            hint="Optionnel, pour recherche rapide"
           >
             <div
               className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-md"
@@ -375,7 +375,7 @@ export default function PlanFormModal({
           {/* Jours d'application */}
           <Field
             label="Jours d'application"
-            hint="Optionnel — laisser vide si le fichier vaut pour tous les jours"
+            hint="Optionnel, laisser vide si le fichier vaut pour tous les jours"
           >
             <button
               type="button"
@@ -424,7 +424,7 @@ export default function PlanFormModal({
             <Field
               label="Fichier"
               required
-              hint={`PDF, PNG ou JPG — max ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB`}
+              hint={`PDF, PNG ou JPG, max ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB`}
             >
               <FileDropZone
                 file={file}
@@ -640,7 +640,7 @@ function VersionsSection({
         </p>
         <FileDropZone file={file} onFileChange={onFileChange} onFileDrop={onFileDrop} />
         <p className="text-[10px] mt-1" style={{ color: 'var(--txt-3)' }}>
-          Optionnel — la version actuelle (V{currentVersion}) sera archivée et
+          Optionnel, la version actuelle (V{currentVersion}) sera archivée et
           restera consultable depuis l&apos;historique.
         </p>
         {file && (
@@ -782,7 +782,7 @@ function FileDropZone({ file, onFileChange, onFileDrop }) {
         <span style={{ color: 'var(--blue)' }}>parcourir</span>
       </p>
       <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
-        PDF, PNG ou JPG — max {MAX_FILE_SIZE_BYTES / 1024 / 1024} MB
+        PDF, PNG ou JPG : max {MAX_FILE_SIZE_BYTES / 1024 / 1024} MB
       </p>
       <input
         ref={inputRef}

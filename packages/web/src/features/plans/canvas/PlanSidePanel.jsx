@@ -513,7 +513,7 @@ function ElementsTab({ editor }) {
       </div>
       {total === 0 && (
         <div className="px-3 py-6 text-xs text-center" style={{ color: 'var(--txt-3)' }}>
-          Le plan est vide — pose des éléments depuis la bibliothèque.
+          Le plan est vide, pose des éléments depuis la bibliothèque.
         </div>
       )}
       {LAYERS.map((layer) => {
@@ -978,7 +978,7 @@ function CameraProps({ editor, shape }) {
               }}
               className="w-16 text-xs px-2 py-1.5 rounded-md outline-none"
               style={inputStyle}
-              title="Focale (mm). Pour un zoom, c'est la focale MIN — le cône affiche le plus grand angle."
+              title="Focale (mm). Pour un zoom, c'est la focale MIN : le cône affiche le plus grand angle."
             />
             <span className="text-[11px]" style={{ color: 'var(--txt-3)' }}>à</span>
             <input
@@ -997,7 +997,7 @@ function CameraProps({ editor, shape }) {
               }}
               className="w-16 text-xs px-2 py-1.5 rounded-md outline-none"
               style={inputStyle}
-              title="Focale max (mm) pour une optique zoom — laisser vide pour une focale fixe"
+              title="Focale max (mm) pour une optique zoom, laisser vide pour une focale fixe"
             />
             <span className="text-[11px]" style={{ color: 'var(--txt-3)' }}>mm</span>
           </div>
@@ -1020,7 +1020,7 @@ function CameraProps({ editor, shape }) {
           </div>
           {props.focaleMax ? (
             <div className="mt-1 text-[10px]" style={{ color: 'var(--txt-3)' }}>
-              Zoom {props.focale}–{props.focaleMax} mm — le cône affiche le plus grand angle ({props.focale} mm).
+              Zoom {props.focale}–{props.focaleMax} mm, le cône affiche le plus grand angle ({props.focale} mm).
             </div>
           ) : null}
         </Field>

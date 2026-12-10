@@ -559,7 +559,7 @@ export default function TrajetModal({
                     color: 'var(--txt-2)',
                     border: '1px dashed var(--brd)',
                   }}
-                  title="PDF, PNG, JPG — ou glisser-déposer sur la zone"
+                  title="PDF, PNG, JPG, ou glisser-déposer sur la zone"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   Ajouter des documents
@@ -601,7 +601,7 @@ export default function TrajetModal({
                     color: 'var(--txt-2)',
                     border: '1px dashed var(--brd)',
                   }}
-                  title="PDF, PNG, JPG — ou glisser-déposer sur la zone"
+                  title="PDF, PNG, JPG, ou glisser-déposer sur la zone"
                 >
                   {uploading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

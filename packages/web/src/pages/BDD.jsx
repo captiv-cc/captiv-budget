@@ -553,7 +553,7 @@ export default function BDD() {
           <p className="text-sm mt-0.5" style={{ color: 'var(--txt-3)' }}>
             {tab === 'catalogue' && <>{catCounts.all} élément{catCounts.all !== 1 ? 's' : ''} · régime et bloc choisis à l&apos;ajout dans le devis</>}
             {tab === 'fournisseurs' && <>{fournTypeCounts.all} fournisseur{fournTypeCounts.all !== 1 ? 's' : ''}</>}
-            {tab === 'matos' && <>Catalogue matériel — référentiel pour les listes projets</>}
+            {tab === 'matos' && <>Catalogue matériel, référentiel pour les listes projets</>}
             {tab === 'grille' && <>Grille convention collective audiovisuelle</>}
           </p>
         </div>
@@ -663,7 +663,7 @@ export default function BDD() {
               <p className="text-xs mt-1" style={{ color: 'var(--txt-3)' }}>
                 {search || catFilter !== 'all'
                   ? 'Essayez un autre terme ou ajoutez cet élément au catalogue'
-                  : 'Ajoutez vos éléments habituels — ils seront proposés à la création de devis'}
+                  : 'Ajoutez vos éléments habituels, ils seront proposés à la création de devis'}
               </p>
               {!search && catFilter === 'all' && (
                 <button onClick={() => openCreatePoste()} className="btn-primary btn-sm mt-4">
@@ -759,7 +759,7 @@ export default function BDD() {
               <p className="text-xs mt-1" style={{ color: 'var(--txt-3)' }}>
                 {search
                   ? 'Essayez un autre terme ou ajoutez ce fournisseur'
-                  : 'Ajoutez vos fournisseurs habituels — ils seront proposés dans le budget réel'}
+                  : 'Ajoutez vos fournisseurs habituels, ils seront proposés dans le budget réel'}
               </p>
               {!search && (
                 <button onClick={openCreateFourn} className="btn-primary btn-sm mt-4">

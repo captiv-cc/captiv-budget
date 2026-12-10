@@ -503,7 +503,7 @@ export default function PlanningViewSelector({
                 color: isActive ? 'var(--txt)' : 'var(--txt-3)',
                 boxShadow: isActive ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
               }}
-              title={canActions ? `${view.name} — clic droit pour les actions` : view.name}
+              title={canActions ? `${view.name}, clic droit pour les actions` : view.name}
             >
               <ViewIcon
                 name={view.icon}

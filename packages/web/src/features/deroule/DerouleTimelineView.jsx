@@ -603,7 +603,7 @@ export default function DerouleTimelineView({
               const indispo = findIndispoOverlap(lid, debut, fin)
               if (indispo) {
                 notify.error(
-                  `Plage d'indispo (${formatMinHHMM(indispo.heure_debut_min)}–${formatMinHHMM(indispo.heure_fin_min)}) — création refusée`,
+                  `Plage d'indispo (${formatMinHHMM(indispo.heure_debut_min)}–${formatMinHHMM(indispo.heure_fin_min)}), création refusée`,
                 )
                 return
               }
@@ -694,7 +694,7 @@ export default function DerouleTimelineView({
           )
           if (indispo) {
             notify.error(
-              `${destLane.libelle || 'Cadreur'} indispo ${formatMinHHMM(indispo.heure_debut_min)}–${formatMinHHMM(indispo.heure_fin_min)} — attribution refusée`,
+              `${destLane.libelle || 'Cadreur'} indispo ${formatMinHHMM(indispo.heure_debut_min)}–${formatMinHHMM(indispo.heure_fin_min)}, attribution refusée`,
             )
             return
           }
@@ -757,7 +757,7 @@ export default function DerouleTimelineView({
         if (indispo) {
           const targetLane = lanes.find((l) => l.id === targetLaneId)
           notify.error(
-            `${targetLane?.libelle || 'Lane'} indispo ${formatMinHHMM(indispo.heure_debut_min)}–${formatMinHHMM(indispo.heure_fin_min)} — déplacement refusé`,
+            `${targetLane?.libelle || 'Lane'} indispo ${formatMinHHMM(indispo.heure_debut_min)}–${formatMinHHMM(indispo.heure_fin_min)}, déplacement refusé`,
           )
           return
         }
@@ -1031,7 +1031,7 @@ export default function DerouleTimelineView({
               }}
               title={
                 isOverLiveCap
-                  ? `${sortedLanes.length} lanes — mode festival`
+                  ? `${sortedLanes.length} lanes, mode festival`
                   : 'Ajouter une lane'
               }
             >
@@ -1787,7 +1787,7 @@ export default function DerouleTimelineView({
           <button
             type="button"
             onClick={() => scrollByX(300)}
-            title="Scroller à droite — d'autres lanes sont masquées"
+            title="Scroller à droite, d'autres lanes sont masquées"
             style={{
               position: 'absolute',
               right: 8,
@@ -2634,7 +2634,7 @@ function CreneauBlock({
       }}
       aria-label={
         hasConflict
-          ? `${creneau.titre} · ${formatMinHHMM(creneau.heure_debut_min)} – ${formatMinHHMM(creneau.heure_fin_min)} — ${conflictTooltip}`
+          ? `${creneau.titre} · ${formatMinHHMM(creneau.heure_debut_min)} – ${formatMinHHMM(creneau.heure_fin_min)}, ${conflictTooltip}`
           : `${creneau.titre} · ${formatMinHHMM(creneau.heure_debut_min)} – ${formatMinHHMM(creneau.heure_fin_min)}`
       }
     >

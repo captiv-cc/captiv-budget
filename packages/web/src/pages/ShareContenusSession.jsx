@@ -441,7 +441,7 @@ function PhotographeGate({ photographes, onPick }) {
         className="text-[11px] font-semibold mt-3"
         style={{ color: 'var(--blue)' }}
       >
-        Je ne suis pas dans la liste — voir tous les contenus
+        Je ne suis pas dans la liste, voir tous les contenus
       </button>
     </Centered>
   )

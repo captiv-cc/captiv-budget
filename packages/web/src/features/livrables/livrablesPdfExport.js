@@ -642,7 +642,7 @@ function drawTopBlackBanner(doc, { bannerImage = null, org = null } = {}) {
   doc.setFontSize(8)
   doc.setTextColor(...C.white)
   doc.text(
-    "PLANNING DE POST-PRODUCTION — VUE D'ENSEMBLE",
+    "PLANNING DE POST-PRODUCTION, VUE D'ENSEMBLE",
     PAGE_WIDTH_MM / 2,
     BANNER_H / 2 + 2,
     { align: 'center' },
@@ -964,7 +964,7 @@ function drawPageHeader(doc) {
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(...C.textMuted)
   doc.text(
-    "Vue d'ensemble — suite",
+    "Vue d'ensemble, suite",
     MARGIN_MM,
     MARGIN_MM + 2,
   )

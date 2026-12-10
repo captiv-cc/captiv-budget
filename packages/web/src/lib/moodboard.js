@@ -782,7 +782,7 @@ export async function fetchUrlMetadata(url) {
   if (!url) throw new Error('url requise')
   const supabaseUrl = import.meta.env?.VITE_SUPABASE_URL || ''
   if (!supabaseUrl) {
-    throw new Error('VITE_SUPABASE_URL manquant — config front incomplète')
+    throw new Error('VITE_SUPABASE_URL manquant, config front incomplète')
   }
   const { data: sessionResult } = await supabase.auth.getSession()
   const accessToken = sessionResult?.session?.access_token

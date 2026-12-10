@@ -97,7 +97,7 @@ export default function LivrableDetailsDrawer({
           boxShadow: '-10px 0 30px rgba(0,0,0,0.2)',
         }}
         role="dialog"
-        aria-label={`Détails livrable — ${livrable?.nom || 'Livrable'}`}
+        aria-label={`Détails livrable, ${livrable?.nom || 'Livrable'}`}
       >
         {/* Header */}
         <header

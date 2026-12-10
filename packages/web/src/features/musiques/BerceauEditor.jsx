@@ -239,7 +239,7 @@ export default function BerceauEditor({
           {listeAffichee.length === 0 && (
             <p className="text-[11px] italic p-2" style={{ color: 'var(--txt-3)' }}>
               {berceau?.livrable_id && sourceListe === 'livrable'
-                ? 'Aucune musique attribuée à ce livrable — bascule sur « Tout le vrac ».'
+                ? 'Aucune musique attribuée à ce livrable, bascule sur « Tout le vrac ».'
                 : 'Aucune proposition sur ce projet.'}
             </p>
           )}
@@ -256,7 +256,7 @@ export default function BerceauEditor({
                 style={{ background: 'var(--bg-elev)', border: '1px solid var(--brd-sub)' }}
                 title={
                   source === 'aucune'
-                    ? 'Ni fichier déposé ni extrait — rien à jouer'
+                    ? 'Ni fichier déposé ni extrait, rien à jouer'
                     : 'Ajouter à la fin du berceau'
                 }
               >

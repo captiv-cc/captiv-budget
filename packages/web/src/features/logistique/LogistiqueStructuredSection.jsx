@@ -346,7 +346,7 @@ export default function LogistiqueStructuredSection({
                   <span
                     className="text-[10px] font-semibold shrink-0"
                     style={{ color: 'var(--txt-3)' }}
-                    title="Coût interne — jamais visible sur les partages"
+                    title="Coût interne, jamais visible sur les partages"
                   >
                     {Number(t.cout).toLocaleString('fr-FR')} €
                   </span>

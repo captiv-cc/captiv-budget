@@ -776,7 +776,7 @@ export default function MusiquesTab() {
             <button
               type="button"
               onClick={() => setViewMode(viewMode === 'annuaire' ? 'vrac' : 'annuaire')}
-              title="Annuaire artistes du projet — corriger, fusionner, nettoyer les imports"
+              title="Annuaire artistes du projet : corriger, fusionner, nettoyer les imports"
               className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md transition-all shrink-0"
               style={{
                 background: viewMode === 'annuaire' ? 'var(--blue-bg)' : 'var(--bg-elev)',
@@ -930,7 +930,7 @@ export default function MusiquesTab() {
             <Sparkles
               size={12}
               style={{ color: 'var(--txt-3)', opacity: 0.4 }}
-              title="Recherche intelligente bientôt — pour ajouter, utilise +Ajouter"
+              title="Recherche intelligente bientôt : pour ajouter, utilise +Ajouter"
             />
           </div>
 
@@ -1560,7 +1560,7 @@ function StatPill({
           ? 'Effacer tous les filtres'
           : active
             ? `Désactiver le filtre ${label}`
-            : `${label} — cliquer pour filtrer`)
+            : `${label}, cliquer pour filtrer`)
       }
     >
       {Icon && (
@@ -1597,7 +1597,7 @@ function ViewToggle({ active, icon: Icon, label, onClick, disabled, badge }) {
         opacity: disabled ? 0.5 : 1,
         cursor: disabled ? 'not-allowed' : 'pointer',
       }}
-      title={disabled ? (badge ? `${label} — ${badge}` : label) : undefined}
+      title={disabled ? (badge ? `${label}, ${badge}` : label) : undefined}
     >
       {Icon && <Icon className="w-3.5 h-3.5" />}
       <span>{label}</span>

@@ -209,7 +209,7 @@ export default function LogistiqueTab() {
               Logistique & VHR
             </h1>
             <p className="text-xs mt-0.5" style={{ color: 'var(--txt-3)' }}>
-              Transport · Hébergement · Repas — adossé aux présences Équipe
+              Transport · Hébergement · Repas, adossé aux présences Équipe
             </p>
           </div>
         </div>
@@ -225,7 +225,7 @@ export default function LogistiqueTab() {
                 color: 'var(--txt-2)',
                 border: '1px solid var(--brd)',
               }}
-              title="Liens de partage du projet — sections Logistique configurables par lien"
+              title="Liens de partage du projet, sections Logistique configurables par lien"
             >
               <Share2 className="w-3.5 h-3.5" />
               Partager
@@ -468,7 +468,7 @@ function EmptyState() {
         Aucun membre au projet
       </h2>
       <p className="text-sm max-w-md mx-auto" style={{ color: 'var(--txt-3)' }}>
-        Ajoute des personnes à l&apos;équipe (onglet Équipe) — elles apparaîtront
+        Ajoute des personnes à l&apos;équipe (onglet Équipe), elles apparaîtront
         automatiquement ici avec leurs trajets, hébergement et repas.
       </p>
     </div>

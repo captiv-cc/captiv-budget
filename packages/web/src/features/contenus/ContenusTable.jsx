@@ -396,7 +396,7 @@ function ContenuRow({ contenu: c, canEdit, refs, jours, artistes, commentCount, 
             onClick={canEdit ? () => onPatch(c, { type: c.type === 'video' ? 'photo' : 'video' }) : undefined}
             className="shrink-0 p-0.5 rounded"
             style={{ color: 'var(--txt-3)', cursor: canEdit ? 'pointer' : 'default' }}
-            title={canEdit ? `${CONTENU_TYPE_LABELS[c.type]} — cliquer pour basculer` : CONTENU_TYPE_LABELS[c.type]}
+            title={canEdit ? `${CONTENU_TYPE_LABELS[c.type]}, cliquer pour basculer` : CONTENU_TYPE_LABELS[c.type]}
           >
             <TypeIcon className="w-3.5 h-3.5" />
           </button>

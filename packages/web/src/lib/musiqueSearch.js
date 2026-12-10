@@ -94,7 +94,7 @@ async function callDeezerEdge(action, params) {
   const supabaseAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY || ''
   if (!supabaseUrl) {
     throw new DeezerEdgeError(
-      'VITE_SUPABASE_URL manquant — config front incomplète',
+      'VITE_SUPABASE_URL manquant, config front incomplète',
       { code: 'NO_SUPABASE_URL' },
     )
   }
@@ -110,7 +110,7 @@ async function callDeezerEdge(action, params) {
   const accessToken = sessionResult?.session?.access_token
   if (!accessToken) {
     throw new DeezerEdgeError(
-      'Non authentifié — reconnecte-toi pour utiliser la recherche',
+      'Non authentifié, reconnecte-toi pour utiliser la recherche',
       { code: 'NO_SESSION' },
     )
   }
@@ -125,7 +125,7 @@ async function callDeezerEdge(action, params) {
     })
   } catch (err) {
     throw new DeezerEdgeError(
-      'Erreur réseau — vérifie ta connexion ou le déploiement Supabase',
+      'Erreur réseau, vérifie ta connexion ou le déploiement Supabase',
       { code: 'NETWORK', body: err?.message },
     )
   }
@@ -133,19 +133,19 @@ async function callDeezerEdge(action, params) {
     const text = await res.text().catch(() => '')
     if (res.status === 404) {
       throw new DeezerEdgeError(
-        "Edge Function 'deezer-search' non déployée — exécute `supabase functions deploy deezer-search`",
+        "Edge Function 'deezer-search' non déployée, exécute `supabase functions deploy deezer-search`",
         { code: 'NOT_DEPLOYED', status: 404, body: text },
       )
     }
     if (res.status === 401) {
       throw new DeezerEdgeError(
-        'JWT invalide — reconnecte-toi',
+        'JWT invalide, reconnecte-toi',
         { code: 'UNAUTHORIZED', status: 401, body: text },
       )
     }
     if (res.status === 502) {
       throw new DeezerEdgeError(
-        'Deezer ne répond pas (502) — réessaie dans quelques secondes',
+        'Deezer ne répond pas (502), réessaie dans quelques secondes',
         { code: 'DEEZER_DOWN', status: 502, body: text },
       )
     }
