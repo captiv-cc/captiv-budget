@@ -91,3 +91,11 @@ temp/
 
 # Supabase CLI local cache
 supabase/.temp/
+
+# Skills installées par npx skills (réinstallables depuis skills-lock.json,
+# qui épingle dépôt, commit et empreinte). 163 Mo au total, dont 123 Mo de
+# Chromium téléchargé pour les captures : rien à faire dans le dépôt.
+.agents/
+.claude/skills/
+packages/web/.taste-skill/
+packages/web/shots/
