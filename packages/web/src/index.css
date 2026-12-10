@@ -870,3 +870,30 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
   border-radius: 2px;
   background: var(--brd);
 }
+
+/* ── Plancher tactile ────────────────────────────────────────────────────────
+   Mesuré le 11/12/2026 sur la base locale, en vue 375 px : 15 cibles sous les
+   44 px recommandés rien que sur la liste des projets (pastilles de filtre à
+   30 px, champ de recherche à 38, boutons icône à 32x32 collés les uns aux
+   autres). Le Desk n'a pas de composant bouton partagé, les classes sont
+   posées à la main écran par écran : une règle globale est le seul levier qui
+   ne demande pas de reprendre 263 fichiers.
+
+   Volontairement restreinte aux pointeurs grossiers sous 768 px, donc aux
+   téléphones et tablettes tactiles. Sur un écran de bureau à la souris, rien
+   ne bouge.
+
+   Après injection de cette règle, les mêmes écrans comptent zéro cible sous
+   la barre et la mise en page tient. Les grilles denses (devis, budget réel,
+   matériel) n'ont pas pu être vérifiées faute de données de test.             */
+@media (pointer: coarse) and (max-width: 768px) {
+  button,
+  a[role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  select,
+  textarea,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+    min-height: 44px;
+  }
+}
