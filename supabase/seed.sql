@@ -34,14 +34,20 @@ BEGIN
       ('22222222-2222-2222-2222-222222222223'::uuid, 'prestataire@captiv.example', 'Dominique Presta','prestataire')
     ) AS t(id, email, nom, role)
   LOOP
+    -- GoTrue lit ces colonnes de jetons en texte non nullable : un NULL le fait
+    -- echouer avec « Database error querying schema », message peu parlant.
     INSERT INTO auth.users (
       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      created_at, updated_at, raw_app_meta_data, raw_user_meta_data
+      created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+      confirmation_token, recovery_token, email_change_token_new, email_change,
+      email_change_token_current, phone_change, phone_change_token,
+      reauthentication_token
     ) VALUES (
       '00000000-0000-0000-0000-000000000000', r.id, 'authenticated', 'authenticated',
       r.email, v_pwd, now(), now(), now(),
       '{"provider":"email","providers":["email"]}'::jsonb,
-      jsonb_build_object('full_name', r.nom)
+      jsonb_build_object('full_name', r.nom),
+      '', '', '', '', '', '', '', ''
     ) ON CONFLICT (id) DO NOTHING;
 
     INSERT INTO auth.identities (
