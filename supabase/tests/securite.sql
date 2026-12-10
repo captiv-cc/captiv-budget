@@ -13,7 +13,7 @@
 -- Les fonctions d'extension (unaccent) appartiennent à supabase_admin et ne
 -- touchent aucune donnée : hors sujet.
 DO $$
-DECLARE attendu integer := 53; n integer; trop text;
+DECLARE attendu integer := 56; n integer; trop text;
 BEGIN
   SELECT count(*), string_agg(p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', E'\n    ' ORDER BY p.proname)
     INTO n, trop
@@ -25,7 +25,7 @@ BEGIN
   IF n <> attendu THEN
     RAISE EXCEPTION E'anon execute % fonctions au lieu de %.\n  Liste actuelle :\n    %', n, attendu, trop;
   END IF;
-  RAISE NOTICE 'OK  anon execute exactement % fonctions (43 publiques + 10 aides de policy)', attendu;
+  RAISE NOTICE 'OK  anon execute exactement % fonctions (43 publiques + 10 aides de policy + 3 aides de storage)', attendu;
 END $$;
 
 -- ── 2. Toute fonction SECURITY DEFINER fige son search_path ────────────────
@@ -87,3 +87,39 @@ BEGIN
   END IF;
   RAISE NOTICE 'OK  RLS active sur toutes les tables';
 END $$;
+
+-- ── 5. Les gardes des policies de stockage répondent bien à un anonyme ─────
+-- Le piège : une policy ouverte à anon qui interroge en direct une table dont
+-- la RLS exclut anon renvoie toujours faux, en silence. Ici on pose un jeton
+-- vivant, on se met en anon, et on exige un vrai `true`.
+BEGIN;
+
+INSERT INTO matos_listes (id, project_id, titre)
+VALUES ('aaaa0000-0000-0000-0000-00000000000a',
+        '33333333-3333-3333-3333-333333333333', 'Liste du test');
+INSERT INTO matos_versions (id, project_id, matos_liste_id)
+VALUES ('bbbb0000-0000-0000-0000-00000000000b',
+        '33333333-3333-3333-3333-333333333333',
+        'aaaa0000-0000-0000-0000-00000000000a');
+INSERT INTO matos_check_tokens (token, version_id, phase)
+VALUES ('jeton-du-test', 'bbbb0000-0000-0000-0000-00000000000b', 'rendu');
+
+SET LOCAL ROLE anon;
+DO $$
+BEGIN
+  IF NOT public._matos_check_token_ok('bbbb0000-0000-0000-0000-00000000000b/photo.jpg') THEN
+    RAISE EXCEPTION 'un jeton vivant est refuse a anon : la policy storage est morte';
+  END IF;
+  IF public._matos_check_token_ok('bbbb0000-0000-0000-0000-00000000000b/x.pdf', 'essais') THEN
+    RAISE EXCEPTION 'la phase n est pas verifiee';
+  END IF;
+  IF public._matos_check_token_ok('cccc0000-0000-0000-0000-00000000000c/photo.jpg') THEN
+    RAISE EXCEPTION 'une version inconnue est acceptee';
+  END IF;
+  IF public._matos_check_token_ok('pas-un-uuid/photo.jpg') THEN
+    RAISE EXCEPTION 'un chemin malforme est accepte';
+  END IF;
+  RAISE NOTICE 'OK  les gardes de storage repondent vrai a un jeton vivant';
+END $$;
+
+ROLLBACK;

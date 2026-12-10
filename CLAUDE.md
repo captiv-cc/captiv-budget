@@ -108,6 +108,25 @@ lieu de refuser. Protéger par une regex avant le cast.
 compris (`contacts_scoped_read`). En tenir compte avant d'y mettre une donnée
 sensible.
 
+### Toute nouvelle fonction est ouverte à anon par défaut
+
+PostgreSQL accorde nativement `EXECUTE` à `PUBLIC` sur chaque fonction créée, et
+`PUBLIC` inclut `anon`. La clé anon étant publique, cela veut dire : appelable
+depuis Internet. `ALTER DEFAULT PRIVILEGES ... REVOKE ... FROM PUBLIC` ne
+neutralise pas ce défaut, essayé le 10/12/2026, sans effet.
+
+**Donc toute migration qui crée une fonction lui retire PUBLIC explicitement**,
+puis accorde à qui de droit :
+
+```sql
+REVOKE EXECUTE ON FUNCTION public.ma_fonction(uuid) FROM PUBLIC;
+GRANT  EXECUTE ON FUNCTION public.ma_fonction(uuid) TO authenticated;
+```
+
+`npm run test:db` compte les fonctions exécutables par `anon` et refuse de
+passer si le total dérive. Quand on ouvre volontairement une fonction, on met le
+compte à jour dans `supabase/tests/securite.sql`, jamais l'inverse.
+
 ### PostgREST tronque à 1 000 lignes
 
 Sans le dire. Paginer, et trier sur une clé unique sous peine de doublons et de
