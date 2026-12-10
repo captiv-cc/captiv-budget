@@ -29,8 +29,10 @@ automatique sur `main`.
 
 ## Qui fait quoi
 
-- **Claude écrit les migrations, Hugo les applique.** Jamais l'inverse sans son
-  accord explicite, migration par migration. Voir « Base de données » plus bas.
+- **Claude écrit les migrations et peut les pousser**, depuis la réparation de
+  l'historique le 11/12/2026, mais jamais sans que Hugo nomme la migration dans
+  son message. Accord explicite, migration par migration, pas d'autorisation
+  permanente. Voir « Base de données » plus bas.
 - Claude lint, teste, build, commit et pousse sur `origin/main`.
 - Les messages de commit se terminent par la ligne `Co-Authored-By`.
 
@@ -50,42 +52,52 @@ chaque PR vers `main`. Elle doit rester verte.
 
 ## Base de données
 
-**L'historique des migrations de la production est vide.** 106 migrations dans
-`supabase/migrations/`, une seule tracée côté distant : tout a été appliqué à la
-main dans l'éditeur SQL. Conséquence : `supabase db push` rejouerait tout et
-casserait la base. **Ne jamais lancer `db push` avant que l'historique soit
-réparé** (`supabase migration repair --status applied <version>`).
+**L'historique est réparé depuis le 11/12/2026.** Local et distant sont
+alignés sur les quatre mêmes versions, et `supabase db push --dry-run` répond
+« Remote database is up to date ». `db push` est donc redevenu sûr.
 
-**Le schéma réel n'est écrit nulle part.** `supabase/schema.sql` date du commit
-initial. Des colonnes existent en production sans aucune migration qui les crée
-(`contacts.siret`, `contacts.tva_intracommunautaire`). **Avant d'ajouter une
-colonne ou une table, vérifier qu'elle n'existe pas déjà**, en lisant le code qui
-touche la table plutôt qu'en se fiant aux migrations.
+Avant, c'était le contraire : 163 migrations dans le dossier, seize lignes
+dans l'historique distant, aucune correspondance, et tout appliqué à la main
+dans l'éditeur SQL. La réparation a consisté à poser `schema_prod.sql` comme
+migration de base, à archiver les 163 anciennes dans `migrations_archive/`, à
+marquer les quatre versions courantes comme appliquées, puis à vider
+l'historique des entrées à l'ancienne convention, que le CLI refuse de lire.
 
-Il y a aussi 34 fichiers `.sql` à la racine de `supabase/`, hors du dossier
+### Ce que ça change
+
+`supabase/migrations/` redevient la vérité : ce qui y est écrit est ce qui
+tourne. Une nouvelle migration part par `db push`, plus par copier-coller.
+
+**Claude ne pousse jamais en production sans que Hugo nomme la migration dans
+son message.** Pas d'autorisation permanente. C'est une règle de prudence, pas
+une limite technique.
+
+Une pile locale complète tourne avec `supabase start`, sur le port **54331**
+et non 54321, déjà pris par CleanMyMac sur cette machine. `supabase db reset`
+rejoue le baseline, les migrations et `seed.sql`, qui monte une organisation,
+trois comptes de test et un projet garni de quoi remplir les écrans denses.
+
+### Le schéma réel vit dans schema_prod.sql
+
+`supabase/schema.sql` date du commit initial et ne vaut plus rien.
+`schema_prod.sql` est le dump de la production, 130 tables, 141 fonctions,
+336 policies. **Avant d'ajouter une colonne ou une table, l'y chercher.**
+Des colonnes existent sans migration qui les crée (`contacts.siret`,
+`contacts.tva_intracommunautaire`).
+
+Il reste 34 fichiers `.sql` à la racine de `supabase/`, hors du dossier
 `migrations/`, dont on ne sait pas s'ils sont passés.
-
-### Les migrations ne reconstruisent pas la base
-
-Vérifié le 10/12/2026 en montant une pile Supabase locale : **elle échoue à la
-première migration.** `20260412_clients_enrich.sql` fait un
-`ALTER TABLE clients RENAME COLUMN` sur une table qui n'existe pas encore, parce
-que la base d'origine vient de `supabase/schema.sql`, collé à la main dans
-l'éditeur SQL en avril et jamais entré dans la chaîne des migrations.
-
-Donc `supabase/migrations/` n'est pas un historique rejouable, c'est une pile de
-correctifs posés sur une base créée ailleurs. Tant que le schéma de production
-n'est pas extrait et posé en migration de base, **on ne peut pas monter de base
-locale**, et `supabase db push` reste interdit.
 
 ### Nommage : pas de suffixe lettre
 
 Le CLI Supabase n'accepte que `<timestamp>_nom.sql` avec un timestamp purement
 numérique. **Il ignore silencieusement tout fichier dont le nombre est suivi
-d'une lettre** (`20261210a_...`), en affichant juste `Skipping migration`.
+d'une lettre** (`20261210a_...`), en affichant juste `Skipping migration`. Et
+`migration repair` refuse ces versions-là, alors que c'est lui qui les
+suggère : il a fallu les retirer de l'historique en SQL direct.
 
-**57 des 163 migrations du dossier sont dans ce cas**, donc invisibles pour
-l'outillage. L'ancienne convention `AAAAMMJJ<lettre>_sujet.sql` était une erreur.
+**57 des 163 migrations archivées sont dans ce cas.** L'ancienne convention
+`AAAAMMJJ<lettre>_sujet.sql` était une erreur.
 
 Pour les nouvelles : `AAAAMMJJHHMMSS_sujet.sql`, exemple
 `20261210143000_embauche_pieces_anon.sql`.
