@@ -16,7 +16,8 @@
     "lint:fix": "npm run lint:fix --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "format": "npm run format --workspaces --if-present",
-    "clean": "rm -rf node_modules packages/*/node_modules packages/*/dist packages/*/.expo"
+    "clean": "rm -rf node_modules packages/*/node_modules packages/*/dist packages/*/.expo",
+    "test:db": "docker exec -i supabase_db_captiv-budget psql -U postgres -d postgres -f /dev/stdin < supabase/tests/securite.sql"
   },
   "engines": {
     "node": ">=18.0.0",
