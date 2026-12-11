@@ -49,7 +49,7 @@ Conception validée par Hugo le 11/12/2026.
 
 ## Review Focus
 
-Cinq cas que la spec implique, qu'aucun test de tâche n'exerce, et qui
+Six cas que la spec implique, qu'aucun test de tâche n'exerce, et qui
 mordraient Hugo. Chacun reçoit son test dans la tâche qui porte le code.
 
 1. **Les arrondis au centime.** Chaque ligne de bloc est arrondie à deux
@@ -69,7 +69,11 @@ mordraient Hugo. Chacun reçoit son test dans la tâche qui porte le code.
 4. **Un bloc dont toutes les lignes sont désactivées** (`use_line = false`).
    Il ne doit produire aucune ligne de facture, pas une ligne à 0 € que Hugo
    devrait effacer dans Qonto. Test en tâche 2.
-5. **Un lot sans devis de référence** (`pickRefDevis` rend `null`) : l'écran de
+5. **Un acompte intermédiaire dont le titre frôle la limite Qonto.**
+   `« Acompte intermédiaire 15 % »` fait 26 caractères, mais un pourcentage à
+   une décimale et un libellé plus long le pousseraient au delà de 40, et la
+   copie se bloquerait sur une facture juste. Test en tâche 2.
+6. **Un lot sans devis de référence** (`pickRefDevis` rend `null`) : l'écran de
    lignes doit proposer la saisie manuelle, pas planter ni proposer une
    dérivation vide. Vérifié à l'écran en tâche 5, étape 7 : un composant sans
    logique propre, que la vérification dans l'app réelle couvre mieux qu'un
@@ -186,12 +190,17 @@ dans son message, migration par migration.
 
 ### Task 2: Dérivation des lignes depuis le devis figé
 
+> Le test de cette tâche importe `titreTropLong` de la tâche 3. Si les tâches
+> sont jouées dans l'ordre, écrire `qontoFormat.js` avant ce test, ou jouer la
+> tâche 3 d'abord : elle ne dépend de rien.
+
 **Files:**
 - Create: `packages/web/src/lib/factureLignes.js`
 - Create: `packages/web/src/lib/factureLignes.test.js`
 
 **Interfaces:**
-- Consumes: `calcLine`, `calcSynthese`, `TAUX_DEFAUT` de `../lib/cotisations` ;
+- Consumes: `titreTropLong` de `./qontoFormat` (tâche 3, dans le test seulement) ;
+  `calcLine`, `calcSynthese`, `TAUX_DEFAUT` de `../lib/cotisations` ;
   `applyCategoryDansMarge` de `../lib/devisLines` ; `getBlocInfo` de
   `../lib/blocs` (signature `getBlocInfo(catName: string)`).
 - Produces:
@@ -200,11 +209,29 @@ dans son message, migration par migration.
     `categories` = lignes de `devis_categories` ; `lines` = lignes de
     `devis_lines` **déjà normalisées par `applyCategoryDansMarge`** ;
     `devis` = `{ tva_rate }` ; `synthese` = retour de `calcSynthese`.
+  - `ligneAcompte(facture, refDevis, pct) -> LigneFacture`, la ligne unique
+    d'une facture qui ne vaut qu'un pourcentage du devis. `refDevis` est la
+    référence client du devis, telle que `refDevisClient` de `lib/lots.js` la
+    rend ; `pct` le pourcentage.
   - `ecartLignes(lignes, totalHTFinal) -> number`, l'écart en euros arrondi au
     centime, `0` quand la facture tombe juste.
+  - `exigeEgaliteDevis(type) -> boolean`, vrai pour le seul type `'globale'`.
 
 **Décisions que l'implémenteur ne peut pas prendre seul :**
 
+- **Seule la facture globale porte le détail par bloc.** Décision de Hugo du
+  11/12/2026. Un acompte, un acompte intermédiaire et un solde portent **une
+  seule ligne**, dont le montant est celui de la facture : des lignes qui
+  totaliseraient 100 % du devis sur une facture qui en annonce 30 seraient
+  l'écran à deux totaux contradictoires que les anti-objectifs de la spec
+  écartent. La contrainte d'égalité de la spec ne vaut donc que pour le type
+  `'globale'`, et `exigeEgaliteDevis` est ce qui le dit au reste du code.
+- **La ligne unique tient dans les 40 caractères de Qonto.** `titre` =
+  `« Acompte 30 % »`, `« Acompte intermédiaire 15 % »` ou `« Solde 70 % »`
+  selon le type, et la référence du devis va dans `description`, sous la forme
+  `« Sur devis DE202612-001-V02 »`. Le titre complet ne tiendrait pas : la
+  variante intermédiaire dépasse. `quantite` = `1`, `unite` = `'F'`,
+  `sort_order` = `0`.
 - **Un bloc devient une ligne.** `titre` = `getBlocInfo(cat.name).label ||
   cat.name`. `description` = les lignes actives du bloc, une par ligne,
   séparées par `\n`, chacune rendue par `produit || description || ref`, les
@@ -234,7 +261,8 @@ dans son message, migration par migration.
 
 ```js
 import { describe, it, expect } from 'vitest'
-import { lignesDepuisDevis, ecartLignes } from './factureLignes'
+import { lignesDepuisDevis, ecartLignes, ligneAcompte, exigeEgaliteDevis } from './factureLignes'
+import { titreTropLong } from './qontoFormat'
 import { calcSynthese, TAUX_DEFAUT } from './cotisations'
 import { applyCategoryDansMarge } from './devisLines'
 
@@ -331,6 +359,45 @@ describe('ecartLignes', () => {
     expect(ecartLignes([{ prix_ht: 100 }, { prix_ht: 50 }], 160)).toBe(-10)
   })
 })
+
+describe('ligneAcompte', () => {
+  it('nomme le type et le pourcentage, le devis en description', () => {
+    const l = ligneAcompte(
+      { type: 'acompte', montant_ht: 390.6, tva_pct: 20 },
+      'DE202612-001-V02',
+      30,
+    )
+    expect(l.titre).toBe('Acompte 30 %')
+    expect(l.description).toBe('Sur devis DE202612-001-V02')
+    expect(l.prix_ht).toBe(390.6)
+    expect(l.quantite).toBe(1)
+    expect(l.sort_order).toBe(0)
+  })
+
+  it('tient dans les 40 caracteres de Qonto, type le plus long compris', () => {
+    const l = ligneAcompte({ type: 'acompte_intermediaire', montant_ht: 100 }, 'DE202612-001-V02', 15)
+    expect(l.titre).toBe('Acompte intermédiaire 15 %')
+    expect(titreTropLong(l.titre)).toBe(false)
+  })
+
+  it('nomme le solde par son nom', () => {
+    expect(ligneAcompte({ type: 'solde', montant_ht: 1 }, 'DE202612-001-V02', 70).titre)
+      .toBe('Solde 70 %')
+  })
+
+  it('laisse la description vide sans reference de devis', () => {
+    expect(ligneAcompte({ type: 'acompte', montant_ht: 1 }, '', 30).description).toBe('')
+  })
+})
+
+describe('exigeEgaliteDevis', () => {
+  it('n exige l egalite que de la facture globale', () => {
+    expect(exigeEgaliteDevis('globale')).toBe(true)
+    expect(exigeEgaliteDevis('acompte')).toBe(false)
+    expect(exigeEgaliteDevis('acompte_intermediaire')).toBe(false)
+    expect(exigeEgaliteDevis('solde')).toBe(false)
+  })
+})
 ```
 
 - [ ] **Step 2: Lancer les tests pour les voir échouer**
@@ -338,7 +405,7 @@ describe('ecartLignes', () => {
 Run: `npm test -w packages/web -- factureLignes.test.js`
 Expected: ÉCHEC, `lignesDepuisDevis is not a function`.
 
-- [ ] **Step 3: Implémenter `lignesDepuisDevis` et `ecartLignes` dans `packages/web/src/lib/factureLignes.js`**
+- [ ] **Step 3: Implémenter `lignesDepuisDevis`, `ligneAcompte`, `ecartLignes` et `exigeEgaliteDevis` dans `packages/web/src/lib/factureLignes.js`**
 
 Les signatures et les décisions ci-dessus les déterminent. Un `round2(n)`
 local, non exporté, pour l'arrondi au centime.
@@ -346,7 +413,7 @@ local, non exporté, pour l'arrondi au centime.
 - [ ] **Step 4: Lancer les tests pour les voir passer**
 
 Run: `npm test -w packages/web -- factureLignes.test.js`
-Expected: PASS, 9 tests.
+Expected: PASS, 14 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -608,6 +675,14 @@ git commit -m "feat(factures) — le plan de facturation en pourcentages"
 - **La dérivation est un geste, pas un effet de bord.** Un bouton « Reprendre
   le devis » remplace les lignes ; il demande confirmation quand des lignes
   existent déjà, en disant combien seront remplacées.
+- **Le bouton dérive selon le type de la facture** : `lignesDepuisDevis` pour
+  une facture globale, `ligneAcompte` pour les trois autres. Son libellé le
+  dit : « Reprendre le devis » pour la globale, « Poser la ligne d'acompte »
+  sinon.
+- **Le bandeau d'écart ne s'affiche que là où l'égalité est exigée**, c'est à
+  dire sur la facture globale, selon `exigeEgaliteDevis`. Sur un acompte, la
+  somme des lignes vaut le montant de la facture et non celui du devis : un
+  bandeau y serait un faux signal.
 - **Le bandeau d'écart est permanent dès qu'il y a un écart.** Il nomme le
   montant et le sens, sans tiret cadratin : « Les lignes totalisent 12,30 € de
   moins que le devis. »
@@ -718,8 +793,10 @@ git commit -m "feat(factures) — l editeur de lignes, et la pagination des lign
   dans l'ordre de l'écran Qonto. C'est le seul format proposé, donc il n'y a
   pas de choix implicite à lever : si Hugo veut un second format, il devient
   un choix explicite et une tâche à part.
-- **L'écart bloque la copie.** Quand `ecartLignes` n'est pas nul, les boutons
-  de copie sont désactivés et le panneau dit pourquoi, en nommant le montant.
+- **L'écart bloque la copie, sur la facture globale seulement.** Quand
+  `exigeEgaliteDevis(facture.type)` est vrai et que `ecartLignes` n'est pas
+  nul, les boutons de copie sont désactivés et le panneau dit pourquoi, en
+  nommant le montant.
 - **Un titre trop long bloque la copie de ce champ seulement**, et le compteur
   dit lequel.
 - **Objet automatique** : `PROJET {project.ref_projet} : {project.title}`,
