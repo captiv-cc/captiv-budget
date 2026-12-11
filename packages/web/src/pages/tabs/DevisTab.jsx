@@ -17,7 +17,12 @@ import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { notify } from '../../lib/notify'
 import { confirm, prompt } from '../../lib/confirm'
 import { fmtEur, fmtPct } from '../../lib/cotisations'
-import { LOT_STATUS } from '../../lib/lots'
+import {
+  LOT_STATUS,
+  formatNumeroDevis,
+  devisAccepteApresFigeage,
+  messageDeplacementBudget,
+} from '../../lib/lots'
 import DevisEditor, { BLOCS_CANONIQUES } from '../DevisEditor'
 import {
   Plus,
@@ -37,6 +42,7 @@ import {
   ArchiveRestore,
   MoreVertical,
   Eye,
+  AlertTriangle,
 } from 'lucide-react'
 
 const STATUS_MAP = {
@@ -253,6 +259,31 @@ export default function DevisTab() {
       return
     }
     setLots((p) => p.map((l) => (l.id === lot.id ? { ...l, title: clean } : l)))
+  }
+
+  // Déplacer le budget d'un lot vers une version acceptée plus récente. Le
+  // client accepte depuis la page publique, donc le déplacement se confirme
+  // ici, après coup.
+  async function deplacerBudget(lot, devisCible) {
+    if (!devisCible) return
+    const ok = await confirm({
+      title: 'Déplacer le budget du lot',
+      message: `Le budget réel suivra ${formatNumeroDevis(lot, devisCible)}. Les coûts déjà saisis restent, mais le prévisionnel auquel ils se comparent change.`,
+      confirmLabel: 'Déplacer',
+    })
+    if (!ok) return
+    const { data, error } = await supabase
+      .from('devis_lots')
+      .update({ budget_fige_devis_id: devisCible.id, budget_fige_at: new Date().toISOString() })
+      .eq('id', lot.id)
+      .select('id, budget_fige_devis_id, budget_fige_at')
+    // Une écriture refusée par la RLS renvoie error: null et zéro ligne.
+    if (error || !data?.length) {
+      console.error('[deplacerBudget]', error)
+      notify.error('Impossible de déplacer le budget de ce lot')
+      return
+    }
+    setLots((p) => p.map((l) => (l.id === lot.id ? { ...l, ...data[0] } : l)))
   }
 
   async function toggleArchiveLot(lot, e) {
@@ -780,6 +811,7 @@ export default function DevisTab() {
                 onRename={(e) => renameLot(lot, e)}
                 onArchive={(e) => toggleArchiveLot(lot, e)}
                 onDelete={(e) => deleteLot(lot, e)}
+                onDeplacerBudget={deplacerBudget}
                 onCreateDevis={() => createDevis(lot.id, null)}
                 onOpenDevis={(dv) => navigate(`/projets/${projectId}/devis/${dv.id}`)}
                 onDuplicateDevis={duplicateDevis}
@@ -887,6 +919,7 @@ function LotAccordion({
   onRename,
   onArchive,
   onDelete,
+  onDeplacerBudget,
   onCreateDevis,
   onOpenDevis,
   onDuplicateDevis,
@@ -901,6 +934,14 @@ function LotAccordion({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
+
+  // Une version acceptée plus récente que celle sur laquelle le budget est
+  // figé. Le client accepte depuis la page publique, sans que personne du
+  // Desk soit là : on propose, on ne déplace jamais tout seul.
+  const devisPlusRecent = devisAccepteApresFigeage(devis, lot)
+  const devisFige = lot?.budget_fige_devis_id
+    ? devis.find((d) => d.id === lot.budget_fige_devis_id)
+    : null
 
   // Fermeture auto du menu au click extérieur
   useEffect(() => {
@@ -970,8 +1011,9 @@ function LotAccordion({
             )}
           </div>
           <p className="text-[11px] text-gray-400 mt-0.5">
+            {lot.numero && `${lot.numero} · `}
             {devis.length} version{devis.length > 1 ? 's' : ''}
-            {refDevis && ` · Réf. V${refDevis.version_number}`}
+            {refDevis && ` · Réf. ${formatNumeroDevis(lot, refDevis) || `V${refDevis.version_number}`}`}
           </p>
         </div>
 
@@ -1091,6 +1133,34 @@ function LotAccordion({
           )}
         </div>
       </div>
+
+      {/* ── Le budget suit encore une version précédente ──────────────── */}
+      {devisPlusRecent && devisFige && (
+        <div
+          className="flex items-center gap-2 px-4 py-2 border-t"
+          style={{ background: 'var(--orange-bg)', borderColor: 'var(--orange-brd)' }}
+        >
+          <AlertTriangle
+            className="w-3.5 h-3.5 shrink-0"
+            style={{ color: 'var(--orange)' }}
+          />
+          <p className="text-[11px] flex-1 min-w-0" style={{ color: 'var(--txt)' }}>
+            {messageDeplacementBudget(lot, devisFige, devisPlusRecent)}
+          </p>
+          {canEdit && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onDeplacerBudget(lot, devisPlusRecent)
+              }}
+              className="btn-secondary btn-sm shrink-0"
+              style={{ color: 'var(--orange)' }}
+            >
+              Déplacer le budget
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ── Corps : liste des versions ───────────────────────────────── */}
       {expanded && (
