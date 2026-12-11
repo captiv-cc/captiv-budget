@@ -64,6 +64,7 @@ import StatusBadgeMenu from '../features/projets/components/StatusBadgeMenu'
 import ProjectShareModal from '../features/projets/components/ProjectShareModal'
 import ProjectSideNav from '../components/ProjectSideNav'
 import { buildGlobalNavSections } from '../lib/globalNav'
+import { filtrerOnglets } from '../lib/outils'
 
 // ─── Contexte projet partagé entre les onglets ────────────────────────────────
 const ProjetContext = createContext(null)
@@ -256,7 +257,7 @@ export default function ProjetLayout() {
   //     (les rôles internes bypassent dans le hook)
   //  3) Onglets "admin" : visibles uniquement admin + charge_prod attaché
   const canManageAccess = isAdmin || (isChargeProd && isAttached)
-  const TABS = ALL_TABS.filter((t) => {
+  const ONGLETS_AUTORISES = ALL_TABS.filter((t) => {
     if (t.admin && !canManageAccess) return false
     if (t.finance && !canSeeFinance) return false
     if (isPrestataire && t.outil && !canSeeOutil(t.outil)) return false
@@ -440,6 +441,13 @@ export default function ProjetLayout() {
   // Onglet actif depuis l'URL
   const pathSegments = location.pathname.split('/')
   const afterId = pathSegments[pathSegments.indexOf(id) + 1]
+
+  //  4) Outils du projet : `outils_actifs` (null = tout afficher). Appliqué
+  //     APRÈS les droits ci-dessus : un onglet retiré par permission ne revient
+  //     jamais, même s'il est l'onglet ouvert. Le filtre porte sur t.key
+  //     (jamais t.outil, que budget/factures/dashboard partagent). Ne règle que
+  //     le menu : les routes de App.jsx restent ouvertes, masquer ne protège rien.
+  const TABS = filtrerOnglets(ONGLETS_AUTORISES, project?.outils_actifs ?? null, afterId)
   const activeTab = TABS.find((t) => t.key === afterId)?.key || 'projet'
 
   // Contexte partagé avec les onglets enfants
