@@ -245,3 +245,141 @@ SELECT '33333333-3333-3333-3333-333333333333', c.id, c.nom, c.prenom,
 FROM contacts c
 WHERE c.org_id = '11111111-1111-1111-1111-111111111111'
 LIMIT 6;
+
+-- ────────────────────────────────────────────────────────────────────────────
+-- De quoi exercer les règles du bloc « Aujourd'hui » de l'accueil.
+--
+-- Sans ça, le seed ne les déclenchait pas : tous les membres étaient
+-- « Intermittent Technicien » en statut « non_applicable », et il n'existait
+-- aucune session, donc aucune présence au sens de la Logistique.
+--
+-- Les membres sont désignés par leur rang, jamais par leur nom : ils sont
+-- tirés de `contacts` dans l'ordre des UUID, donc les noms changent à chaque
+-- `db reset`. Un `WHERE nom = 'Dufour'` ne retombait pas sur la même personne
+-- d'une fois sur l'autre, et le jeu d'essai n'était pas reproductible.
+-- ────────────────────────────────────────────────────────────────────────────
+
+-- Le rang est recalculé dans chaque requête par une CTE : le CLI Supabase
+-- envoie le seed par lots, sur des sessions différentes, donc une table
+-- temporaire ne survit pas d'une requête à la suivante.
+
+-- Un Interne et un Externe : ils n'ont pas de contrat d'intermittence, et la
+-- règle ne doit jamais leur en réclamer un.
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+UPDATE projet_membres m SET regime = 'Interne', movinmotion_statut = 'non_applicable',
+       movinmotion_contrat_ok = NULL
+  FROM rangs r WHERE r.id = m.id AND r.rang = 1;
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+UPDATE projet_membres m SET regime = 'Externe', movinmotion_statut = 'non_applicable',
+       movinmotion_contrat_ok = NULL
+  FROM rangs r WHERE r.id = m.id AND r.rang = 2;
+
+-- Deux intermittents sans contrat, un signé, un écarté explicitement.
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+UPDATE projet_membres m SET movinmotion_statut = 'a_integrer', movinmotion_contrat_ok = false
+  FROM rangs r WHERE r.id = m.id AND r.rang IN (3, 5);
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+UPDATE projet_membres m SET movinmotion_statut = 'contrat_signe', movinmotion_contrat_ok = true
+  FROM rangs r WHERE r.id = m.id AND r.rang = 4;
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+UPDATE projet_membres m SET movinmotion_statut = 'non_applicable', movinmotion_contrat_ok = NULL
+  FROM rangs r WHERE r.id = m.id AND r.rang = 6;
+
+-- Le rang 4 tient un second poste. C'est la même personne et son contrat est
+-- signé : la règle doit l'ignorer, et ne compter que les rangs 3 et 5.
+--
+-- Les gardes NOT EXISTS ne rendent pas ce fichier rejouable pour autant :
+-- l'insertion des membres plus haut ne l'est pas non plus, et ne l'a jamais
+-- été. Ce seed se joue par `supabase db reset`, qui repart d'une base vide.
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+INSERT INTO projet_membres (project_id, contact_id, nom, prenom, regime, specialite,
+                            movinmotion_statut, movinmotion_contrat_ok, presence_days, category)
+SELECT m.project_id, m.contact_id, m.nom, m.prenom, m.regime, 'Second poste',
+       'a_integrer', false, m.presence_days, m.category
+  FROM projet_membres m JOIN rangs r ON r.id = m.id
+ WHERE r.rang = 4
+   AND NOT EXISTS (SELECT 1 FROM projet_membres x
+                    WHERE x.project_id = m.project_id AND x.specialite = 'Second poste');
+
+-- Une session de tournage, et les présences qui vont avec. C'est
+-- projet_session_membres que lit la Logistique ; projet_membres.presence_days
+-- n'en est qu'un miroir.
+INSERT INTO projet_sessions (id, project_id, sort_order, label, start_date, end_date,
+                             presence_days, lieu_principal_text, statut)
+VALUES (
+  '44444444-4444-4444-4444-444444444444',
+  '33333333-3333-3333-3333-333333333333',
+  0, 'Tournage principal',
+  CURRENT_DATE + 9, CURRENT_DATE + 11,
+  ARRAY[(CURRENT_DATE + 9)::text, (CURRENT_DATE + 10)::text, (CURRENT_DATE + 11)::text],
+  'Saint-Malo', 'confirme'
+) ON CONFLICT (id) DO NOTHING;
+
+-- Quatre personnes sur place trois jours, donc deux nuits chacune.
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+INSERT INTO projet_session_membres (session_id, membre_id, project_id, presence_days, statut)
+SELECT '44444444-4444-4444-4444-444444444444', m.id, m.project_id,
+       ARRAY[(CURRENT_DATE + 9)::text, (CURRENT_DATE + 10)::text, (CURRENT_DATE + 11)::text],
+       'confirme'
+  FROM projet_membres m JOIN rangs r ON r.id = m.id
+ WHERE r.rang BETWEEN 3 AND 6
+   AND NOT EXISTS (SELECT 1 FROM projet_session_membres s
+                    WHERE s.membre_id = m.id
+                      AND s.session_id = '44444444-4444-4444-4444-444444444444');
+
+-- Un hôtel, et une seule chambre attribuée : les trois autres dorment sur
+-- place sans hébergement, ce que la règle doit signaler.
+INSERT INTO projet_logistique_hebergements (id, project_id, nom, type, adresse, sort_order)
+VALUES (
+  '55555555-5555-5555-5555-555555555555',
+  '33333333-3333-3333-3333-333333333333',
+  'Hôtel du Port', 'hotel', 'Saint-Malo', 0
+) ON CONFLICT (id) DO NOTHING;
+
+WITH rangs AS (
+  SELECT id, row_number() OVER (ORDER BY id) AS rang
+    FROM projet_membres
+   WHERE project_id = '33333333-3333-3333-3333-333333333333'
+     AND specialite <> 'Second poste'
+)
+INSERT INTO projet_logistique_hebergement_membres (project_id, hebergement_id, membre_id, chambre)
+SELECT m.project_id, '55555555-5555-5555-5555-555555555555', m.id, '204'
+  FROM projet_membres m JOIN rangs r ON r.id = m.id
+ WHERE r.rang = 3
+   AND NOT EXISTS (SELECT 1 FROM projet_logistique_hebergement_membres h
+                    WHERE h.membre_id = m.id);

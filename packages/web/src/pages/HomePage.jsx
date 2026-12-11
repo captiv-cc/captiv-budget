@@ -70,15 +70,14 @@ export default function HomePage() {
 
   const [chargement, setChargement] = useState(true)
   const [projets, setProjets] = useState([])
-  const [membres, setMembres] = useState([])
+  const [presences, setPresences] = useState([])
   const [stats, setStats] = useState({
     projetsActifs: 0,
     livrables: 0,
     livrablesEnRetard: 0,
     crew: 0,
     crewComplet: true,
-    crewConfirmes: 0,
-    crewSuivis: 0,
+    crewIntermittents: 0,
     prochaineEcheance: null,
   })
 
@@ -119,12 +118,9 @@ export default function HomePage() {
         // qu'un compteur absent.
         supabase
           .from('projet_membres')
-          .select(
-            'id, movinmotion_contrat_ok, presence_days, projects!inner(id, title, org_id, status)',
-            {
-              count: 'exact',
-            },
-          )
+          .select('id, regime, presence_days, projects!inner(id, title, org_id, status)', {
+            count: 'exact',
+          })
           .eq('projects.org_id', org.id)
           .eq('projects.status', 'en_cours')
           .not('contact_id', 'is', null)
@@ -146,6 +142,18 @@ export default function HomePage() {
           .gte('date_debut', new Date().toISOString().slice(0, 10))
           .order('date_debut', { ascending: true })
           .limit(1),
+
+        // « Sur le terrain » lit projet_session_membres, la source que lit
+        // la Logistique, et non projet_membres.presence_days qui n'en est
+        // qu'un miroir : sur un projet dont le miroir est resté en arrière,
+        // l'accueil annonçait sept personnes sur le terrain là où la
+        // logistique n'en connaissait que quatre.
+        supabase
+          .from('projet_session_membres')
+          .select('membre_id, presence_days, projects!inner(id, title, org_id, status)')
+          .eq('projects.org_id', org.id)
+          .eq('projects.status', 'en_cours')
+          .limit(1000),
       ])
 
       const lu = (i) => (reponses[i].status === 'fulfilled' ? reponses[i].value : {})
@@ -154,6 +162,7 @@ export default function HomePage() {
       const { data: membres, count: nbMembres } = lu(2)
       const { data: livrables } = lu(3)
       const { data: prochains } = lu(4)
+      const { data: presences } = lu(5)
 
       const auj = new Date().toISOString().slice(0, 10)
       const enRetard = (livrables || []).filter(
@@ -161,7 +170,7 @@ export default function HomePage() {
       ).length
 
       if (projs) setProjets(projs)
-      setMembres(membres || [])
+      setPresences(presences || [])
       setStats({
         projetsActifs: nbActifs || 0,
         livrables: livrables?.length || 0,
@@ -171,12 +180,15 @@ export default function HomePage() {
         // exact, mais on renonce à la proportion plutôt que d'en donner
         // une fausse.
         crewComplet: (membres?.length || 0) === (nbMembres ?? membres?.length ?? 0),
-        crewConfirmes: (membres || []).filter((m) => m.movinmotion_contrat_ok).length,
-        // Combien de membres ont un suivi de contrat renseigné, quel qu'il
-        // soit. Sans cette distinction, une organisation qui ne tient pas la
-        // colonne lit « 0 avec contrat » sur 33 personnes, ce qui dit « aucun
-        // n'est signé » alors que ça veut dire « on ne le suit pas ici ».
-        crewSuivis: (membres || []).filter((m) => m.movinmotion_contrat_ok !== null).length,
+        // Le compteur portait une jauge « 4 avec contrat » sur tout le crew.
+        // Elle n'avait pas de sens : un Interne, un Externe ou un
+        // prestataire Technique n'a pas de contrat d'intermittence, donc la
+        // jauge annonçait un manque qui n'existait pas. Le suivi des
+        // contrats est porté par la règle « Aujourd'hui », qui ne regarde
+        // que les intermittents ; ici on dit seulement combien ils sont.
+        crewIntermittents: (membres || []).filter((m) =>
+          String(m.regime || '').startsWith('Intermittent'),
+        ).length,
         prochaineEcheance: prochains?.[0]?.date_debut || null,
       })
     } finally {
@@ -245,17 +257,13 @@ export default function HomePage() {
             {
               label: 'Crew',
               value: stats.crew,
-              // Pas de barre quand le suivi des contrats n'est pas tenu :
-              // une jauge à zéro affirme quelque chose de faux.
-              progress:
-                stats.crewSuivis && stats.crewComplet ? stats.crewConfirmes / stats.crew : null,
               sub: !stats.crew
                 ? 'personne d\u2019affecté'
                 : !stats.crewComplet
                   ? 'sur les projets en cours'
-                  : stats.crewSuivis
-                    ? `${stats.crewConfirmes} avec contrat`
-                    : 'contrats non suivis ici',
+                  : stats.crewIntermittents
+                    ? `dont ${stats.crewIntermittents} intermittent${stats.crewIntermittents > 1 ? 's' : ''}`
+                    : 'aucun intermittent',
             },
             {
               label: 'Livrables',
@@ -421,7 +429,7 @@ export default function HomePage() {
                 Sur le terrain
               </SectionTitle>
               <Card padded={false}>
-                <SurLeTerrain membres={membres} />
+                <SurLeTerrain membres={presences} />
               </Card>
             </div>
           )}

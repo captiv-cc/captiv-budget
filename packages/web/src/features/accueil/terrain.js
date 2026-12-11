@@ -5,7 +5,8 @@
 
 /**
  * Regroupe les présences par date.
- * @param {Array} membres lignes projet_membres avec presence_days et projects
+ * @param {Array} membres lignes projet_session_membres : membre_id,
+ *   presence_days, et le projet joint
  * @param {number} max nombre de jours à retenir
  */
 export function grouperParJour(membres, max = 6) {
@@ -15,9 +16,11 @@ export function grouperParJour(membres, max = 6) {
   for (const m of membres || []) {
     for (const d of m.presence_days || []) {
       if (!d || d < auj) continue
-      if (!parJour.has(d)) parJour.set(d, { date: d, nb: 0, projets: new Map() })
+      if (!parJour.has(d)) parJour.set(d, { date: d, personnes: new Set(), projets: new Map() })
       const j = parJour.get(d)
-      j.nb += 1
+      // Une personne peut tenir deux participations qui couvrent le même
+      // jour : c'est une personne sur le terrain, pas deux.
+      j.personnes.add(m.membre_id || m.id)
       const p = m.projects
       if (p?.id) j.projets.set(p.id, p.title)
     }
@@ -26,5 +29,5 @@ export function grouperParJour(membres, max = 6) {
   return [...parJour.values()]
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, max)
-    .map((j) => ({ ...j, projets: [...j.projets.entries()] }))
+    .map((j) => ({ date: j.date, nb: j.personnes.size, projets: [...j.projets.entries()] }))
 }

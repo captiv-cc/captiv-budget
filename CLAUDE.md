@@ -156,6 +156,34 @@ GRANT  EXECUTE ON FUNCTION public.ma_fonction(uuid) TO authenticated;
 passer si le total dérive. Quand on ouvre volontairement une fonction, on met le
 compte à jour dans `supabase/tests/securite.sql`, jamais l'inverse.
 
+### Les présences ont une source et un miroir
+
+La vérité des présences est dans **`projet_session_membres.presence_days`**,
+celle que lit la page Logistique, qui exige donc une session. La colonne
+`projet_membres.presence_days` n'en est qu'un **miroir**, resynchronisé après
+coup, et il arrive qu'il reste en arrière : sur TEST CAPTIV, l'accueil
+annonçait « 5 personnes sans hébergement » quand la Logistique affichait
+« Aucune présence planifiée ».
+
+De même, l'hébergement attribué se lit dans
+`projet_logistique_hebergement_membres`, pas dans le champ texte
+`projet_membres.hebergement`, qui précède la logistique V1 et n'est plus
+édité que dans la fiche membre.
+
+### Un contrat est à la personne, pas au poste
+
+`movinmotion_contrat_ok` est un booléen hérité ; le vrai suivi est
+`movinmotion_statut`, qui vaut `non_applicable`, `a_integrer`, `integre`,
+`contrat_signe`, `paie_en_cours` ou `paie_terminee`.
+
+Deux pièges. **`non_applicable` existe parce que tout le monde n'est pas
+intermittent** : seuls les régimes `Intermittent Technicien` et
+`Intermittent Artiste` supposent un contrat, pas `Interne`, `Externe`,
+`Technique` ni `Frais`. Et **une personne peut tenir plusieurs postes sur un
+projet** : il faut regrouper par `contact_id` avant de juger, sinon un poste
+laissé à « à intégrer » la déclare sans contrat alors qu'un autre porte la
+signature.
+
 ### PostgREST tronque à 1 000 lignes
 
 Sans le dire. Paginer, et trier sur une clé unique sous peine de doublons et de

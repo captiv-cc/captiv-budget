@@ -19,8 +19,8 @@ describe('grouperParJour', () => {
 
   it('compte les personnes présentes chaque jour', () => {
     const r = grouperParJour([
-      { presence_days: [jour(1), jour(2)], projects: projetA },
-      { presence_days: [jour(1)], projects: projetA },
+      { membre_id: 'm1', presence_days: [jour(1), jour(2)], projects: projetA },
+      { membre_id: 'm2', presence_days: [jour(1)], projects: projetA },
     ])
     expect(r).toHaveLength(2)
     expect(r[0]).toMatchObject({ date: jour(1), nb: 2 })
@@ -29,16 +29,16 @@ describe('grouperParJour', () => {
 
   it('écarte les jours passés mais garde aujourd’hui', () => {
     const r = grouperParJour([
-      { presence_days: [jour(-3), jour(0), jour(1)], projects: projetA },
+      { membre_id: 'm1', presence_days: [jour(-3), jour(0), jour(1)], projects: projetA },
     ])
     expect(r.map((j) => j.date)).toEqual([jour(0), jour(1)])
   })
 
   it('réunit plusieurs projets sur un même jour sans les dupliquer', () => {
     const r = grouperParJour([
-      { presence_days: [jour(1)], projects: projetA },
-      { presence_days: [jour(1)], projects: projetB },
-      { presence_days: [jour(1)], projects: projetA },
+      { membre_id: 'm1', presence_days: [jour(1)], projects: projetA },
+      { membre_id: 'm2', presence_days: [jour(1)], projects: projetB },
+      { membre_id: 'm3', presence_days: [jour(1)], projects: projetA },
     ])
     expect(r).toHaveLength(1)
     expect(r[0].nb).toBe(3)
@@ -49,15 +49,27 @@ describe('grouperParJour', () => {
   })
 
   it('rend les jours dans l’ordre et s’arrête à la limite', () => {
-    const membres = [{ presence_days: [1, 2, 3, 4, 5, 6, 7, 8].map(jour), projects: projetA }]
+    const membres = [
+      { membre_id: 'm1', presence_days: [1, 2, 3, 4, 5, 6, 7, 8].map(jour), projects: projetA },
+    ]
     const r = grouperParJour(membres, 3)
     expect(r.map((j) => j.date)).toEqual([jour(1), jour(2), jour(3)])
   })
 
+  it('ne compte qu’une fois qui tient deux participations le même jour', () => {
+    // Deux sessions qui se chevauchent : une personne sur le terrain,
+    // pas deux.
+    const r = grouperParJour([
+      { membre_id: 'm1', presence_days: [jour(1)], projects: projetA },
+      { membre_id: 'm1', presence_days: [jour(1)], projects: projetA },
+    ])
+    expect(r[0].nb).toBe(1)
+  })
+
   it('supporte un membre sans presence_days ni projet', () => {
     const r = grouperParJour([
-      { presence_days: null, projects: projetA },
-      { presence_days: [jour(1)], projects: null },
+      { membre_id: 'm1', presence_days: null, projects: projetA },
+      { membre_id: 'm2', presence_days: [jour(1)], projects: null },
     ])
     expect(r).toHaveLength(1)
     expect(r[0]).toMatchObject({ nb: 1, projets: [] })

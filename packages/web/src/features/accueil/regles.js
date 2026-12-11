@@ -74,22 +74,66 @@ async function regleMeteo(projets) {
   return out
 }
 
-/** Des contrats qui ne sont pas signés alors que le tournage approche. */
+/**
+ * Les deux seuls régimes qui supposent un contrat d'intermittence.
+ * Un Interne, un Externe, un prestataire Technique ou une ligne de Frais
+ * n'en ont pas, et compter leur `movinmotion_contrat_ok` à faux revenait
+ * à réclamer un contrat à des gens qui n'en ont pas besoin.
+ */
+const REGIMES_INTERMITTENTS = ['Intermittent Technicien', 'Intermittent Artiste']
+
+/** Les statuts Movinmotion à partir desquels le contrat est signé. */
+const STATUTS_SIGNES = ['contrat_signe', 'paie_en_cours', 'paie_terminee']
+
+/**
+ * Les intermittents dont le contrat n'est pas signé.
+ * @param {Array} membres lignes projet_membres (intermittents déjà filtrés)
+ * @returns {number} des PERSONNES, pas des lignes
+ */
+export function compterContratsManquants(membres) {
+  // Une même personne peut tenir plusieurs postes sur un projet (Samuel
+  // CHIBON en tient trois sur TEST CAPTIV). Elle n'a qu'un contrat : on
+  // regroupe par personne avant de juger, sinon un seul poste laissé à
+  // « à intégrer » suffisait à la déclarer sans contrat alors qu'un autre
+  // poste porte le contrat signé.
+  const parPersonne = new Map()
+  for (const m of membres || []) {
+    const cle = m.contact_id || m.id
+    const etat = parPersonne.get(cle) || { signe: false, exigible: false }
+    // `non_applicable` est un choix explicite de l'utilisateur : on le
+    // respecte, même sur un régime intermittent.
+    if (m.movinmotion_statut === 'non_applicable') {
+      // la ligne n'exige rien et ne prouve rien
+    } else if (STATUTS_SIGNES.includes(m.movinmotion_statut) || m.movinmotion_contrat_ok) {
+      etat.signe = true
+    } else {
+      etat.exigible = true
+    }
+    parPersonne.set(cle, etat)
+  }
+  let n = 0
+  for (const etat of parPersonne.values()) if (etat.exigible && !etat.signe) n++
+  return n
+}
+
+/** Des contrats d'intermittence non signés alors que le tournage approche. */
 async function regleContrats(projets) {
   const out = []
   for (const p of projets) {
-    const { count } = await supabase
+    const { data } = await supabase
       .from('projet_membres')
-      .select('id', { count: 'exact', head: true })
+      .select('id, contact_id, movinmotion_statut, movinmotion_contrat_ok')
       .eq('project_id', p.id)
       .not('contact_id', 'is', null)
-      .or('movinmotion_contrat_ok.is.null,movinmotion_contrat_ok.eq.false')
-    if (!count) continue
+      .in('regime', REGIMES_INTERMITTENTS)
+      .limit(1000)
+    const n = compterContratsManquants(data)
+    if (!n) continue
     const jours = Math.ceil((new Date(p.date_debut) - new Date()) / 86400000)
     out.push({
       id: `contrats-${p.id}`,
       icone: 'contrat',
-      titre: `${count} contrat${count > 1 ? 's ne sont pas signés' : ' n’est pas signé'}`,
+      titre: `${n} intermittent${n > 1 ? 's sont' : ' est'} sans contrat signé`,
       detail: jours > 0 ? `${p.title}, tournage dans ${jours} jours` : p.title,
       lien: `/projets/${p.id}/equipe`,
       libelleLien: 'Ouvrir l’équipe',
@@ -99,27 +143,73 @@ async function regleContrats(projets) {
   return out
 }
 
-/** Des personnes présentes plusieurs jours, sans hébergement renseigné. */
+/**
+ * Combien de nuits une suite de jours de présence suppose.
+ * Deux jours qui se suivent font une nuit. 07, 08, puis 11, 12, 13 font
+ * trois nuits et non quatre : ce sont deux séjours distincts.
+ * @param {string[]} jours dates ISO, dans n'importe quel ordre
+ */
+export function compterNuits(jours) {
+  const tries = [...new Set(jours || [])].sort()
+  let n = 0
+  for (let i = 1; i < tries.length; i++) {
+    const veille = new Date(`${tries[i - 1]}T12:00:00`)
+    veille.setDate(veille.getDate() + 1)
+    if (veille.toISOString().slice(0, 10) === tries[i]) n++
+  }
+  return n
+}
+
+/**
+ * Les personnes qui dorment sur place sans hébergement attribué.
+ * @param {Array} participations lignes projet_session_membres
+ * @param {Set} avecHebergement membre_id présents dans le rooming
+ */
+export function compterSansHebergement(participations, avecHebergement) {
+  const joursParMembre = new Map()
+  for (const part of participations || []) {
+    const liste = joursParMembre.get(part.membre_id) || []
+    joursParMembre.set(part.membre_id, liste.concat(part.presence_days || []))
+  }
+  let n = 0
+  for (const [membreId, jours] of joursParMembre) {
+    if (avecHebergement.has(membreId)) continue
+    if (compterNuits(jours) >= 1) n++
+  }
+  return n
+}
+
+/** Des personnes qui dorment sur place sans hébergement attribué. */
 async function regleHebergement(projets) {
   const out = []
   for (const p of projets) {
-    const { data } = await supabase
-      .from('projet_membres')
-      .select('id, presence_days, hebergement')
-      .eq('project_id', p.id)
-      .not('contact_id', 'is', null)
-    const sans = (data || []).filter(
-      (m) =>
-        Array.isArray(m.presence_days) &&
-        m.presence_days.length > 1 &&
-        !String(m.hebergement || '').trim()
-    )
-    if (!sans.length) continue
+    // Les présences viennent de projet_session_membres, la source que lit
+    // la page Logistique. projet_membres.presence_days n'en est qu'un
+    // miroir : le lire donnait « 5 personnes sans hébergement » sur un
+    // projet dont la logistique affiche « Aucune présence planifiée ».
+    const [{ data: parts }, { data: rooming }] = await Promise.all([
+      supabase
+        .from('projet_session_membres')
+        .select('membre_id, presence_days')
+        .eq('project_id', p.id)
+        .limit(1000),
+      supabase
+        .from('projet_logistique_hebergement_membres')
+        .select('membre_id')
+        .eq('project_id', p.id)
+        .limit(1000),
+    ])
+    if (!parts?.length) continue
+    // Et l'hébergement attribué se lit dans le rooming, pas dans le champ
+    // texte projet_membres.hebergement, qui précède la logistique V1.
+    const avec = new Set((rooming || []).map((r) => r.membre_id))
+    const n = compterSansHebergement(parts, avec)
+    if (!n) continue
     out.push({
       id: `hebergement-${p.id}`,
       icone: 'hebergement',
-      titre: `${sans.length} personne${sans.length > 1 ? 's sont' : ' est'} sans hébergement`,
-      detail: `${p.title}, plusieurs nuits sur place`,
+      titre: `${n} personne${n > 1 ? 's dorment' : ' dort'} sur place sans hébergement`,
+      detail: p.title,
       lien: `/projets/${p.id}/logistique`,
       libelleLien: 'Ouvrir la logistique',
       ton: 'neutre',
