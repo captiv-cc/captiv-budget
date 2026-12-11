@@ -307,7 +307,7 @@ export default function PlanClientView() {
         a.click()
         a.remove()
       } else {
-        const orgLabel = data?.org?.display_name || data?.org?.legal_name || 'Captiv'
+        const orgLabel = data?.org?.display_name || data?.org?.legal_name || ''
         // Même PDF pro que le desk : cartouche (si configuré) + échelle
         // lue dans la meta de page du doc reconstruit.
         const cartouche = data?.plan?.cartouche || null
@@ -367,7 +367,9 @@ export default function PlanClientView() {
   const { plan, project, org } = data
   const isValide = plan.statut === 'valide'
   const selectedComment = comments.find((c) => c.id === selectedId) || null
-  const orgName = org?.display_name || org?.legal_name || 'Captiv'
+  // Page vue par le client : sans nom d'organisation, on n'affiche rien
+  // plutôt que de lui présenter le nom d'une autre société.
+  const orgName = org?.display_name || org?.legal_name || ''
   const logo = org?.logo_url_sombre || org?.logo_url_clair || null
   const rootComments = comments.filter((c) => !c.parent_id)
 
@@ -379,10 +381,10 @@ export default function PlanClientView() {
         style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', background: '#101216' }}
       >
         {logo ? (
-          <img src={logo} alt={orgName} className="h-6 max-w-[110px] object-contain" />
-        ) : (
+          <img src={logo} alt={orgName || 'Logo'} className="h-6 max-w-[110px] object-contain" />
+        ) : orgName ? (
           <span className="text-sm font-bold text-white">{orgName}</span>
-        )}
+        ) : null}
         <span className="hidden sm:block w-px h-5" style={{ background: 'rgba(255,255,255,0.15)' }} />
         <div className="flex-1 min-w-0">
           <div className="text-[10px] font-bold tracking-widest" style={{ color: 'rgba(255,255,255,0.45)' }}>
@@ -591,7 +593,7 @@ export default function PlanClientView() {
           </div>
 
           <div className="px-4 py-2.5 text-[10px] text-center" style={{ borderTop: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.35)' }}>
-            Généré par {orgName} · lecture seule sécurisée
+            {orgName ? `Généré par ${orgName} · ` : ''}lecture seule sécurisée
           </div>
         </div>
       </div>
@@ -619,7 +621,7 @@ export default function PlanClientView() {
             </div>
             <p className="text-xs mb-4" style={{ color: 'rgba(255,255,255,0.65)' }}>
               Votre validation confirme que le plan « {plan.titre} » vous convient.
-              Elle sera visible immédiatement par l’équipe {orgName}.
+              Elle sera visible immédiatement par l’équipe{orgName ? ` ${orgName}` : ''}.
             </p>
             <div className="flex items-center justify-end gap-2">
               <button

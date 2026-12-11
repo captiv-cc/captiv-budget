@@ -128,7 +128,10 @@ export function AuthProvider({ children }) {
 
     const { data: newOrg, error: orgErr } = await supabase
       .from('organisations')
-      .insert({ name, siret, email })
+      // La table n'a pas de colonne « name » : legal_name est obligatoire,
+      // display_name est le nom commercial affiché. Insérer « name »
+      // échouait, donc aucune organisation ne pouvait être créée ici.
+      .insert({ legal_name: name, display_name: name, siret, email })
       .select()
       .single()
 

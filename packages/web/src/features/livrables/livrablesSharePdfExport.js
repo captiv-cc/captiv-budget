@@ -530,15 +530,11 @@ function estimateFeedbackHeight(doc, text) {
 
 function applyFooter(doc, { generatedAt, project, org = null }) {
   // MT-PRE-1.A : signature dynamique. Préfère display_name (nom commercial,
-  // souvent en majuscules) puis legal_name. Tagline optionnelle. Si org
-  // absente (caller legacy / RPC pas encore étendue), on garde la signature
-  // Captiv historique pour préserver la rétrocompatibilité visuelle.
-  const orgName = org === null
-    ? 'CAPTIV'
-    : (org?.display_name || org?.legal_name || '').toString().trim().toUpperCase()
-  const orgTagline = org === null
-    ? ' · Production audiovisuelle'
-    : (org?.tagline ? ` · ${org.tagline}` : '')
+  // souvent en majuscules) puis legal_name. Tagline optionnelle. Sans
+  // organisation, on ne signe rien : le document part chez un client, et
+  // y imprimer « Captiv » signerait au nom d'une autre société.
+  const orgName = (org?.display_name || org?.legal_name || '').toString().trim().toUpperCase()
+  const orgTagline = org?.tagline ? ` · ${org.tagline}` : ''
 
   const pageCount = doc.getNumberOfPages()
   for (let i = 1; i <= pageCount; i++) {

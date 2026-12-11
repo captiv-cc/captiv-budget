@@ -825,10 +825,12 @@ function drawPresenceCells(doc, col, persona, allDays, y, rowH, memberSessions =
 // ─── 5. Footer ────────────────────────────────────────────────────────────
 
 function applyFooter(doc, { generatedAt, project, org, scope, scopedLot }) {
-  const orgName = org?.name || 'Captiv'
-  const orgTagline = !org
-    ? ' · Production audiovisuelle'
-    : (org?.tagline ? ` · ${org.tagline}` : '')
+  // La table organisations porte display_name et legal_name, pas name :
+  // lire org?.name donnait toujours undefined, donc le repli « Captiv »
+  // s'affichait pour toute organisation. Sans nom, on n'écrit rien plutôt
+  // que de signer le document au nom d'une autre société.
+  const orgName = (org?.display_name || org?.legal_name || '').toString().trim()
+  const orgTagline = org?.tagline ? ` · ${org.tagline}` : ''
 
   const pageCount = doc.getNumberOfPages()
   for (let i = 1; i <= pageCount; i++) {
