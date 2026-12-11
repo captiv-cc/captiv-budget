@@ -909,7 +909,7 @@ function Card({
           {tel && (
             <a
               href={`tel:${telRaw}`}
-              className="inline-flex items-center gap-1"
+              className="cible-tactile inline-flex items-center gap-1"
               style={{ color: 'var(--blue)' }}
             >
               <Phone className="w-3 h-3" />

@@ -459,7 +459,7 @@ export default function DevisEditor({ embedded = false }) {
             {embedded && (
               <Link
                 to={`/projets/${projectId}/devis`}
-                className="flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded transition-all"
+                className="cible-tactile flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded transition-all"
                 style={{
                   color: 'var(--txt)',
                   background: 'rgba(255,255,255,.07)',

@@ -419,7 +419,7 @@ function MasterCell({ url, canEdit, onCommit }) {
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded"
+          className="cible-tactile inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded"
           style={{ background: 'var(--blue-bg)', color: 'var(--blue)' }}
           title={url}
         >

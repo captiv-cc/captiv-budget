@@ -296,7 +296,7 @@ export default function PlanViewer({
             download={plan?.name}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md"
+            className="cible-tactile flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md"
             style={{ color: 'white', background: 'rgba(255,255,255,0.1)' }}
             title="Télécharger / ouvrir dans un nouvel onglet"
           >

@@ -918,7 +918,12 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
   [role='menuitem'],
   select,
   textarea,
-  input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  /* Posee a la main sur un <a>, <Link> ou <NavLink> qui sert de cible
+     tactile : la regle eslint PLANCHER_TACTILE les reclame, et le plancher
+     ne vaut qu'ici, au doigt et sous 768 px. Sur un ecran de bureau a la
+     souris, ces liens gardent leur taille d'origine. */
+  .cible-tactile {
     min-height: 44px;
   }
 }

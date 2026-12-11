@@ -326,7 +326,7 @@ export default function DossierView({
               {dossier.project?.id && !dansProjet && (
                 <Link
                   to={`/projets/${dossier.project.id}/projet`}
-                  className="flex items-center gap-1 hover:underline"
+                  className="cible-tactile flex items-center gap-1 hover:underline"
                   style={{ color: 'var(--blue)' }}
                 >
                   <FolderOpen className="w-3 h-3" />

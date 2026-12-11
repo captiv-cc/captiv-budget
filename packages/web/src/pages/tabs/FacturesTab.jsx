@@ -384,7 +384,7 @@ function FactureLine({
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="text-[11px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-medium transition-colors"
+          className="cible-tactile text-[11px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-medium transition-colors"
           style={{ background: 'var(--purple-bg)', color: 'var(--purple)' }}
           title="Ouvrir dans Qonto"
         >

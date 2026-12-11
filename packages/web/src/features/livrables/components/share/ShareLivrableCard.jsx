@@ -150,7 +150,7 @@ export default function ShareLivrableCard({ livrable, block, versions, config })
               href={normalizeExternalUrl(livrable.lien_frame)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors"
+              className="cible-tactile inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors"
               style={{
                 background: 'var(--txt)',
                 color: 'var(--bg-surf)',
@@ -167,7 +167,7 @@ export default function ShareLivrableCard({ livrable, block, versions, config })
               href={normalizeExternalUrl(livrable.lien_drive)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors"
+              className="cible-tactile inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors"
               style={{
                 color: 'var(--txt)',
                 background: 'var(--bg-surf)',
@@ -273,7 +273,7 @@ function VersionItem({ version, config }) {
                 href={normalizeExternalUrl(version.lien_frame)}
                 target="_blank"
                 rel="noreferrer"
-                className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors"
+                className="cible-tactile ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors"
                 style={{ background: 'var(--txt)', color: 'var(--bg-surf)' }}
                 onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.85' }}
                 onMouseLeave={(e) => { e.currentTarget.style.opacity = '1' }}

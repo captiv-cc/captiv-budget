@@ -341,7 +341,7 @@ function ShareNav({ items }) {
           <a
             key={it.id}
             href={`#${it.id}`}
-            className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap"
+            className="cible-tactile inline-flex items-center text-[11px] font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap"
             style={{
               background: 'var(--bg-surf)',
               color: 'var(--txt-2)',
@@ -377,7 +377,7 @@ function BackToHubLink({ token }) {
     >
       <Link
         to={`/share/projet/${encodeURIComponent(token)}`}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold transition-colors"
+        className="cible-tactile inline-flex items-center gap-1.5 text-xs font-semibold transition-colors"
         style={{ color: 'var(--txt-3)' }}
         onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--txt)')}
         onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
@@ -458,7 +458,7 @@ function ErrorState({ error, token }) {
         {token && (
           <Link
             to={`/share/projet/${encodeURIComponent(token)}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold"
+            className="cible-tactile inline-flex items-center gap-1.5 text-xs font-semibold"
             style={{ color: 'var(--blue)' }}
           >
             <ArrowLeft className="w-3.5 h-3.5" />

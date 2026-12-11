@@ -165,7 +165,7 @@ export default function AttachmentPreviewModal({ open, onClose, attachment }) {
             <a
               href={downloadUrl}
               download={attachment.filename || label}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md"
+              className="cible-tactile inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md"
               style={{
                 background: 'var(--blue-solid)',
                 color: 'white',
@@ -307,7 +307,7 @@ function UnpreviewableState({ attachment, downloadUrl }) {
         <a
           href={downloadUrl}
           download={attachment.filename || label}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md mt-2"
+          className="cible-tactile inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md mt-2"
           style={{
             background: 'var(--blue-solid)',
             color: 'white',

@@ -611,7 +611,7 @@ export default function ProjetLayout() {
                     + titre + status badge sur une seule ligne. */}
                 <Link
                   to="/projets"
-                  className="hidden sm:flex items-center gap-1 text-slate-400 hover:text-white text-xs transition-colors shrink-0"
+                  className="cible-tactile hidden sm:flex items-center gap-1 text-slate-400 hover:text-white text-xs transition-colors shrink-0"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   Projets

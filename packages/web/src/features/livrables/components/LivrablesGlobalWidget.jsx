@@ -120,7 +120,7 @@ function DeadlineRow({ item, first }) {
   return (
     <Link
       to={to}
-      className="flex items-start gap-3 px-4 py-3 transition-colors"
+      className="cible-tactile flex items-start gap-3 px-4 py-3 transition-colors"
       style={{
         borderTop: first ? 'none' : '1px solid var(--brd-sub)',
         background: enRetard ? 'rgba(255,71,87,.05)' : 'transparent',

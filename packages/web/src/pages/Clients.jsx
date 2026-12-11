@@ -800,7 +800,7 @@ function ClientProjects({ clientId }) {
         <a
           key={p.id}
           href={`/projets/${p.id}/projet`}
-          className="flex items-center gap-3 p-3 rounded-lg transition-colors"
+          className="cible-tactile flex items-center gap-3 p-3 rounded-lg transition-colors"
           style={{ background: 'var(--bg-sub)', border: '1px solid var(--brd-sub)' }}
         >
           <span

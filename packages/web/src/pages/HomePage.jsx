@@ -347,7 +347,7 @@ export default function HomePage() {
                     >
                       <Link
                         to={`/projets/${p.id}`}
-                        className="flex items-center gap-3 flex-1 min-w-0 py-1"
+                        className="cible-tactile flex items-center gap-3 flex-1 min-w-0 py-1"
                       >
                         <ProjectAvatar project={p} size={28} rounded="lg" />
                         <div className="min-w-0">
@@ -382,7 +382,7 @@ export default function HomePage() {
                             <Link
                               key={o.path}
                               to={`/projets/${p.id}/${o.path}`}
-                              className="text-[11px] px-2 py-1 rounded-md transition-colors"
+                              className="cible-tactile inline-flex items-center text-[11px] px-2 py-1 rounded-md transition-colors"
                               style={{ color: 'var(--txt-2)' }}
                               onMouseEnter={(e) => {
                                 e.currentTarget.style.background = 'var(--bg-elev)'

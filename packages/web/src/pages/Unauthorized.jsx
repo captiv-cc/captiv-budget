@@ -130,7 +130,7 @@ export default function Unauthorized() {
           </button>
           <Link
             to="/accueil"
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all"
+            className="cible-tactile flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all"
             style={{ background: '#ffffff', color: '#0a0a0f' }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-1px)'

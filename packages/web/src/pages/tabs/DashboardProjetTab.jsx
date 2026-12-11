@@ -351,7 +351,7 @@ export default function DashboardProjetTab() {
         <p className="text-sm">Créez un devis pour voir le dashboard</p>
         <Link
           to={`/projets/${projectId}/devis`}
-          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white"
+          className="cible-tactile flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white"
           style={{ background: 'var(--blue-solid)' }}
         >
           <FileText className="w-3.5 h-3.5" />
@@ -483,7 +483,7 @@ export default function DashboardProjetTab() {
             action={
               <Link
                 to={`/projets/${projectId}/budget`}
-                className="flex items-center gap-1 text-[11px] transition-colors"
+                className="cible-tactile flex items-center gap-1 text-[11px] transition-colors"
                 style={{ color: 'var(--txt-3)' }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
                 onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
@@ -565,7 +565,7 @@ export default function DashboardProjetTab() {
             action={
               <Link
                 to={`/projets/${projectId}/factures`}
-                className="flex items-center gap-1 text-[11px] transition-colors"
+                className="cible-tactile flex items-center gap-1 text-[11px] transition-colors"
                 style={{ color: 'var(--txt-3)' }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
                 onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
@@ -588,7 +588,7 @@ export default function DashboardProjetTab() {
               </p>
               <Link
                 to={`/projets/${projectId}/factures`}
-                className="text-xs px-3 py-1.5 rounded-lg text-white mt-1"
+                className="cible-tactile inline-flex items-center text-xs px-3 py-1.5 rounded-lg text-white mt-1"
                 style={{ background: 'var(--blue-solid)' }}
               >
                 Créer une facture
@@ -698,7 +698,7 @@ export default function DashboardProjetTab() {
             </div>
             <Link
               to={`/projets/${projectId}/devis`}
-              className="flex items-center gap-1 text-[11px] transition-colors"
+              className="cible-tactile flex items-center gap-1 text-[11px] transition-colors"
               style={{ color: 'var(--txt-3)' }}
               onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
               onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
@@ -860,7 +860,7 @@ export default function DashboardProjetTab() {
               action={
                 <Link
                   to={`/projets/${projectId}/equipe`}
-                  className="flex items-center gap-1 text-[11px] transition-colors"
+                  className="cible-tactile flex items-center gap-1 text-[11px] transition-colors"
                   style={{ color: 'var(--txt-3)' }}
                   onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
                   onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}

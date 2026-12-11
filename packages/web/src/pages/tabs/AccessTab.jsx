@@ -501,7 +501,7 @@ export default function AccessTab() {
                         )}
                         <Link
                           to="/crew"
-                          className="inline-flex items-center gap-0.5 hover:underline"
+                          className="cible-tactile inline-flex items-center gap-0.5 hover:underline"
                           style={{ color: 'var(--blue)' }}
                           title="Voir la fiche crew"
                         >

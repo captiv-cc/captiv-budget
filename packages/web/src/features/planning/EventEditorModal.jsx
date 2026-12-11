@@ -434,7 +434,7 @@ export default function EventEditorModal({
               <Link
                 to={projectLink.to}
                 onClick={onClose}
-                className="inline-flex items-center gap-1 text-[11px] mt-0.5 truncate hover:underline"
+                className="cible-tactile inline-flex items-center gap-1 text-[11px] mt-0.5 truncate hover:underline"
                 style={{ color: 'var(--blue)' }}
               >
                 <ExternalLink className="w-3 h-3 shrink-0" />
@@ -510,7 +510,7 @@ export default function EventEditorModal({
               <Link
                 to={`/projets/${event?.project_id || projectId}/livrables?openLivrable=${event.livrable_etape_meta.livrable_id}&openTab=etapes`}
                 onClick={onClose}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium shrink-0"
+                className="cible-tactile inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium shrink-0"
                 style={{
                   background: 'var(--blue-solid)',
                   color: '#fff',
@@ -553,7 +553,7 @@ export default function EventEditorModal({
               <Link
                 to={`/projets/${event?.project_id || projectId}`}
                 onClick={onClose}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium shrink-0"
+                className="cible-tactile inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium shrink-0"
                 style={{
                   background: 'var(--green)',
                   color: '#fff',

@@ -404,7 +404,7 @@ function VersionCard({ version, versions = [], actions, canEdit, onSyncLivrable 
               href={version.lien_frame}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs px-2 py-1 rounded"
+              className="cible-tactile flex items-center gap-1.5 text-xs px-2 py-1 rounded"
               style={{
                 background: 'var(--blue-bg)',
                 color: 'var(--blue)',

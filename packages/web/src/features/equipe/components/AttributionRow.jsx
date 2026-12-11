@@ -478,7 +478,7 @@ export default function AttributionRow({
                   // numéros avec espaces / + (ex: +33 6 12 34) qui cassaient
                   // le href sur certains clients mobiles.
                   href={`tel:${encodeURIComponent(persona.contact.telephone)}`}
-                  className="flex items-center gap-0.5 hover:underline"
+                  className="cible-tactile flex items-center gap-0.5 hover:underline"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <Phone className="w-2.5 h-2.5" />
@@ -491,7 +491,7 @@ export default function AttributionRow({
                   // contenant un + (alias gmail) qui s'affichaient comme
                   // espace dans certains user-agents.
                   href={`mailto:${encodeURIComponent(persona.contact.email)}`}
-                  className="flex items-center gap-0.5 hover:underline truncate"
+                  className="cible-tactile flex items-center gap-0.5 hover:underline truncate"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <Mail className="w-2.5 h-2.5 shrink-0" />

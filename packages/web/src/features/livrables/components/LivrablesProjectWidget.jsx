@@ -191,7 +191,7 @@ function ProchainBanner({ livrable, to }) {
   return (
     <Link
       to={to}
-      className="flex items-center gap-3 p-3 rounded-lg transition-colors"
+      className="cible-tactile flex items-center gap-3 p-3 rounded-lg transition-colors"
       style={{
         // Bandeau allégé : pas de fond saturé, juste une bordure orange et
         // un fond très léger (var(--bg-elev)) pour que ça respire sur le
@@ -405,7 +405,7 @@ function EmptyState({ to, hasBlocks }) {
       </p>
       <Link
         to={to}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors mt-1"
+        className="cible-tactile flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors mt-1"
         style={{ background: 'var(--green)', color: '#fff' }}
       >
         <Plus className="w-3.5 h-3.5" />

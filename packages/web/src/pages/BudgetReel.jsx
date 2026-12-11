@@ -88,7 +88,7 @@ export default function BudgetReel() {
   return (
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-center gap-2 text-sm text-gray-500 mb-5">
-        <Link to={`/projets/${projectId}`} className="hover:text-blue-600 flex items-center gap-1">
+        <Link to={`/projets/${projectId}`} className="cible-tactile hover:text-blue-600 flex items-center gap-1">
           <ChevronLeft className="w-4 h-4" /> {project?.title}
         </Link>
         <span>›</span>

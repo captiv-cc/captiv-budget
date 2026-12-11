@@ -87,7 +87,7 @@ function BackToHubLink({ token }) {
   return (
     <Link
       to={`/share/projet/${encodeURIComponent(token)}`}
-      className="inline-flex items-center gap-1.5 text-xs font-semibold transition-colors mb-3"
+      className="cible-tactile inline-flex items-center gap-1.5 text-xs font-semibold transition-colors mb-3"
       style={{ color: 'var(--txt-3)' }}
       onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--txt)')}
       onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
@@ -136,7 +136,7 @@ function ErrorState({ error, token }) {
       {token && (
         <Link
           to={`/share/projet/${encodeURIComponent(token)}`}
-          className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold"
+          className="cible-tactile mt-4 inline-flex items-center gap-1.5 text-xs font-semibold"
           style={{ color: 'var(--blue)' }}
         >
           <ArrowLeft className="w-3.5 h-3.5" />

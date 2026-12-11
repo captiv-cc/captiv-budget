@@ -147,7 +147,7 @@ export default function Dashboard() {
             <Link
               key={p.id}
               to={`/projets/${p.id}`}
-              className="flex items-center justify-between px-5 py-3.5 hover:bg-gray-50 transition-colors"
+              className="cible-tactile flex items-center justify-between px-5 py-3.5 hover:bg-gray-50 transition-colors"
             >
               <div className="flex items-center gap-3">
                 <div className={`w-2 h-2 rounded-full ${STATUS_DOT[p.status] || 'bg-gray-300'}`} />

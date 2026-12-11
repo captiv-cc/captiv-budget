@@ -36,14 +36,19 @@ chargement forcé compris) et toute la chaîne de création d'un projet.
 `style={{ minHeight: 44 }}`. Elle laisse passer ce que le CSS plancher deja :
 les classes `ui-btn` et `rail-item`, et les roles button, tab et menuitem.
 
-Elle est **bloquante sur les trois surfaces de navigation seulement**
-(`Layout.jsx`, `ProjectSideNav.jsx`, `GlobalNavDrawer.jsx`), la ou l'oubli
-s'etait repete six fois. Etendue a tout le Desk, elle leve **68 cas
-preexistants**, mesures le 11/12/2026 : de vraies cibles de 28 a 36 px, surtout
-des liens « Voir », « Gerer » et des lignes de widget. C'est une dette reelle
-et une reprise a part, pas un effet de bord de ce chantier. Quand elle sera
-epongee, deplacer `PLANCHER_TACTILE` dans le bloc principal de la config et
-supprimer le bloc restreint.
+Elle vaut sur **tout le Desk**. Les **66 cibles preexistantes** qu'elle levait
+ont ete reprises le 11/12/2026, dans 38 fichiers.
+
+La reprise ne passe pas par un `minHeight` en ligne mais par la classe
+`cible-tactile`, posee dans la media query `(pointer: coarse) and
+(max-width: 768px)` de `index.css`. **Le plancher ne vaut donc qu'au doigt et
+sous 768 px** : sur un ecran de bureau a la souris, ces liens gardent leur
+taille d'origine, 16 a 28 px. Verifie des deux cotes le 11/12/2026 : le
+tableau de bord projet affiche 16/17/17/28/17/17 px au bureau et 44 px partout
+sur un telephone, sans debordement horizontal.
+
+Trois des 66 n'avaient aucun display et ont recu `inline-flex items-center`
+en plus, sans quoi `min-height` n'aurait rien fait sur un `<a>` en ligne.
 
 `<label>` est volontairement hors de la regle : il sert surtout d'etiquette de
 champ, et l'inclure levait 300 cas dont la quasi-totalite n'etait pas tactile.

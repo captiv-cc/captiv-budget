@@ -1145,7 +1145,7 @@ function LotAccordion({
                     <Link
                       key={dv.id}
                       to={`/projets/${projectId}/devis/${dv.id}`}
-                      className="flex items-center gap-4 px-4 sm:px-5 py-3 hover:bg-blue-50/30 group transition-colors relative"
+                      className="cible-tactile flex items-center gap-4 px-4 sm:px-5 py-3 hover:bg-blue-50/30 group transition-colors relative"
                       onClick={(e) => {
                         // Empêche la navigation si on a cliqué sur un bouton d'action
                         if (e.target.closest('button, select')) e.preventDefault()

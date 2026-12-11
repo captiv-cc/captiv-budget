@@ -676,7 +676,7 @@ function LinkChip({ label, url, onEdit, canEdit }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded"
+      className="cible-tactile flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded"
       style={{
         background: 'var(--blue-bg)',
         color: 'var(--blue)',

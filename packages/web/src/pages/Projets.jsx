@@ -650,7 +650,7 @@ function ProjectListView({
           onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hov)')}
           onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
         >
-          <Link to={`/projets/${p.id}`} className="flex items-center gap-3 flex-1 min-w-0">
+          <Link to={`/projets/${p.id}`} className="cible-tactile flex items-center gap-3 flex-1 min-w-0">
             <ProjectAvatar project={p} size={40} rounded="lg" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 min-w-0">

@@ -234,7 +234,7 @@ export default function DevisPublic() {
             mailHref && (
               <a
                 href={mailHref}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white backdrop-blur transition-colors"
+                className="cible-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white backdrop-blur transition-colors"
                 style={{
                   background: 'rgba(255,255,255,0.15)',
                   border: '1px solid rgba(255,255,255,0.25)',
@@ -252,7 +252,7 @@ export default function DevisPublic() {
         {newerVersion && (
           <a
             href={`/devis/public/${newerVersion.token}`}
-            className="flex items-center gap-3 px-5 py-3 transition-transform hover:scale-[1.005]"
+            className="cible-tactile flex items-center gap-3 px-5 py-3 transition-transform hover:scale-[1.005]"
             style={{
               ...glass,
               background: 'rgba(251,191,36,0.09)',
@@ -332,7 +332,7 @@ export default function DevisPublic() {
             {mailHref && (
               <a
                 href={mailHref}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white"
+                className="cible-tactile inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white"
                 style={{
                   background: 'rgba(255,255,255,0.1)',
                   border: '1px solid rgba(255,255,255,0.2)',
@@ -355,7 +355,7 @@ export default function DevisPublic() {
             {signature.resumeUrl && (
               <a
                 href={signature.resumeUrl}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-transform hover:scale-[1.02]"
+                className="cible-tactile inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-transform hover:scale-[1.02]"
                 style={{
                   background: 'linear-gradient(135deg, #16a34a, #22c55e)',
                   boxShadow: '0 8px 24px rgba(34,197,94,0.25)',
@@ -500,7 +500,7 @@ export default function DevisPublic() {
                 <a
                   key={v.token}
                   href={v.current ? undefined : `/devis/public/${v.token}`}
-                  className="flex items-center gap-3 px-5 py-3 transition-colors"
+                  className="cible-tactile flex items-center gap-3 px-5 py-3 transition-colors"
                   style={{
                     borderBottom: '1px solid rgba(255,255,255,0.05)',
                     cursor: v.current ? 'default' : 'pointer',

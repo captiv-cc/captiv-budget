@@ -943,7 +943,7 @@ function AdminFooter({ project, accessCount, className = '' }) {
       </div>
       <Link
         to={`/projets/${project.id}/access`}
-        className="flex items-center gap-1.5 transition-colors"
+        className="cible-tactile flex items-center gap-1.5 transition-colors"
         style={{ color: 'var(--txt-3)' }}
         onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
         onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}

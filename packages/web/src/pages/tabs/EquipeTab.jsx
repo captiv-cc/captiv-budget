@@ -1309,7 +1309,7 @@ function PersonRow({
       {m.email && (
         <a
           href={`mailto:${m.email}`}
-          className="flex items-center gap-1 text-xs transition-colors"
+          className="cible-tactile flex items-center gap-1 text-xs transition-colors"
           style={{ color: 'var(--txt-3)' }}
           onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
           onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
@@ -1321,7 +1321,7 @@ function PersonRow({
       {m.telephone && (
         <a
           href={`tel:${m.telephone}`}
-          className="flex items-center gap-1 text-xs"
+          className="cible-tactile flex items-center gap-1 text-xs"
           style={{ color: 'var(--txt-3)' }}
         >
           <Phone className="w-3 h-3" />
@@ -2025,7 +2025,7 @@ function PersonCard({
             {person.email && (
               <a
                 href={`mailto:${person.email}`}
-                className="text-[11px] flex items-center gap-1 transition-colors"
+                className="cible-tactile text-[11px] flex items-center gap-1 transition-colors"
                 style={{ color: 'var(--txt-3)' }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
                 onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
@@ -2037,7 +2037,7 @@ function PersonCard({
             {person.telephone && (
               <a
                 href={`tel:${person.telephone}`}
-                className="text-[11px] flex items-center gap-1"
+                className="cible-tactile text-[11px] flex items-center gap-1"
                 style={{ color: 'var(--txt-3)' }}
               >
                 <Phone className="w-3 h-3" />

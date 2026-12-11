@@ -23,16 +23,19 @@ const TAILLE_TEXTE = {
 // travers, et c'est l'oubli le plus répété du dépôt : cinq fois, toujours
 // sur une ligne de navigation. D'où cette règle.
 //
+// Elle vaut sur tout le Desk depuis le 11/12/2026, les 66 cibles
+// préexistantes ayant été reprises le même jour.
+//
 // Elle ne vise que les éléments qui ont l'allure d'une ligne cliquable
 // (padding vertical, hauteur, ou disposition en ligne), et laisse passer
-// ce que la feuille de style plancher déjà : les classes `ui-btn` et
-// `rail-item`, et les rôles button, tab et menuitem. <label> en est exclu :
+// ce que la feuille de style plancher déjà : les classes `ui-btn`,
+// `rail-item` et `cible-tactile`, et les rôles button, tab et menuitem. <label> en est exclu :
 // il sert surtout d'étiquette de champ, et l'inclure levait 300 cas.
 const PLANCHER_TACTILE = {
   selector:
     'JSXOpeningElement[name.name=/^(a|Link|NavLink)$/]' +
     ':has(JSXAttribute[name.name="className"] Literal[value=/\\b(py-|h-|flex items-center)/])' +
-    ':not(:has(JSXAttribute[name.name="className"] Literal[value=/\\b(ui-btn|rail-item)\\b/]))' +
+    ':not(:has(JSXAttribute[name.name="className"] Literal[value=/\\b(ui-btn|rail-item|cible-tactile)\\b/]))' +
     ':not(:has(JSXAttribute[name.name="role"] Literal[value=/^(button|tab|menuitem)$/]))' +
     ':not(:has(Property[key.name="minHeight"]))' +
     ':not(:has(Property[key.value="minHeight"]))',
@@ -109,27 +112,10 @@ export default [
       // 13 px : des écarts trop faibles pour faire une hiérarchie, assez
       // nombreux pour faire du désordre. Seuls 10px et 11px restent
       // autorisés en valeur libre, faute de classe Tailwind équivalente.
-      'no-restricted-syntax': ['error', TAILLE_TEXTE],
-    },
-  },
-
-  // ── Plancher tactile, sur les surfaces de navigation ──
-  // Voir le commentaire de PLANCHER_TACTILE plus haut : la règle est
-  // bloquante ici, là où l'oubli s'est répété cinq fois. Ailleurs dans le
-  // Desk elle lèverait 68 cas préexistants, qui sont une vraie dette
-  // d'accessibilité mais une reprise à part. Quand cette dette sera
-  // épongée, déplacer PLANCHER_TACTILE dans le bloc ci-dessus et
-  // supprimer celui-ci.
-  {
-    files: [
-      'src/components/Layout.jsx',
-      'src/components/ProjectSideNav.jsx',
-      'src/components/GlobalNavDrawer.jsx',
-    ],
-    rules: {
       'no-restricted-syntax': ['error', TAILLE_TEXTE, PLANCHER_TACTILE],
     },
   },
+
 
   // ── Désactive les règles de formatage (Prettier gère) ──
   prettierConfig,

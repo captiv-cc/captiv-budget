@@ -537,7 +537,7 @@ function ContenuCard({ contenu: c, canEdit, jours, commentCount, onPatch, onDele
             href={c.drive_url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-[11px] font-semibold"
+            className="cible-tactile inline-flex items-center gap-1 text-[11px] font-semibold"
             style={{ color: 'var(--blue)' }}
           >
             <ExternalLink className="w-3 h-3" />
@@ -635,7 +635,7 @@ function DriveCell({ contenu: c, canEdit, onPatch }) {
           href={c.drive_url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[11px] font-semibold truncate"
+          className="cible-tactile inline-flex items-center gap-1 text-[11px] font-semibold truncate"
           style={{ color: 'var(--blue)' }}
         >
           <ExternalLink className="w-3 h-3 shrink-0" />

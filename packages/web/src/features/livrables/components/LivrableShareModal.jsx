@@ -574,7 +574,7 @@ function TokenCard({ token, onCopy, onRename, onRevoke, onRestore, onDelete, rea
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded transition-colors"
+          className="cible-tactile flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded transition-colors"
           style={{ color: 'var(--txt-2)', background: 'var(--bg-surf)', border: '1px solid var(--brd-sub)' }}
         >
           <ExternalLink className="w-3 h-3" />
