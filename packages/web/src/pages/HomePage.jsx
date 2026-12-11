@@ -64,6 +64,7 @@ export default function HomePage() {
   const [stats, setStats] = useState({
     projetsActifs: 0,
     livrables: 0,
+    livrablesEnRetard: 0,
     crew: 0,
     crewConfirmes: 0,
     prochaineEcheance: null,
@@ -72,57 +73,73 @@ export default function HomePage() {
   const charger = useCallback(async () => {
     setChargement(true)
     try {
-      const { data: projs } = await supabase
-        .from('projects')
-        .select(
-          'id, title, status, date_debut, date_fin, lieu_text, cover_url, clients(nom_commercial)'
-        )
-        .eq('org_id', org.id)
-        .in('status', ['prospect', 'en_cours'])
-        .order('updated_at', { ascending: false })
-        .limit(8)
+      // Les compteurs sont calculés par des requêtes qui leur sont propres.
+      // Les dériver de la liste affichée, limitée à huit projets triés par
+      // date de modification, donnait « Crew 0 » sur une organisation dont
+      // les huit projets les plus récents sont des prospects, pendant que le
+      // bloc du dessus annonçait huit contrats non signés. Un compteur qui
+      // contredit son voisin est pire qu'un compteur absent.
+      const [
+        { data: projs },
+        { count: nbActifs },
+        { data: membres },
+        { data: livrables },
+        { data: prochains },
+      ] = await Promise.all([
+        supabase
+          .from('projects')
+          .select(
+            'id, title, status, date_debut, date_fin, lieu_text, cover_url, clients(nom_commercial)'
+          )
+          .eq('org_id', org.id)
+          .in('status', ['prospect', 'en_cours'])
+          .order('status', { ascending: false })
+          .order('updated_at', { ascending: false })
+          .limit(6),
 
-      const { count: nbActifs } = await supabase
-        .from('projects')
-        .select('id', { count: 'exact', head: true })
-        .eq('org_id', org.id)
-        .eq('status', 'en_cours')
+        supabase
+          .from('projects')
+          .select('id', { count: 'exact', head: true })
+          .eq('org_id', org.id)
+          .eq('status', 'en_cours'),
 
-      // Livrables encore ouverts. Cohérent avec LIVRABLE_STATUTS_TERMINES.
-      const { count: nbLivrables } = await supabase
-        .from('livrables')
-        .select('id', { count: 'exact', head: true })
-        .is('deleted_at', null)
-        .not('statut', 'in', '("livre","archive")')
-
-      // Crew : le nombre de personnes affectées aux projets en cours, et
-      // combien ont leur contrat. Un nombre seul ne dit rien, il lui faut
-      // sa référence.
-      const idsEnCours = (projs || []).filter((p) => p.status === 'en_cours').map((p) => p.id)
-      let crew = 0
-      let crewConfirmes = 0
-      if (idsEnCours.length) {
-        const { data: membres } = await supabase
+        supabase
           .from('projet_membres')
-          .select('id, movinmotion_contrat_ok')
-          .in('project_id', idsEnCours)
-          .not('contact_id', 'is', null)
-        crew = membres?.length || 0
-        crewConfirmes = (membres || []).filter((m) => m.movinmotion_contrat_ok).length
-      }
+          .select('id, movinmotion_contrat_ok, projects!inner(org_id, status)')
+          .eq('projects.org_id', org.id)
+          .eq('projects.status', 'en_cours')
+          .not('contact_id', 'is', null),
 
-      const prochaine = (projs || [])
-        .map((p) => p.date_debut)
-        .filter((d) => joursAvant(d) != null)
-        .sort()[0]
+        supabase
+          .from('livrables')
+          .select('id, date_livraison, projects!inner(org_id)')
+          .eq('projects.org_id', org.id)
+          .is('deleted_at', null)
+          .not('statut', 'in', '("livre","archive")'),
+
+        supabase
+          .from('projects')
+          .select('date_debut')
+          .eq('org_id', org.id)
+          .eq('status', 'en_cours')
+          .gte('date_debut', new Date().toISOString().slice(0, 10))
+          .order('date_debut', { ascending: true })
+          .limit(1),
+      ])
+
+      const auj = new Date().toISOString().slice(0, 10)
+      const enRetard = (livrables || []).filter(
+        (l) => l.date_livraison && l.date_livraison < auj
+      ).length
 
       setProjets(projs || [])
       setStats({
         projetsActifs: nbActifs || 0,
-        livrables: nbLivrables || 0,
-        crew,
-        crewConfirmes,
-        prochaineEcheance: prochaine || null,
+        livrables: livrables?.length || 0,
+        livrablesEnRetard: enRetard,
+        crew: membres?.length || 0,
+        crewConfirmes: (membres || []).filter((m) => m.movinmotion_contrat_ok).length,
+        prochaineEcheance: prochains?.[0]?.date_debut || null,
       })
     } finally {
       setChargement(false)
@@ -176,22 +193,32 @@ export default function HomePage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-7">
-          <MetricCard label="Projets" value={stats.projetsActifs} sub="en cours" />
+          <MetricCard tone="dark" label="Projets" value={stats.projetsActifs} sub="en cours" />
           <MetricCard
+            tone="dark"
             label="Crew"
             value={stats.crew}
             progress={stats.crew ? stats.crewConfirmes / stats.crew : null}
-            sub={stats.crew ? `${stats.crewConfirmes} avec contrat` : 'aucun affecté'}
+            sub={stats.crew ? `${stats.crewConfirmes} avec contrat` : 'personne d\u2019affecté'}
           />
           <MetricCard
+            tone="dark"
             label="Livrables"
             value={stats.livrables}
-            sub={stats.livrables ? 'en cours' : 'aucun en attente'}
+            valueColor={stats.livrablesEnRetard ? 'var(--orange)' : undefined}
+            sub={
+              stats.livrablesEnRetard
+                ? `dont ${stats.livrablesEnRetard} en retard`
+                : stats.livrables
+                  ? 'aucun en retard'
+                  : 'aucun en cours'
+            }
           />
           <MetricCard
-            label="Prochaine échéance"
-            value={jours != null ? `${jours} j` : '—'}
-            sub={jours != null ? `début ${fmtDate(stats.prochaineEcheance)}` : 'rien de planifié'}
+            tone="dark"
+            label="Prochain tournage"
+            value={jours != null ? `${jours} j` : '\u2014'}
+            sub={jours != null ? fmtDate(stats.prochaineEcheance) : 'aucune date posée'}
           />
         </div>
       )}
@@ -208,7 +235,7 @@ export default function HomePage() {
               ) : null
             }
           >
-            Projets en cours
+            Projets ouverts
           </SectionTitle>
 
           {chargement ? (
@@ -228,42 +255,41 @@ export default function HomePage() {
               )}
             </Card>
           ) : (
-            <div className="flex flex-col gap-2">
-              {projets.map((p) => (
-                <Link key={p.id} to={`/projets/${p.id}`} className="block">
-                  <Card
-                    tone="light"
-                    className="flex items-center gap-3"
-                    style={{ padding: '13px 15px' }}
-                  >
-                    <ProjectAvatar project={p} size={30} rounded="lg" />
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className="text-[13px] truncate"
-                        style={{ color: 'var(--card-lt-txt)' }}
-                      >
-                        {p.title}
-                      </p>
-                      <p
-                        className="text-[11px] truncate"
-                        style={{ color: 'var(--card-lt-txt-2)' }}
-                      >
-                        {[
-                          p.clients?.nom_commercial,
-                          p.lieu_text,
-                          p.date_debut && `à partir du ${fmtDate(p.date_debut)}`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ') || 'Pas encore de date'}
-                      </p>
-                    </div>
-                    <Badge tone={STATUT_TON[p.status] || 'neutral'} on="light">
-                      {STATUT_LIBELLE[p.status] || p.status}
-                    </Badge>
-                  </Card>
+            // Une liste est une liste : des lignes séparées par un filet,
+            // pas des cartes espacées. Huit cartes à 60 px d'intervalle
+            // poussaient le reste de la page sous la ligne de flottaison
+            // pour n'afficher qu'un titre et un client.
+            <Card padded={false} className="overflow-hidden">
+              {projets.map((p, i) => (
+                <Link
+                  key={p.id}
+                  to={`/projets/${p.id}`}
+                  className="flex items-center gap-3 px-4 py-2.5 transition-colors"
+                  style={{ borderTop: i === 0 ? 'none' : '1px solid var(--brd-sub)' }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hov)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <ProjectAvatar project={p} size={28} rounded="lg" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[13px] truncate" style={{ color: 'var(--txt)' }}>
+                      {p.title}
+                    </p>
+                    <p className="text-[11px] truncate" style={{ color: 'var(--txt-3)' }}>
+                      {[
+                        p.clients?.nom_commercial,
+                        p.lieu_text,
+                        p.date_debut && `à partir du ${fmtDate(p.date_debut)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'Pas de date posée'}
+                    </p>
+                  </div>
+                  <Badge tone={STATUT_TON[p.status] || 'neutral'}>
+                    {STATUT_LIBELLE[p.status] || p.status}
+                  </Badge>
                 </Link>
               ))}
-            </div>
+            </Card>
           )}
         </div>
 
@@ -272,7 +298,7 @@ export default function HomePage() {
           <NotificationsWidget discret />
 
           <div>
-            <SectionTitle description="Les quinze jours qui viennent.">
+            <SectionTitle description="Les retards et les quinze jours qui viennent.">
               Deadlines à venir
             </SectionTitle>
             <LivrablesGlobalWidget orgId={org?.id} daysAhead={14} limit={8} />
