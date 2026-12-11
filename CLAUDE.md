@@ -120,6 +120,23 @@ lieu de refuser. Protéger par une regex avant le cast.
 compris (`contacts_scoped_read`). En tenir compte avant d'y mettre une donnée
 sensible.
 
+### Une policy doit comparer le secret, pas constater qu'il existe
+
+`USING (public_token IS NOT NULL)` n'est pas un contrôle d'accès. La colonne
+ayant un `DEFAULT uuid_generate_v4()`, tout devis en possédait un, donc la
+condition était vraie pour tous : n'importe qui pouvait lire le titre, la
+marge et le message client de **tous les devis de toutes les organisations**
+avec la seule clé anon, qui est publique. Trouvé et corrigé le 11/12/2026
+(`20261211170000_devis_public_token_fuite.sql`).
+
+Le jeton doit être **comparé** à celui que présente le demandeur, et comme il
+ne peut pas l'être depuis une policy, cela passe par une fonction Edge avec la
+clé de service, ou par une fonction `SECURITY DEFINER` qui prend le jeton en
+argument. C'est d'ailleurs ce que faisait déjà `devis-public` : la policy
+n'ouvrait qu'une seconde porte, sans serrure.
+
+`npm run test:db` refuse désormais toute policy de cette forme.
+
 ### Toute nouvelle fonction est ouverte à anon par défaut
 
 PostgreSQL accorde nativement `EXECUTE` à `PUBLIC` sur chaque fonction créée, et
