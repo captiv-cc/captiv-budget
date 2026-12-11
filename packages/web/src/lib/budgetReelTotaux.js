@@ -59,8 +59,37 @@ export function cascade(lignes, venteHT) {
     margeBrute,
     interne,
     reste: margeBrute - interne,
-    pctMargeBrute: vente > 0 ? margeBrute / vente : null,
+    // null quand il n'y a pas de vente, mais AUSSI quand aucun cout n'est
+    // enregistre : un bloc vendu 2 640 € a cout zero affichait « 100 % », ce
+    // que la spec nomme comme defaut, une donnee manquante qui se lit comme
+    // une victoire. Un lot entierement interne, lui, a vraiment zero cout
+    // externe et merite ses 100 % : d'ou la condition sur les DEUX parts.
+    pctMargeBrute:
+      vente > 0 && (coutsExternes !== 0 || interne !== 0) ? margeBrute / vente : null,
   }
+}
+
+/** Un coût qui sort de la société. L'interne, non : c'est Hugo. */
+export function estCoutExterne(regime) {
+  return regime !== 'Interne'
+}
+
+/**
+ * Ce qui reste dû, à des gens qui ne sont pas Hugo.
+ *
+ * La spec donne le chiffre de l'ecran d'origine : « le recap des paiements ne
+ * reclame plus a Hugo de se payer lui-meme : son total du passe de 2 960,17 €
+ * a 2 160,17 € ». L'interne ne sort pas de la societe, donc il n'est du a
+ * personne, et l'additionner au reste a regler fabrique une dette imaginaire.
+ */
+export function resteExterne(lignes) {
+  let total = 0
+  for (const ligne of lignes || []) {
+    if (ligne?.paye) continue
+    if (!estCoutExterne(ligne?.regime)) continue
+    total += montant(ligne?.montant_ht)
+  }
+  return total
 }
 
 /**

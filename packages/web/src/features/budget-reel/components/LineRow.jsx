@@ -215,7 +215,14 @@ export default function LineRow({
                 {fmtEur(coutReel)}
               </span>
             </span>
-            {ecart != null && Math.abs(ecart) > 0.005 ? (
+            {/* Au-dela de 10 %, le seuil du filtre « ecart > 10 % » : s'il
+                prouve qu'on sait quand l'ecart interesse, l'afficher sur
+                chaque ligne le reste du temps est du bruit. Un ecart sur un
+                cout prevu nul s'affiche toujours : il n'a pas de pourcentage
+                et c'est justement ce qui merite l'oeil. */}
+            {ecart != null &&
+            Math.abs(ecart) > 0.005 &&
+            (!coutPrevu || Math.abs(ecart / coutPrevu) >= 0.1) ? (
               <span style={{ fontSize: 10, color: ecartColor, display: 'block' }}>
                 {ecart > 0 ? '+' : ''}
                 {fmtEur(ecart)} ({((ecart / (coutPrevu || 1)) * 100).toFixed(0)} %)

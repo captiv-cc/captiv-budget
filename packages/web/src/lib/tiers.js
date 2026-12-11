@@ -105,7 +105,11 @@ export function resolveTiers(ligne, contexte) {
     }
   }
 
-  const membre = contexte?.membreByLine?.[ligne.id]
+  // membreByLine est bati sur projet_membres.devis_line_id. Une ligne de
+  // budget_reel porte son propre uuid dans `id` et la ligne de devis dans
+  // `devis_line_id` : chercher sur `id` seul faisait tomber en « sans tiers »
+  // tout l'argent des intermittents des qu'on passait des lignes brutes.
+  const membre = contexte?.membreByLine?.[ligne.devis_line_id ?? ligne.id]
   if (membre?.contact_id) {
     return { type: 'contact', id: membre.contact_id, nom: nomContact(membre), nature }
   }

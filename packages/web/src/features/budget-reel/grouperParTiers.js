@@ -1,4 +1,5 @@
 import { resolveTiers, SANS_TIERS } from '../../lib/tiers'
+import { estCoutExterne } from '../../lib/budgetReelTotaux'
 
 /**
  * Regrouper des lignes de budget reel par tiers.
@@ -40,18 +41,48 @@ export function grouperParTiers(lignes, contexte) {
         total: 0,
         paye: 0,
         reste: 0,
+        interne: 0,
+        prevu: 0,
+        facture: 0,
+        ecart: 0,
+        statutFacture: null,
         lignes: [],
       })
     }
 
     const g = groupes.get(cle)
-    const n = Number(ligne?.montant_ht)
-    const m = Number.isFinite(n) ? n : 0
+    const m = nombre(ligne?.montant_ht)
     g.total += m
-    if (ligne?.paye) g.paye += m
-    else g.reste += m
+    g.prevu += nombre(ligne?.prevu)
+    // Une ligne estimee n'a rien de facture : la compter melangerait du prevu
+    // et du reel sous un seul nombre, qui ne serait ni l'un ni l'autre.
+    if (!ligne?.estime) g.facture += nombre(ligne?.facture ?? ligne?.montant_ht)
+
+    if (!estCoutExterne(ligne?.regime)) {
+      // L'interne ne sort pas de la societe, donc il n'est du a personne.
+      // L'additionner au reste fabrique une dette imaginaire, et la spec le
+      // chiffre : « son total du passe de 2 960,17 € a 2 160,17 € ».
+      g.interne += m
+    } else if (ligne?.paye) {
+      g.paye += m
+    } else if (!ligne?.estime) {
+      // Les estimations restent hors du « reste du », comme dans l'en-tete.
+      // Les y mettre faisait dire au meme ecran « Reste a regler 0,00 € » en
+      // haut et « Reste du 30 334,70 € » juste en dessous. Ce qu'on devra
+      // payer un jour vit dans la colonne Prevu, qui est la pour ca.
+      g.reste += m
+    }
+
+    // Seules les lignes saisies : une ligne estimee n'a aucune facture
+    // fournisseur a attendre, et la compter « attendue » figeait le groupe
+    // sur ce statut quoi qu'on clique.
+    if (!ligne?.estime) {
+      g.statutFacture = statutLeMoinsAvance(g.statutFacture, ligne?.facture_fournisseur_statut)
+    }
     g.lignes.push(ligne)
   }
+
+  for (const g of groupes.values()) g.ecart = g.facture - g.prevu
 
   // Les plus gros d'abord : c'est la ou l'argent se joue. « Sans tiers »
   // ferme la liste quel que soit son montant, parce que ce n'est pas un
@@ -62,6 +93,25 @@ export function grouperParTiers(lignes, contexte) {
     if (aSans !== bSans) return aSans ? 1 : -1
     return b.total - a.total
   })
+}
+
+/** Un nombre lisible, ou zero. Jamais NaN : un NaN contamine tout le total. */
+function nombre(valeur) {
+  const n = Number(valeur)
+  return Number.isFinite(n) ? n : 0
+}
+
+// Du moins avance au plus avance. Une facture attendue sur une seule ligne
+// suffit a dire que le tiers n'a pas tout envoye : annoncer « payee » parce
+// que la majorite l'est cacherait ce qui reste a reclamer.
+const ORDRE_STATUT = ['attendue', 'recue', 'payee']
+
+function statutLeMoinsAvance(courant, candidat) {
+  const c = ORDRE_STATUT.indexOf(candidat)
+  if (c < 0) return courant
+  const actuel = ORDRE_STATUT.indexOf(courant)
+  if (actuel < 0) return candidat
+  return actuel <= c ? courant : candidat
 }
 
 export { SANS_TIERS }

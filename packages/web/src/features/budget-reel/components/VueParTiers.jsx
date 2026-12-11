@@ -13,9 +13,20 @@
  */
 
 import { useState } from 'react'
-import { ChevronRight, Check } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
 import { grouperParTiers } from '../grouperParTiers'
+
+// Les trois etats du cycle fournisseur, dans l'ordre ou ils s'enchainent.
+// Cliquer passe au suivant : c'est le moins de mouvements possible pour une
+// information qui n'avance que dans un sens.
+const CYCLE_FACTURE = ['attendue', 'recue', 'payee']
+const LIBELLE_FACTURE = { attendue: 'Attendue', recue: 'Reçue', payee: 'Payée' }
+const COULEUR_FACTURE = {
+  attendue: 'var(--txt-3)',
+  recue: 'var(--amber)',
+  payee: 'var(--green)',
+}
 
 const LIBELLE_NATURE = {
   societe: 'Société',
@@ -24,13 +35,7 @@ const LIBELLE_NATURE = {
   sans_tiers: 'Sans tiers',
 }
 
-export default function VueParTiers({
-  lignes,
-  contexteTiers,
-  canEdit = false,
-  onSetGroupe,
-  onSetTotalGroupe,
-}) {
+export default function VueParTiers({ lignes, contexteTiers, canEdit = false, onSetGroupe }) {
   const [ouvert, setOuvert] = useState(null)
   const groupes = grouperParTiers(lignes, contexteTiers)
 
@@ -44,6 +49,7 @@ export default function VueParTiers({
 
   const total = groupes.reduce((s, g) => s + g.total, 0)
   const paye = groupes.reduce((s, g) => s + g.paye, 0)
+  const resteDu = groupes.reduce((s, g) => s + g.reste, 0)
 
   return (
     <div
@@ -64,9 +70,9 @@ export default function VueParTiers({
           {groupes.length} tiers · {fmtEur(total)} au total
         </span>
         <span className="ml-auto tabular-nums" style={{ fontSize: 11, color: 'var(--txt-3)' }}>
-          Payé <span style={{ color: 'var(--green)' }}>{fmtEur(paye)}</span> · Reste{' '}
-          <span style={{ color: total - paye > 0 ? 'var(--amber)' : 'var(--green)' }}>
-            {fmtEur(total - paye)}
+          Payé <span style={{ color: 'var(--green)' }}>{fmtEur(paye)}</span> · Reste dû{' '}
+          <span style={{ color: resteDu > 0 ? 'var(--amber)' : 'var(--green)' }}>
+            {fmtEur(resteDu)}
           </span>
         </span>
       </div>
@@ -75,27 +81,25 @@ export default function VueParTiers({
         <thead>
           <tr style={{ borderBottom: '1px solid var(--brd)' }}>
             <Th left>Tiers</Th>
-            <Th>Lignes</Th>
-            <Th right>Total HT</Th>
-            <Th right>Payé</Th>
-            <Th right>Reste</Th>
-            <Th>Statut</Th>
+            <Th right>Prévu</Th>
+            <Th right>Facturé</Th>
+            <Th right>Écart</Th>
+            <Th right>Reste dû</Th>
+            <Th>TVA</Th>
+            <Th>Facture</Th>
           </tr>
         </thead>
         <tbody>
           {groupes.map((g) => {
             const estOuvert = ouvert === g.cle
-            const toutPaye = g.reste === 0 && g.total !== 0
             return (
               <GroupeLignes
                 key={g.cle}
                 groupe={g}
                 estOuvert={estOuvert}
-                toutPaye={toutPaye}
                 canEdit={canEdit}
                 onBasculer={() => setOuvert(estOuvert ? null : g.cle)}
                 onSetGroupe={onSetGroupe}
-                onSetTotalGroupe={onSetTotalGroupe}
               />
             )
           })}
@@ -105,24 +109,32 @@ export default function VueParTiers({
   )
 }
 
-function GroupeLignes({
-  groupe: g,
-  estOuvert,
-  toutPaye,
-  canEdit,
-  onBasculer,
-  onSetGroupe,
-  onSetTotalGroupe,
-}) {
-  const [edit, setEdit] = useState(false)
+function GroupeLignes({ groupe: g, estOuvert, canEdit, onBasculer, onSetGroupe }) {
+  const [champ, setChamp] = useState(null) // 'facture' | 'tva' | null
   const [val, setVal] = useState('')
 
+  const tvaDuGroupe = tauxCommun(g.lignes)
+
   function valider() {
-    setEdit(false)
+    const cible = champ
+    setChamp(null)
     const n = Number(String(val).replace(',', '.'))
     if (!Number.isFinite(n)) return
-    onSetTotalGroupe?.(g.lignes, n)
+    if (cible === 'tva') {
+      onSetGroupe?.(g.lignes, { tva_rate: n }, `Appliquer ${n} % de TVA`)
+    } else {
+      onSetGroupe?.(g.lignes, null, null, n)
+    }
   }
+
+  function ouvrir(cible, valeur) {
+    if (!canEdit) return
+    setVal(String(valeur ?? ''))
+    setChamp(cible)
+  }
+
+  const suivant = CYCLE_FACTURE[(CYCLE_FACTURE.indexOf(g.statutFacture || 'attendue') + 1) % 3]
+  const statut = g.statutFacture || 'attendue'
 
   return (
     <>
@@ -148,70 +160,109 @@ function GroupeLignes({
             >
               {LIBELLE_NATURE[g.nature] || g.nature}
             </span>
+            <span className="shrink-0" style={{ fontSize: 10, color: 'var(--txt-3)' }}>
+              {g.lignes.length} ligne{g.lignes.length > 1 ? 's' : ''}
+            </span>
           </button>
         </td>
-        <td className="px-3 py-2 text-center tabular-nums" style={{ color: 'var(--txt-3)' }}>
-          {g.lignes.length}
+
+        <td className="px-3 py-2 text-right tabular-nums" style={{ color: 'var(--txt-3)' }}>
+          {fmtEur(g.prevu)}
         </td>
+
+        {/* Facturé : cliquable, réparti au prorata sur les lignes du tiers. */}
         <td
           className="px-3 py-2 text-right tabular-nums font-semibold"
-          onClick={
-            canEdit && !edit
-              ? () => {
-                  setVal(String(g.total))
-                  setEdit(true)
-                }
-              : undefined
-          }
-          style={{ cursor: canEdit && !edit ? 'text' : 'default' }}
+          onClick={champ !== 'facture' ? () => ouvrir('facture', g.facture) : undefined}
+          style={{ cursor: canEdit && champ !== 'facture' ? 'text' : 'default' }}
         >
-          {edit ? (
-            <input
-              autoFocus
-              value={val}
-              onChange={(e) => setVal(e.target.value)}
-              onBlur={valider}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') valider()
-                if (e.key === 'Escape') setEdit(false)
-              }}
-              className="w-20 px-1 text-right tabular-nums rounded"
-              style={{
-                background: 'var(--bg-el)',
-                border: '1px solid var(--brd)',
-                color: 'var(--txt)',
-                fontSize: 12,
-              }}
-            />
+          {champ === 'facture' ? (
+            <Saisie val={val} setVal={setVal} valider={valider} annuler={() => setChamp(null)} />
           ) : (
-            fmtEur(g.total)
+            fmtEur(g.facture)
           )}
         </td>
-        <td className="px-3 py-2 text-right tabular-nums" style={{ color: 'var(--green)' }}>
-          {fmtEur(g.paye)}
+
+        <td
+          className="px-3 py-2 text-right tabular-nums"
+          style={{ color: couleurEcart(g.ecart) }}
+        >
+          {g.ecart > 0 ? '+' : ''}
+          {fmtEur(g.ecart)}
         </td>
+
         <td
           className="px-3 py-2 text-right tabular-nums"
           style={{ color: g.reste > 0 ? 'var(--amber)' : 'var(--txt-3)' }}
         >
           {fmtEur(g.reste)}
+          {/* L'interne ne sort pas de la société : il n'est dû à personne, et
+              l'ajouter au reste fabriquerait une dette imaginaire. */}
+          {g.interne > 0 && (
+            <span style={{ fontSize: 10, color: 'var(--txt-3)', display: 'block' }}>
+              dont {fmtEur(g.interne)} interne, non dû
+            </span>
+          )}
         </td>
+
+        {/* La TVA, que la suppression du récap avait rendue non modifiable. */}
+        <td
+          className="px-3 py-2 text-center tabular-nums"
+          onClick={champ !== 'tva' ? () => ouvrir('tva', tvaDuGroupe ?? '') : undefined}
+          style={{ cursor: canEdit && champ !== 'tva' ? 'text' : 'default', color: 'var(--txt-3)' }}
+        >
+          {champ === 'tva' ? (
+            <Saisie val={val} setVal={setVal} valider={valider} annuler={() => setChamp(null)} />
+          ) : tvaDuGroupe === null ? (
+            'mixte'
+          ) : tvaDuGroupe === 0 ? (
+            // 0 veut dire « personne ne l'a posee », et c'est ce qui explique
+            // un « recuperable 0,00 € » en en-tete. L'afficher « 0 % » laissait
+            // croire a un taux choisi.
+            <span title="Aucun taux posé : clic pour en poser un">non posée</span>
+          ) : (
+            `${tvaDuGroupe} %`
+          )}
+        </td>
+
+        {/* L'état de la facture fournisseur. Un clic avance d'un cran : cette
+            information ne recule pas, et c'est le moins de mouvements. */}
         <td className="px-3 py-2 text-center">
+          {/* Pas de bouton quand aucune ligne du groupe n'est saisie : il n'y
+              a pas encore de facture a suivre, et un controle qui ne peut
+              rien faire vaut moins qu'un tiret. */}
+          {g.statutFacture === null ? (
+            <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>pas de saisie</span>
+          ) : (
           <button
-            onClick={canEdit ? () => onSetGroupe?.(g.lignes, { paye: !toutPaye }) : undefined}
+            onClick={
+              canEdit
+                ? () =>
+                    onSetGroupe?.(
+                      g.lignes,
+                      {
+                        facture_fournisseur_statut: suivant,
+                        ...(suivant === 'payee' ? { paye: true } : {}),
+                        ...(statut === 'payee' ? { paye: false } : {}),
+                      },
+                      `Passer la facture de ${g.nom} à « ${LIBELLE_FACTURE[suivant]} »`,
+                    )
+                : undefined
+            }
             disabled={!canEdit}
-            title={toutPaye ? 'Tout remettre à payer' : 'Tout marquer payé'}
-            className="inline-flex items-center justify-center rounded-full"
+            title={canEdit ? `Passer à « ${LIBELLE_FACTURE[suivant]} »` : undefined}
+            className="px-2 py-0.5 rounded-md font-semibold"
             style={{
-              width: 20,
-              height: 20,
-              border: `1px solid ${toutPaye ? 'var(--green)' : 'var(--brd)'}`,
-              background: toutPaye ? 'var(--green)' : 'transparent',
+              fontSize: 10,
+              border: `1px solid ${COULEUR_FACTURE[statut]}`,
+              color: COULEUR_FACTURE[statut],
+              background: 'transparent',
               cursor: canEdit ? 'pointer' : 'default',
             }}
           >
-            {toutPaye && <Check className="w-3 h-3" style={{ color: 'var(--bg)' }} />}
+            {LIBELLE_FACTURE[statut]}
           </button>
+          )}
         </td>
       </tr>
 
@@ -220,22 +271,63 @@ function GroupeLignes({
           <tr key={l.id} style={{ borderBottom: '1px solid var(--brd)' }}>
             <td className="px-3 py-1.5 pl-9" style={{ color: 'var(--txt-2)' }}>
               {l.description || l.produit || 'Sans libellé'}
-              {l.estime && <span style={{ fontSize: 10, color: 'var(--txt-3)' }}> · estimé</span>}
+              {l.bloc_name && (
+                <span style={{ fontSize: 10, color: 'var(--txt-3)' }}> · {l.bloc_name}</span>
+              )}
+              {l.lot_titre && (
+                <span style={{ fontSize: 10, color: 'var(--txt-3)' }}> · {l.lot_titre}</span>
+              )}
             </td>
-            <td className="px-3 py-1.5 text-center" style={{ fontSize: 10, color: 'var(--txt-3)' }}>
-              {l.bloc_name || ''}
+            <td className="px-3 py-1.5 text-right tabular-nums" style={{ color: 'var(--txt-3)' }}>
+              {fmtEur(Number(l.prevu) || 0)}
             </td>
             <td className="px-3 py-1.5 text-right tabular-nums" style={{ color: 'var(--txt-2)' }}>
-              {fmtEur(Number(l.montant_ht) || 0)}
+              {l.estime ? (
+                <span style={{ fontSize: 10, color: 'var(--txt-3)' }}>estimé</span>
+              ) : (
+                fmtEur(Number(l.montant_ht) || 0)
+              )}
             </td>
-            <td colSpan={2} />
-            <td className="px-3 py-1.5 text-center" style={{ fontSize: 10, color: 'var(--txt-3)' }}>
-              {l.paye ? 'Payé' : 'À payer'}
-            </td>
+            <td colSpan={4} />
           </tr>
         ))}
     </>
   )
+}
+
+/** Un champ de saisie inline, le meme pour le facture et pour la TVA. */
+function Saisie({ val, setVal, valider, annuler }) {
+  return (
+    <input
+      autoFocus
+      value={val}
+      onChange={(e) => setVal(e.target.value)}
+      onBlur={valider}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') valider()
+        if (e.key === 'Escape') annuler()
+      }}
+      className="w-20 px-1 text-right tabular-nums rounded"
+      style={{
+        background: 'var(--bg-el)',
+        border: '1px solid var(--brd)',
+        color: 'var(--txt)',
+        fontSize: 12,
+      }}
+    />
+  )
+}
+
+/** Le taux du groupe, ou null si ses lignes n'ont pas le meme. */
+function tauxCommun(lignes) {
+  const taux = [...new Set((lignes || []).map((l) => Number(l?.tva_rate) || 0))]
+  return taux.length === 1 ? taux[0] : null
+}
+
+function couleurEcart(ecart) {
+  if (ecart > 0.005) return 'var(--red)'
+  if (ecart < -0.005) return 'var(--green)'
+  return 'var(--txt-3)'
 }
 
 function Th({ children, left, right }) {

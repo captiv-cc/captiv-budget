@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cascade, compterSaisies, resteOuEconomie } from './budgetReelTotaux'
+import { cascade, compterSaisies, resteOuEconomie, resteExterne } from './budgetReelTotaux'
 
 describe('cascade', () => {
   it('ne compte pas l interne dans les couts externes', () => {
@@ -151,5 +151,47 @@ describe('resteOuEconomie', () => {
     const r = resteOuEconomie(10000, 10000, 16, 16)
     expect(r.type).toBe('rien')
     expect(r.montant).toBe(0)
+  })
+})
+
+describe('cascade, le pourcentage quand rien n est saisi', () => {
+  it('rend null quand aucun cout n est enregistre, et non 100 %', () => {
+    // Un bloc vendu 2 640 € dont le cout est a zero affichait « 100 % », ce
+    // que la spec nomme : une donnee manquante qui se lit comme une victoire.
+    const c = cascade([], 2640)
+    expect(c.pctMargeBrute).toBeNull()
+  })
+
+  it('rend bien 100 % quand le lot est entierement interne', () => {
+    // La, le cout nul n'est pas une donnee manquante : il n'y a vraiment
+    // aucune depense externe, et 100 % est la verite.
+    const c = cascade([{ regime: 'Interne', montant_ht: 800 }], 800)
+    expect(c.pctMargeBrute).toBe(1)
+  })
+})
+
+describe('resteExterne', () => {
+  it('ne reclame pas a Hugo de se payer lui-meme', () => {
+    // La spec donne le chiffre : « son total du passe de 2 960,17 € a
+    // 2 160,17 € ». L'interne ne sort pas, donc il n'est du a personne.
+    const r = resteExterne([
+      { regime: 'Interne', montant_ht: 800, paye: false },
+      { regime: 'Technique', montant_ht: 2160.17, paye: false },
+    ])
+    expect(r).toBeCloseTo(2160.17, 2)
+  })
+
+  it('ne compte pas ce qui est deja paye', () => {
+    expect(
+      resteExterne([
+        { regime: 'Technique', montant_ht: 100, paye: true },
+        { regime: 'Technique', montant_ht: 50, paye: false },
+      ]),
+    ).toBe(50)
+  })
+
+  it('accepte une liste absente et des montants illisibles', () => {
+    expect(resteExterne(undefined)).toBe(0)
+    expect(resteExterne([{ regime: 'Frais', montant_ht: 'dix' }])).toBe(0)
   })
 })

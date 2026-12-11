@@ -12,7 +12,12 @@
  *   Additifs orphelins (lot_id IS NULL, legacy) regroupés dans « Hors lot ».
  */
 import { useState, useEffect, useCallback, useMemo, Fragment } from 'react'
-import { cascade, compterSaisies, resteOuEconomie } from '../../lib/budgetReelTotaux'
+import {
+  cascade,
+  compterSaisies,
+  resteOuEconomie,
+  estCoutExterne,
+} from '../../lib/budgetReelTotaux'
 import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
 import { notify } from '../../lib/notify'
@@ -84,6 +89,7 @@ export default function BudgetReelTab() {
   const [membres, setMembres] = useState([])
   const [reel, setReel] = useState([])
   const [fournisseurs, setFournisseurs] = useState([])
+  const [contactsAnciens, setContactsAnciens] = useState({})
   const [loading, setLoading] = useState(true)
   const [blocTermine, setBlocTermine] = useState({})
 
@@ -176,10 +182,15 @@ export default function BudgetReelTab() {
             .order('sort_order')
             .order('id'),
         ).then((data) => ({ data })),
-        supabase
-          .from('projet_membres')
-          .select('*, contact:contacts(nom, prenom, default_tva)')
-          .eq('project_id', projectId),
+        // Paginee elle aussi : un membre manquant ne fait pas d'erreur, il
+        // fait un « Fournisseur inconnu » a l'ecran, ce qui est pire.
+        lireToutesLesPages(() =>
+          supabase
+            .from('projet_membres')
+            .select('*, contact:contacts(nom, prenom, default_tva)')
+            .eq('project_id', projectId)
+            .order('id'),
+        ).then((data) => ({ data })),
         // Pagine : PostgREST tronque a 1 000 lignes sans le dire, et un projet
         // fourni les depasse. Tri sur id, une cle unique : trier sur une
         // colonne a ex aequo laisse une ligne passer d'une page a l'autre, et
@@ -187,13 +198,19 @@ export default function BudgetReelTab() {
         lireToutesLesPages(() =>
           supabase.from('budget_reel').select('*').eq('project_id', projectId).order('id'),
         ).then((data) => ({ data })),
-        supabase.from('fournisseurs').select('*').eq('org_id', project.org_id).order('nom'),
+        // Triee sur id et non sur nom : le nom n'est pas unique a l'echelle
+        // de la pagination, et deux homonymes feraient sauter une page.
+        lireToutesLesPages(() =>
+          supabase.from('fournisseurs').select('*').eq('org_id', project.org_id).order('id'),
+        ).then((data) => ({ data })),
       ])
       setCats(cR.data || [])
       setLines(lR.data || [])
       setMembres(mR.data || [])
       setReel(rR.data || [])
-      setFournisseurs(fR.data || [])
+      setFournisseurs(
+        [...(fR.data || [])].sort((a, b) => (a.nom || '').localeCompare(b.nom || '')),
+      )
     } catch (e) {
       console.error('[BudgetRéel] load:', e?.message || e)
       notify.error(e?.message || "Le budget réel n'a pas pu être lu")
@@ -226,18 +243,56 @@ export default function BudgetReelTab() {
     () => ({
       membreByLine,
       fournisseurById: Object.fromEntries(fournisseurs.map((f) => [f.id, f])),
-      contactById: Object.fromEntries(
-        membres
-          .filter((m) => m.contact_id)
-          .map((m) => [
-            m.contact_id,
-            { nom: m.contact?.nom || m.nom, prenom: m.contact?.prenom || m.prenom },
-          ]),
-      ),
+      contactById: {
+        // Les anciens d'abord, les membres actuels ensuite : si quelqu'un est
+        // les deux, c'est la fiche de l'equipe qui gagne.
+        ...contactsAnciens,
+        ...Object.fromEntries(
+          membres
+            .filter((m) => m.contact_id)
+            .map((m) => [
+              m.contact_id,
+              { nom: m.contact?.nom || m.nom, prenom: m.contact?.prenom || m.prenom },
+            ]),
+        ),
+      },
       devisLineById: Object.fromEntries(lines.map((l) => [l.id, l])),
     }),
-    [membreByLine, fournisseurs, membres, lines],
+    [membreByLine, fournisseurs, membres, lines, contactsAnciens],
   )
+
+  /**
+   * Les personnes payees sur ce projet qui ne sont plus dans l'equipe.
+   *
+   * budget_reel.contact_id pointe sur contacts, pas sur projet_membres : il
+   * survit au retrait du membre. Sans cette lecture, un cadreur remplace
+   * apres le tournage s'affichait « Personne inconnue » dans la vue qui sert
+   * justement a le payer. Le montant ne se perdait pas, le nom si.
+   */
+  useEffect(() => {
+    const dansLEquipe = new Set(membres.map((m) => m.contact_id).filter(Boolean))
+    const manquants = [
+      ...new Set(reel.map((r) => r.contact_id).filter((id) => id && !dansLEquipe.has(id))),
+    ]
+    if (manquants.length === 0) {
+      setContactsAnciens((p) => (Object.keys(p).length ? {} : p))
+      return
+    }
+    let vivant = true
+    supabase
+      .from('contacts')
+      .select('id, nom, prenom')
+      .in('id', manquants)
+      .then(({ data, error }) => {
+        if (!vivant || error) return
+        setContactsAnciens(
+          Object.fromEntries((data || []).map((c) => [c.id, { nom: c.nom, prenom: c.prenom }])),
+        )
+      })
+    return () => {
+      vivant = false
+    }
+  }, [reel, membres])
 
   // devisId → lotId (pour retrouver le lot d'une catégorie/ligne)
   const lotIdByDevisId = useMemo(() => {
@@ -551,7 +606,24 @@ export default function BudgetReelTab() {
       .select()
       .single()
     if (error) {
-      console.error('[Tiers] create fournisseur:', error.message)
+      // L'unicite du nom par organisation est posee en base. Un homonyme a la
+      // casse ou aux espaces pres rend donc un 23505, et jusqu'ici le menu se
+      // fermait sur une cellule vide sans rien expliquer. Le garde-fou de
+      // l'interface ne couvre pas le cas : il compare sans les accents, donc
+      // il masque « Créer » pour CINÉCOM face a CINECOM, que la base
+      // accepterait, et le laisse pour d'autres ecarts.
+      if (error.code === '23505') {
+        const existant = fournisseurs.find(
+          (f) => (f.nom || '').trim().toLowerCase() === choix.nom.trim().toLowerCase(),
+        )
+        notify.error(
+          existant
+            ? `« ${existant.nom} » existe déjà. Choisis-le dans la liste.`
+            : `Un fournisseur porte déjà ce nom. Cherche « ${choix.nom} » dans la liste.`,
+        )
+      } else {
+        notify.error(error.message || "Le fournisseur n'a pas pu être créé")
+      }
       return null
     }
     setFournisseurs((p) => [...p, data].sort((a, b) => a.nom.localeCompare(b.nom)))
@@ -626,6 +698,7 @@ export default function BudgetReelTab() {
     // separe, et coutReelProjete ci-dessus continue de tout additionner pour
     // les ecrans qui n'ont pas encore ete reprise.
     const lignesCascade = []
+    const lignesCascadePrevu = []
 
     for (const line of scopedLines) {
       const cp = refCout(line, membreByLine[line.id])
@@ -637,7 +710,12 @@ export default function BudgetReelTab() {
         nbLignesSaisies += 1
         coutReelConfirme += e.montant_ht
         coutReelProjete += e.montant_ht
-        if (!e.paye && e.montant_ht > 0) resteRegler += e.montant_ht
+        // estCoutExterne : l'interne ne sort pas de la societe, donc il
+        // n'est du a personne. La spec chiffre le cas : « son total du passe
+        // de 2 960,17 € a 2 160,17 € ».
+        if (!e.paye && e.montant_ht > 0 && estCoutExterne(line.regime)) {
+          resteRegler += e.montant_ht
+        }
         tvaRecuperable += ((e.montant_ht || 0) * (Number(e.tva_rate) || 0)) / 100
       } else {
         coutReelProjete += cp
@@ -647,13 +725,15 @@ export default function BudgetReelTab() {
         regime: line.regime,
         montant_ht: isSaisie ? e.montant_ht : cp,
       })
+      lignesCascadePrevu.push({ regime: line.regime, montant_ht: cp })
     }
     for (const a of scopedAdditifs) {
       coutReelConfirme += a.montant_ht || 0
       coutReelProjete += a.montant_ht || 0
-      if (!a.paye) resteRegler += a.montant_ht || 0
+      if (!a.paye && estCoutExterne(a.regime)) resteRegler += a.montant_ht || 0
       tvaRecuperable += ((a.montant_ht || 0) * (Number(a.tva_rate) || 0)) / 100
       lignesCascade.push({ regime: a.regime, montant_ht: a.montant_ht })
+      lignesCascadePrevu.push({ regime: a.regime, montant_ht: a.montant_ht })
     }
 
     // Vente HT :
@@ -729,7 +809,11 @@ export default function BudgetReelTab() {
     const tvaCollectee = (venteHT * tvaRate) / 100
     const tvaAReverser = Math.max(0, tvaCollectee - tvaRecuperable)
     const ecartCout = coutReelProjete - coutPrevu
-    const margePrevue = venteHT - coutPrevu
+    // Par la cascade, comme la marge reelle. Sans cela les deux nombres
+    // affiches cote a cote n'avaient pas la meme formule : le prevu comptait
+    // l'interne comme un cout, le reel non, et l'ecran annonçait une marge
+    // meilleure que prevue au moment precis ou rien n'avait ete saisi.
+    const margePrevue = cascade(lignesCascadePrevu, venteHT).margeBrute
     const margeReelle = venteHT - coutReelProjete
     const deltaMarge = margeReelle - margePrevue
     const avancement = coutPrevu > 0 ? (coutReelConfirme / coutPrevu) * 100 : 0
@@ -845,6 +929,7 @@ export default function BudgetReelTab() {
   const lignesParTiers = useMemo(() => {
     const dessus = recapData.lines.map((line) => {
       const e = reelByLine[line.id]
+      const prevu = refCout(line, membreByLine[line.id])
       return {
         id: line.id,
         isAdditif: false,
@@ -855,43 +940,102 @@ export default function BudgetReelTab() {
         fournisseur_id: e?.fournisseur_id,
         contact_id: e?.contact_id,
         tiers_nature: e?.tiers_nature,
-        montant_ht: e?.montant_ht ?? refCout(line, membreByLine[line.id]),
+        // prevu et montant_ht sont deux colonnes distinctes de la vue : les
+        // confondre melangeait du prevu et du reel sous un seul nombre, qui
+        // n'etait ni l'un ni l'autre.
+        prevu,
+        montant_ht: e?.montant_ht ?? prevu,
+        // defaultTvaForLine, pas 20 : il rend 0 quand le tiers n'a pas de
+        // taux connu, et c'est ce 0 que les totaux de TVA utilisent. Annoncer
+        // 20 % ici aurait fait dire a la vue l'inverse de l'en-tete.
+        tva_rate: e?.tva_rate ?? defaultTvaForLine(line),
+        facture_fournisseur_statut: e?.facture_fournisseur_statut || 'attendue',
         paye: Boolean(e?.paye),
         estime: !e,
       }
     })
+    // Un additif n'a pas de cout prevu : il est hors devis par definition,
+    // donc son prevu est son montant, et son ecart est nul.
     const additifs = recapData.reel
       .filter((r) => r.is_additif)
-      .map((r) => ({ ...r, isAdditif: true, estime: false }))
+      .map((r) => ({
+        ...r,
+        isAdditif: true,
+        estime: false,
+        prevu: r.montant_ht,
+        tva_rate: r.tva_rate ?? 0,
+        facture_fournisseur_statut: r.facture_fournisseur_statut || 'attendue',
+      }))
     return [...dessus, ...additifs]
   }, [recapData, reelByLine, membreByLine, cats])
 
   /**
-   * Poser les memes champs sur toutes les lignes d'un tiers.
+   * Poser les memes champs sur toutes les lignes d'un tiers, et/ou repartir
+   * un total sur elles.
    *
    * Une seule fonction la ou il y en avait six : chaque ligne porte deja son
    * identite (isAdditif), donc la distinction personne/fournisseur qui
    * doublait chaque handler n'a plus lieu d'etre.
+   *
+   * ELLE NE CREE AUCUNE LIGNE DE BUDGET REEL. Le groupe « Sans tiers » peut
+   * contenir toutes les lignes du devis : un clic y creait vingt-six lignes
+   * au cout prevu, que withAutoValide passait en « valide », et l'ecran
+   * sautait de « 0/26 confirmees » a « 26/26 » sans que personne n'ait saisi
+   * quoi que ce soit. C'est le cout exact que le choix du tiers avait refuse
+   * de payer, revenu par la porte des actions de groupe.
+   *
+   * Et elle demande confirmation au-dela de TROIS lignes : repartir un total
+   * reecrit des montants d'argent, sans annulation possible.
    */
-  async function setGroupe(lignesDuGroupe, fields) {
+  async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
-    for (const l of lignesDuGroupe) {
-      if (l.isAdditif) await updateAdditif(l.id, fields)
-      else await saveLineReel(l.id, { montant_ht: l.montant_ht, ...fields })
-    }
-  }
 
-  /** Repartir un total sur les lignes d'un tiers, au prorata de l'existant. */
-  async function setTotalGroupe(lignesDuGroupe, total) {
-    if (!canEdit) return
-    const poids = lignesDuGroupe.map((l) => Number(l.montant_ht) || 1)
-    const somme = poids.reduce((s, w) => s + w, 0)
-    for (let i = 0; i < lignesDuGroupe.length; i++) {
-      const part = somme > 0 ? poids[i] / somme : 1 / lignesDuGroupe.length
-      const montant = Math.round(total * part * 100) / 100
-      const l = lignesDuGroupe[i]
-      if (l.isAdditif) await updateAdditif(l.id, { montant_ht: montant })
-      else await saveLineReel(l.id, { montant_ht: montant })
+    // Seules les lignes qui existent deja. Une ligne estimee n'a rien a
+    // confirmer, et la saisir ici serait une decision prise a la place de
+    // Hugo sur un montant qu'il n'a pas vu.
+    const cibles = (lignesDuGroupe || []).filter((l) => l.isAdditif || reelByLine[l.id])
+    const ignorees = (lignesDuGroupe || []).length - cibles.length
+    if (cibles.length === 0) {
+      notify.error(
+        ignorees > 0
+          ? "Aucun montant n'est encore saisi sur ces lignes : saisis-les d'abord."
+          : 'Rien à modifier.',
+      )
+      return
+    }
+
+    if (cibles.length > 3) {
+      const quoi =
+        totalAReparti !== undefined && totalAReparti !== null
+          ? `Répartir ${fmtEur(totalAReparti)} sur ${cibles.length} lignes ?`
+          : `${libelle || 'Appliquer ce changement'} sur ${cibles.length} lignes ?`
+      if (!confirm(`${quoi}\nCette action ne peut pas être annulée.`)) return
+    }
+
+    // Le prorata se fait sur les montants deja saisis. L'ancien code
+    // melangeait des euros et des 1 dans le meme vecteur de poids, donc une
+    // ligne a 0 € pesait autant qu'une ligne a 1 €.
+    let parts = null
+    if (totalAReparti !== undefined && totalAReparti !== null) {
+      const poids = cibles.map((l) => Math.max(0, Number(l.montant_ht) || 0))
+      const somme = poids.reduce((s, w) => s + w, 0)
+      parts = cibles.map((_, i) =>
+        somme > 0 ? poids[i] / somme : 1 / cibles.length,
+      )
+    }
+
+    for (let i = 0; i < cibles.length; i++) {
+      const l = cibles[i]
+      const champs = { ...(fields || {}) }
+      if (parts) champs.montant_ht = Math.round(totalAReparti * parts[i] * 100) / 100
+      if (l.isAdditif) await updateAdditif(l.id, champs)
+      else await saveLineReel(l.id, champs)
+    }
+
+    if (ignorees > 0) {
+      notify.info?.(
+        `${ignorees} ligne${ignorees > 1 ? 's' : ''} sans montant saisi ${ignorees > 1 ? 'ont' : 'a'} été laissée${ignorees > 1 ? 's' : ''} de côté.`,
+      )
     }
   }
 
@@ -1139,7 +1283,6 @@ export default function BudgetReelTab() {
           contexteTiers={contexteTiers}
           canEdit={canEdit}
           onSetGroupe={setGroupe}
-          onSetTotalGroupe={setTotalGroupe}
         />
       </div>
       {/* /body */}
@@ -1543,7 +1686,9 @@ function LotBlocsSection({
               </span>
             }
           />
-          <KpiChip label="Marge" value={fmtEur(lotKpis.margeReelle)} color={margeColor} />
+          {/* margeBrute, pas margeReelle : le troisieme endroit qui comptait
+              l'interne comme un cout, apres l'en-tete et le pied de bloc. */}
+          <KpiChip label="Marge brute" value={fmtEur(lotKpis.margeBrute)} color={margeColor} />
         </div>
       </div>
 

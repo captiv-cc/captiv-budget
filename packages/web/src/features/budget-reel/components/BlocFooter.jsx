@@ -21,7 +21,13 @@ export default function BlocFooter({
 }) {
   const ecartCout = reelBloc - prevuBloc // signed
   const ecartPct = prevuBloc > 0 ? (ecartCout / prevuBloc) * 100 : 0
-  const margePct = venteBloc > 0 ? (beneficeReel / venteBloc) * 100 : 0
+  // null quand le bloc n'a aucun cout enregistre : « 100 % » sur un bloc a
+  // cout nul est une donnee manquante qui se lit comme une victoire. Un bloc
+  // entierement interne a vraiment zero cout externe et garde ses 100 %.
+  const margePct =
+    venteBloc > 0 && (reelBloc !== 0 || interneBloc !== 0)
+      ? (beneficeReel / venteBloc) * 100
+      : null
   const deltaMarge = beneficeReel - beneficePrevis
 
   const coutColor =
@@ -89,7 +95,7 @@ export default function BlocFooter({
         </span>
         {venteBloc > 0 && (
           <span className="tabular-nums" style={{ color: margeColor, fontSize: 10 }}>
-            ({margePct.toFixed(0)} %)
+            ({margePct === null ? 'aucun coût posé' : `${margePct.toFixed(0)} %`})
           </span>
         )}
         {interneBloc > 0 && (
@@ -99,15 +105,12 @@ export default function BlocFooter({
         )}
       </span>
 
-      {/* Pastille statut paiement à droite */}
-      {resteBloc > 0 && (
-        <span
-          className="ml-auto px-2 py-0.5 rounded-md font-semibold whitespace-nowrap"
-          style={{ background: 'var(--red-bg)', color: 'var(--red)', fontSize: 10 }}
-        >
-          À régler {fmtEur(resteBloc)}
-        </span>
-      )}
+      {/* La pastille « À régler » a disparu : elle comptait les estimations
+          la ou l'en-tete ne compte que les saisies, donc le meme ecran
+          affichait deux restes differents sous le meme mot. La spec tranche :
+          « les pastilles Reste des blocs disparaissent, l'en-tete porte le
+          chiffre une fois. » Reste la seule pastille qui dit autre chose que
+          l'en-tete : le bloc entierement regle. */}
       {resteBloc === 0 && reelBloc > 0 && (
         <span
           className="ml-auto px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 whitespace-nowrap"

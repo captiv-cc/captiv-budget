@@ -140,3 +140,118 @@ describe('grouperParTiers, la nature du groupe', () => {
     expect(g[0].nature).toBe('societe')
   })
 })
+
+describe('grouperParTiers, ce qui est du et ce qui ne l est pas', () => {
+  it('ne compte pas l interne dans le reste du', () => {
+    // La spec : « le recap ne reclame plus a Hugo de se payer lui-meme ».
+    const g = grouperParTiers(
+      [
+        { id: '1', montant_ht: 800, regime: 'Interne', paye: false },
+        { id: '2', montant_ht: 2160.17, regime: 'Technique', paye: false },
+      ],
+      vide,
+    )
+    expect(g).toHaveLength(1)
+    expect(g[0].total).toBeCloseTo(2960.17, 2)
+    expect(g[0].reste).toBeCloseTo(2160.17, 2)
+    expect(g[0].interne).toBe(800)
+  })
+
+  it('porte le prevu, le facture et leur ecart', () => {
+    // Les colonnes que la spec nomme : Prevu, Facture, Ecart.
+    const g = grouperParTiers(
+      [
+        { id: '1', fournisseur_id: 'f1', montant_ht: 90, prevu: 100, facture: 90 },
+        { id: '2', fournisseur_id: 'f1', montant_ht: 220, prevu: 200, facture: 220 },
+      ],
+      { ...vide, fournisseurById: { f1: { nom: 'CINECOM' } } },
+    )
+    expect(g[0].prevu).toBe(300)
+    expect(g[0].facture).toBe(310)
+    expect(g[0].ecart).toBe(10)
+  })
+
+  it('ne compte pas une ligne estimee dans le facture', () => {
+    // Une ligne sans saisie n'a rien de facture : la mettre dans la colonne
+    // Facture melangerait du prevu et du reel sous un seul nombre.
+    const g = grouperParTiers(
+      [{ id: '1', fournisseur_id: 'f1', montant_ht: 100, prevu: 100, estime: true }],
+      { ...vide, fournisseurById: { f1: { nom: 'A' } } },
+    )
+    expect(g[0].prevu).toBe(100)
+    expect(g[0].facture).toBe(0)
+    expect(g[0].ecart).toBe(-100)
+  })
+
+  it('rend le statut de facture le moins avance du groupe', () => {
+    // Une facture attendue sur une ligne suffit a dire que le tiers n'a pas
+    // tout envoye : annoncer « payee » parce que la majorite l'est cacherait
+    // ce qui reste a reclamer.
+    const g = grouperParTiers(
+      [
+        { id: '1', fournisseur_id: 'f1', montant_ht: 10, facture_fournisseur_statut: 'payee' },
+        { id: '2', fournisseur_id: 'f1', montant_ht: 10, facture_fournisseur_statut: 'attendue' },
+      ],
+      { ...vide, fournisseurById: { f1: { nom: 'A' } } },
+    )
+    expect(g[0].statutFacture).toBe('attendue')
+  })
+
+  it('rend payee quand tout le groupe est paye', () => {
+    const g = grouperParTiers(
+      [
+        { id: '1', fournisseur_id: 'f1', montant_ht: 10, facture_fournisseur_statut: 'payee' },
+        { id: '2', fournisseur_id: 'f1', montant_ht: 10, facture_fournisseur_statut: 'payee' },
+      ],
+      { ...vide, fournisseurById: { f1: { nom: 'A' } } },
+    )
+    expect(g[0].statutFacture).toBe('payee')
+  })
+})
+
+describe('grouperParTiers, le statut de facture ignore les estimations', () => {
+  it('ne laisse pas une ligne estimee tirer le statut du groupe vers le bas', () => {
+    // Une ligne sans saisie n'a aucune facture fournisseur a attendre. La
+    // compter « attendue » rendait le bouton inutilisable : on cliquait, la
+    // base enregistrait « recue », et l'affichage ne bougeait pas.
+    const g = grouperParTiers(
+      [
+        { id: '1', fournisseur_id: 'f1', montant_ht: 10, facture_fournisseur_statut: 'recue' },
+        {
+          id: '2',
+          fournisseur_id: 'f1',
+          montant_ht: 10,
+          estime: true,
+          facture_fournisseur_statut: 'attendue',
+        },
+      ],
+      { ...vide, fournisseurById: { f1: { nom: 'A' } } },
+    )
+    expect(g[0].statutFacture).toBe('recue')
+  })
+
+  it('rend attendue quand le groupe n a aucune ligne saisie', () => {
+    const g = grouperParTiers(
+      [{ id: '1', fournisseur_id: 'f1', montant_ht: 10, estime: true }],
+      { ...vide, fournisseurById: { f1: { nom: 'A' } } },
+    )
+    expect(g[0].statutFacture).toBeNull()
+  })
+})
+
+describe('grouperParTiers, le reste du est le meme nombre que l en-tete', () => {
+  it('ne compte pas une estimation dans le reste du', () => {
+    // L'en-tete ne compte que les lignes saisies. Si la vue y ajoutait les
+    // estimations, le meme ecran affichait « Reste a regler 0,00 € » et
+    // « Reste du 30 334,70 € ». Ce qu'on devra payer vit dans Prevu.
+    const g = grouperParTiers(
+      [
+        { id: '1', fournisseur_id: 'f1', montant_ht: 100, prevu: 100, paye: false },
+        { id: '2', fournisseur_id: 'f1', montant_ht: 900, prevu: 900, estime: true },
+      ],
+      { ...vide, fournisseurById: { f1: { nom: 'A' } } },
+    )
+    expect(g[0].prevu).toBe(1000)
+    expect(g[0].reste).toBe(100)
+  })
+})

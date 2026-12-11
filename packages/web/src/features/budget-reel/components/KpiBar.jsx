@@ -1,14 +1,17 @@
 /**
  * KpiBar — bandeau récapitulatif principal du Budget Réel.
  * Affiche : Vente HT, Coût prévu→réel, Marge prévue→réelle, ligne avancement
- * (budget engagé, reste à engager/régler) et ligne TVA (collectée/récup./à reverser).
+ * (budget engagé, reste à engager/régler) et TVA repliée derrière un bouton.
  *
  * Extrait de BudgetReelTab.jsx — chantier refacto.
  */
 
+import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
 
 export default function KpiBar({ global: g, refDevis }) {
+  const [tvaOuverte, setTvaOuverte] = useState(false)
   const ecartColor =
     g.ecartCout > 0.01 ? 'var(--red)' : g.ecartCout < -0.01 ? 'var(--green)' : 'var(--txt-3)'
   const margeColor =
@@ -87,10 +90,16 @@ export default function KpiBar({ global: g, refDevis }) {
             </span>
           </div>
           <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
-            {/* null, et non 0 ou 100 : une marge de 100 % sur un cout nul est
-                une donnee manquante qui se lit comme une victoire. */}
+            {/* null, et non 0 ou 100. Deux causes, deux phrases : pas de
+                vente posee, ou une vente sans aucun cout, qui affichait
+                « 100 % » la ou c'est une donnee manquante deguisee en
+                victoire. Un lot entierement interne, lui, garde ses 100 %. */}
             <span style={{ color: margeColor }}>
-              {g.pctMargeBrute === null ? 'pas de vente posée' : `${pctBrute.toFixed(1)} % du CA`}
+              {g.pctMargeBrute !== null
+                ? `${pctBrute.toFixed(1)} % du CA`
+                : g.venteHT > 0
+                  ? 'aucun coût posé'
+                  : 'pas de vente posée'}
             </span>
             {' · dont '}
             <span style={{ color: 'var(--txt-2)' }}>{fmtEur(g.interne)} interne</span>
@@ -189,7 +198,37 @@ export default function KpiBar({ global: g, refDevis }) {
         </span>
       </div>
 
-      {/* Ligne TVA — collectée · récupérable · à reverser */}
+      {/* La TVA se replie derriere un bouton : la spec compte dix-sept
+          nombres avant la premiere ligne et en veut trois. Trois nombres de
+          TVA qui n'interessent qu'au moment de la declaration n'ont pas a
+          occuper l'en-tete le reste du temps. */}
+      <button
+        onClick={() => setTvaOuverte((v) => !v)}
+        className="flex items-center gap-1 px-4 w-full text-left"
+        style={{
+          borderTop: '1px solid var(--brd)',
+          color: 'var(--txt-3)',
+          fontSize: 10,
+          background: 'none',
+          border: 'none',
+          borderTopWidth: 1,
+          borderTopStyle: 'solid',
+          borderTopColor: 'var(--brd)',
+          cursor: 'pointer',
+          minHeight: 44,
+        }}
+      >
+        <ChevronRight
+          className="w-3 h-3"
+          style={{
+            transform: tvaOuverte ? 'rotate(90deg)' : 'none',
+            transition: 'transform .12s',
+          }}
+        />
+        TVA
+      </button>
+
+      {tvaOuverte && (
       <div
         className="flex items-center px-4 py-1.5 gap-4 text-[10px]"
         style={{ borderTop: '1px solid var(--brd)', color: 'var(--txt-3)' }}
@@ -227,6 +266,7 @@ export default function KpiBar({ global: g, refDevis }) {
           </span>
         </span>
       </div>
+      )}
     </div>
   )
 }

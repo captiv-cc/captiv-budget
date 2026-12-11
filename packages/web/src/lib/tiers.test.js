@@ -66,13 +66,28 @@ describe('resolveTiers', () => {
   })
 
   it('prend le membre d equipe quand la ligne ne porte pas de tiers', () => {
+    // membreByLine est indexe par devis_line_id, comme projet_membres en
+    // base. Ce test l'indexait par l'id de la ligne, ce que seul un appelant
+    // qui fabrique des objets dont `id` EST l'id de devis rendait vrai.
     const t = resolveTiers(
       { id: 'l1', devis_line_id: 'd1' },
       {
         ...contexteVide,
-        membreByLine: { l1: { contact_id: 'c2', nom: 'Dupont', prenom: 'Jean' } },
+        membreByLine: { d1: { contact_id: 'c2', nom: 'Dupont', prenom: 'Jean' } },
         devisLineById: { d1: { fournisseur_id: 'f9' } },
       },
+    )
+    expect(t.type).toBe('contact')
+    expect(t.id).toBe('c2')
+  })
+
+  it('trouve le membre sur une vraie ligne de budget reel, dont l id est le sien', () => {
+    // Le cas qui cassait en silence : une ligne lue telle quelle dans
+    // budget_reel porte son propre uuid. Chercher le membre sur `id` seul
+    // faisait basculer tout l'argent des intermittents sous « Sans tiers ».
+    const t = resolveTiers(
+      { id: 'uuid-de-la-saisie', devis_line_id: 'd1' },
+      { ...contexteVide, membreByLine: { d1: { contact_id: 'c2', nom: 'Dupont' } } },
     )
     expect(t.type).toBe('contact')
     expect(t.id).toBe('c2')
