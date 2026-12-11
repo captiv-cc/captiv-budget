@@ -22,6 +22,24 @@ export const NOTIF_TYPE_STYLE = {
 
 export const NOTIF_FALLBACK_STYLE = { icon: Bell, color: 'var(--txt-3)' }
 
+/**
+ * Les notifications qui parlent commerce.
+ *
+ * L'accueil s'ouvre en réunion, à côté d'un client ou d'un prestataire.
+ * « Le client a consulté le devis V1 » affiché pendant que ce client est
+ * assis en face n'est pas acceptable. Ces types restent dans la cloche,
+ * qu'on n'ouvre que quand on le décide, mais pas sur une page toujours
+ * visible.
+ */
+export const NOTIF_TYPES_COMMERCIAUX = [
+  'devis_consulte',
+  'devis_accepte',
+  'devis_refuse',
+  'devis_relance',
+  'devis_expire',
+  'devis_modifie',
+]
+
 export function notifRelTime(iso) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
   if (s < 60) return 'à l’instant'

@@ -210,3 +210,38 @@ INSERT INTO public.matos_items (block_id, designation, label, quantite, remarque
   ('55555555-0000-0000-0000-000000000104','Malle à outils',           'REG-03', 1, NULL,                     18),
   ('55555555-0000-0000-0000-000000000104','Gaffer et consommables',   'REG-04', 1, NULL,                     19)
 ON CONFLICT DO NOTHING;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- De quoi faire parler le bloc « Aujourd'hui » de l'accueil
+-- ════════════════════════════════════════════════════════════════════════════
+--
+-- Les règles de features/accueil/regles.js ne se déclenchent que si le projet
+-- a un lieu géocodé, des dates proches, et une équipe. Sans ça l'accueil est
+-- vide et on ne peut rien juger.
+--
+-- Saint-Malo en décembre fournit à peu près toujours de la pluie ou des
+-- rafales, ce qui tombe bien pour éprouver la règle météo.
+
+UPDATE projects SET
+  lat         = 48.649,
+  lon         = -2.026,
+  lieu_text   = 'Saint-Malo',
+  date_debut  = (current_date + 9),
+  date_fin    = (current_date + 11),
+  geocoded_at = now()
+WHERE id = '33333333-3333-3333-3333-333333333333';
+
+-- Six personnes : quatre avec contrat, deux sans ; trois présentes plusieurs
+-- nuits sans hébergement renseigné. Le régime est contraint par
+-- projet_membres_regime_check, qui n'accepte pas « intermittent » tout court.
+INSERT INTO projet_membres (project_id, contact_id, nom, prenom, regime, specialite,
+                            movinmotion_contrat_ok, presence_days, hebergement, category)
+SELECT '33333333-3333-3333-3333-333333333333', c.id, c.nom, c.prenom,
+       'Intermittent Technicien', 'Technicien',
+       (row_number() OVER (ORDER BY c.id)) <= 4,
+       ARRAY[(current_date + 9)::text, (current_date + 10)::text, (current_date + 11)::text],
+       CASE WHEN (row_number() OVER (ORDER BY c.id)) <= 3 THEN 'Hôtel Central' END,
+       'EQUIPE TECHNIQUE'
+FROM contacts c
+WHERE c.org_id = '11111111-1111-1111-1111-111111111111'
+LIMIT 6;

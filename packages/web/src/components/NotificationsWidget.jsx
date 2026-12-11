@@ -14,11 +14,18 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
-import { NOTIF_TYPE_STYLE, NOTIF_FALLBACK_STYLE, notifRelTime } from '../lib/notifDisplay'
+import {
+  NOTIF_TYPE_STYLE,
+  NOTIF_FALLBACK_STYLE,
+  NOTIF_TYPES_COMMERCIAUX,
+  notifRelTime,
+} from '../lib/notifDisplay'
 
 const SHOWN = 5
 
-export default function NotificationsWidget() {
+// `discret` retire les notifications commerciales : voir
+// NOTIF_TYPES_COMMERCIAUX. Utilisé par l'accueil, qui s'ouvre en réunion.
+export default function NotificationsWidget({ discret = false }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [items, setItems] = useState([])
@@ -27,12 +34,15 @@ export default function NotificationsWidget() {
   useEffect(() => {
     if (!user?.id) return undefined
     let alive = true
-    supabase
+    let q = supabase
       .from('notifications')
       .select('*', { count: 'exact' })
       .eq('user_id', user.id)
       .eq('lu', false)
-      .order('created_at', { ascending: false })
+    if (discret) {
+      q = q.not('type', 'in', `(${NOTIF_TYPES_COMMERCIAUX.join(',')})`)
+    }
+    q.order('created_at', { ascending: false })
       .limit(SHOWN)
       .then(({ data, count }) => {
         if (!alive) return
@@ -42,7 +52,7 @@ export default function NotificationsWidget() {
     return () => {
       alive = false
     }
-  }, [user?.id])
+  }, [user?.id, discret])
 
   if (items.length === 0) return null
 

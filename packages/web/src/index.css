@@ -49,6 +49,22 @@
      et les bordures, où il est bon (6,94:1 sur --bg) et où l'assombrir
      aurait au contraire dégradé 290 usages. Mesuré le 11/12/2026. */
   --blue-solid: #1870e0;
+  /* ── Surfaces claires, pour les écrans qu'on lit ──────────────────────
+     Une carte claire posée sur le fond noir fait ressortir les chiffres
+     bien mieux qu'un gris sur gris : entre --bg (#111) et --bg-surf
+     (#1a1a1a) il n'y a que neuf points d'écart, donc les cartes ne se
+     détachent pas.
+
+     Réservées aux écrans de lecture (accueil, dashboard). JAMAIS aux
+     grilles de travail : un devis de vingt-six lignes en clair sur noir
+     serait illisible, et la densité y est une qualité. */
+  --card-lt: #faf9f7;
+  --card-lt-brd: #e4e2dc;
+  --card-lt-txt: #1a1a1a; /* 16,5:1 sur --card-lt, mesuré le 11/12/2026 */
+  --card-lt-txt-2: #5f5e5a; /* 6,2:1 sur --card-lt, conforme AA */
+  --card-lt-fill: #639922; /* barres de progression */
+  --card-lt-track: #e4e2dc;
+
   --purple: #9c5ffd;
   --purple-bg: rgba(156, 95, 253, 0.14);
   --purple-brd: rgba(156, 95, 253, 0.35);
@@ -895,6 +911,8 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
    matériel) n'ont pas pu être vérifiées faute de données de test.             */
 @media (pointer: coarse) and (max-width: 768px) {
   button,
+  /* Un bouton du Desk rendu en <a> : voir components/ui/Button.jsx. */
+  .ui-btn,
   a[role='button'],
   [role='tab'],
   [role='menuitem'],
