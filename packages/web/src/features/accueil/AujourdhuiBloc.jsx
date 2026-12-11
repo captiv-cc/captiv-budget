@@ -32,14 +32,14 @@ const COULEURS = {
   neutre: 'var(--card-lt-txt-2)',
 }
 
-export default function AujourdhuiBloc({ orgId }) {
+export default function AujourdhuiBloc({ orgId, estAdmin = false }) {
   const [suggestions, setSuggestions] = useState([])
   const [chargement, setChargement] = useState(true)
 
   useEffect(() => {
     let vivant = true
     setChargement(true)
-    chargerSuggestions(orgId).then((s) => {
+    chargerSuggestions(orgId, { estAdmin }).then((s) => {
       if (vivant) {
         setSuggestions(s)
         setChargement(false)
@@ -48,7 +48,7 @@ export default function AujourdhuiBloc({ orgId }) {
     return () => {
       vivant = false
     }
-  }, [orgId])
+  }, [orgId, estAdmin])
 
   // Rien à signaler : on le dit en une ligne plutôt que de laisser un bloc
   // vide, qui ferait croire à un chargement raté.

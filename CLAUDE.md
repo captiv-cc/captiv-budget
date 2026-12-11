@@ -182,9 +182,18 @@ contrat à faire   = !contrat_fait
 ```
 
 Tout écran qui parle de contrats doit les reprendre telles quelles, sous peine
-d'annoncer un autre chiffre que celui de l'écran vers lequel il renvoie. Un
-dossier se rattache à un projet par `embauche_dossiers.project_id` ; une
-embauche n'a pas de lien direct vers le projet.
+d'annoncer un autre chiffre que celui de l'écran vers lequel il renvoie. Même
+chose pour `infosManquantes()`, qui **a besoin de `contact_id`, `nom` et
+`prenom`** dans le select : sans eux, `estAPourvoir()` tient chaque ligne pour
+un poste à pourvoir et ne signale jamais rien.
+
+**Partir du dossier, pas du projet.** `embauche_dossiers` porte `statut`,
+`date_debut`, `date_fin` et `project_id` ; les projets, eux, n'ont souvent
+aucune date en production, les dates de tournage vivant dans le dossier et
+dans `embauche_jours`. Une règle de l'accueil partant des projets « dont la
+`date_debut` approche » ne voyait aucun des dossiers de Hugo. La vue
+d'ensemble `/embauches` est réservée aux admins ; un dossier sans projet ne se
+signale donc qu'à eux.
 
 **Ne pas se servir de `projet_membres`** pour ça. `movinmotion_contrat_ok` est
 un booléen hérité, `movinmotion_statut` n'est presque jamais renseigné, et

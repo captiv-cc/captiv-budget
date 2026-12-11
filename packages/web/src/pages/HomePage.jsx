@@ -66,7 +66,7 @@ function joursAvant(date) {
 }
 
 export default function HomePage() {
-  const { profile, org, isInternal, canSeeFinance } = useAuth()
+  const { profile, org, isAdmin, isInternal, canSeeFinance } = useAuth()
 
   const [chargement, setChargement] = useState(true)
   const [projets, setProjets] = useState([])
@@ -221,7 +221,7 @@ export default function HomePage() {
         )}
       </div>
 
-      <AujourdhuiBloc orgId={org?.id} />
+      <AujourdhuiBloc orgId={org?.id} estAdmin={isAdmin} />
 
       <SectionTitle description="Tous projets en cours confondus.">
         Où en est la production

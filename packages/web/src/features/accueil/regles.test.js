@@ -1,47 +1,86 @@
 import { describe, it, expect } from 'vitest'
-import { compterContrats, compterNuits, compterSansHebergement } from './regles'
+import { etatDossier, compterNuits, compterSansHebergement } from './regles'
 
-describe('compterContrats', () => {
+describe('etatDossier', () => {
+  // infosManquantes épargne les postes à pourvoir et réclame email, date de
+  // naissance et adresse. Un contact complet ne manque de rien.
+  const complet = {
+    email: 'x@y.fr',
+    date_naissance: '1990-01-01',
+    ville: 'Montpellier',
+  }
+
+  it('n’exige rien d’un poste encore à pourvoir', () => {
+    // estAPourvoir : ni contact, ni nom. Personne n'est dessus, donc il n'y
+    // a rien à réclamer, mais le contrat reste à faire.
+    const e = [{ id: 'a', contrat_fait: false }]
+    expect(etatDossier(e)).toMatchObject({ infos: 0, aFaire: 1 })
+  })
+
   it('ne renvoie rien sans embauche', () => {
-    expect(compterContrats([])).toEqual({ aFaire: 0, aSigner: 0, total: 0 })
-    expect(compterContrats(null)).toEqual({ aFaire: 0, aSigner: 0, total: 0 })
+    expect(etatDossier([])).toEqual({ infos: 0, aFaire: 0, aSigner: 0, contrats: 0 })
+    expect(etatDossier(null)).toEqual({ infos: 0, aFaire: 0, aSigner: 0, contrats: 0 })
   })
 
   it('sépare le contrat à rédiger de celui qui attend une signature', () => {
-    // Les deux conditions sont celles d'ATraiter.jsx, pour que l'accueil
-    // et l'écran Embauches donnent le même compte.
     const embauches = [
-      { id: 'a', contrat_fait: false, contrat_signe: false },
-      { id: 'b', contrat_fait: true, contrat_signe: false },
-      { id: 'c', contrat_fait: true, contrat_signe: true },
+      { id: 'a', nom: 'Dupont', contact: complet, contrat_fait: false },
+      {
+        id: 'b',
+        libelle_poste: 'Cadreur',
+        contact: complet,
+        contrat_fait: true,
+        contrat_signe: false,
+      },
+      {
+        id: 'c',
+        libelle_poste: 'Cadreur',
+        contact: complet,
+        contrat_fait: true,
+        contrat_signe: true,
+      },
     ]
-    expect(compterContrats(embauches)).toEqual({ aFaire: 1, aSigner: 1, total: 2 })
+    expect(etatDossier(embauches)).toMatchObject({ aFaire: 1, aSigner: 1, contrats: 2 })
   })
 
-  it('ne compte pas deux fois une ligne à faire ET non signée', () => {
+  it('ne compte pas deux fois une ligne à rédiger ET non signée', () => {
     // Sans contrat rédigé, la signature n'est pas encore un sujet.
-    expect(compterContrats([{ id: 'a', contrat_fait: false, contrat_signe: false }])).toEqual({
-      aFaire: 1,
-      aSigner: 0,
-      total: 1,
-    })
+    const e = [{ id: 'a', nom: 'Dupont', contact: complet, contrat_fait: false }]
+    expect(etatDossier(e)).toMatchObject({ aFaire: 1, aSigner: 0, contrats: 1 })
   })
 
-  it('ne retient rien quand tout est signé', () => {
+  it('compte les fiches incomplètes à part des contrats', () => {
     const embauches = [
-      { id: 'a', contrat_fait: true, contrat_signe: true },
-      { id: 'b', contrat_fait: true, contrat_signe: true },
+      // Contrat signé, mais il manque la date de naissance.
+      {
+        id: 'a',
+        nom: 'Dupont',
+        contact: { email: 'x@y.fr', ville: 'Montpellier' },
+        contrat_fait: true,
+        contrat_signe: true,
+      },
     ]
-    expect(compterContrats(embauches).total).toBe(0)
+    expect(etatDossier(embauches)).toMatchObject({ infos: 1, contrats: 0 })
   })
 
   it('reproduit le « 0/7 signés » de l’écran Embauches', () => {
     // Capture de Hugo : 7 embauches, 6 contrats à faire, 1 à faire signer.
     const embauches = [
-      ...Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, contrat_fait: false })),
-      { id: 's', contrat_fait: true, contrat_signe: false },
+      ...Array.from({ length: 6 }, (_, i) => ({
+        id: `f${i}`,
+        nom: 'Dupont',
+        contact: complet,
+        contrat_fait: false,
+      })),
+      {
+        id: 's',
+        libelle_poste: 'Cadreur',
+        contact: complet,
+        contrat_fait: true,
+        contrat_signe: false,
+      },
     ]
-    expect(compterContrats(embauches)).toEqual({ aFaire: 6, aSigner: 1, total: 7 })
+    expect(etatDossier(embauches)).toMatchObject({ aFaire: 6, aSigner: 1, contrats: 7 })
   })
 })
 

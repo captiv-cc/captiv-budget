@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { joursARisque, jourLong } from '../../lib/meteo'
+import { infosManquantes } from '../../lib/embauches'
 
 /**
  * Les règles qui alimentent le bloc « Aujourd'hui » de l'accueil.
@@ -75,67 +76,101 @@ async function regleMeteo(projets) {
 }
 
 /**
- * Les contrats qui restent à faire ou à faire signer.
+ * L'état d'un dossier d'embauche : ce qui reste à traiter.
  *
  * La source est `embauches`, le module qui suit réellement les contrats, et
- * non `projet_membres`. La première version lisait
- * `projet_membres.movinmotion_statut` et son régime : sur les vraies données
- * de Hugo, où le régime est rarement renseigné, elle annonçait « 1
- * intermittent » pendant que l'écran Embauches affichait « 0/7 signés,
- * 6 contrats à faire, 1 à faire signer ». Elle lisait une table où
- * l'information n'est pas tenue.
+ * les trois conditions sont celles d'ATraiter.jsx, pour que l'accueil et
+ * l'écran Embauches donnent le même compte et emploient les mêmes mots :
  *
- * Les deux conditions sont celles d'ATraiter.jsx, pour que l'accueil et
- * l'écran Embauches emploient les mêmes mots et donnent le même compte :
- *   contrat à faire    = !contrat_fait
- *   à faire signer     = contrat_fait && !contrat_signe
+ *   infos manquantes = infosManquantes(e).length > 0
+ *   contrat à faire  = !contrat_fait
+ *   à faire signer   = contrat_fait && !contrat_signe
  *
- * @param {Array} embauches lignes `embauches`
+ * @param {Array} embauches lignes `embauches`, contact joint
  */
-export function compterContrats(embauches) {
+export function etatDossier(embauches) {
+  let infos = 0
   let aFaire = 0
   let aSigner = 0
   for (const e of embauches || []) {
+    if (infosManquantes(e).length) infos++
     if (!e.contrat_fait) aFaire++
     else if (!e.contrat_signe) aSigner++
   }
-  return { aFaire, aSigner, total: aFaire + aSigner }
+  return { infos, aFaire, aSigner, contrats: aFaire + aSigner }
 }
 
-/** Des contrats d'embauche non signés alors que le tournage approche. */
-async function regleContrats(projets) {
+/**
+ * Les dossiers d'embauche en cours dont il reste quelque chose à traiter.
+ *
+ * La règle partait des projets, et n'en retenait que ceux portant une
+ * `date_debut` dans les trois semaines. Or les projets de Hugo n'en ont pas :
+ * les dates de tournage vivent dans le dossier d'embauche et dans
+ * `embauche_jours`. Résultat, SHARKNINJA affichait « 0/7 signés » sans que
+ * l'accueil n'en dise un mot. On part donc du dossier, qui porte ses dates,
+ * son statut et son projet.
+ *
+ * @param {string} orgId
+ * @param {boolean} estAdmin la vue d'ensemble /embauches lui est réservée,
+ *   donc un dossier sans projet n'est signalé qu'à lui.
+ */
+async function regleEmbauches(orgId, estAdmin) {
+  const { data: dossiers } = await supabase
+    .from('embauche_dossiers')
+    .select('id, nom, project_id, date_debut, date_fin')
+    .eq('org_id', orgId)
+    .eq('statut', 'en_cours')
+    .order('date_debut', { ascending: false, nullsFirst: false })
+    .limit(10)
+
   const out = []
-  for (const p of projets) {
-    // Un dossier d'embauche porte le project_id ; une embauche n'a pas de
-    // lien direct vers le projet, d'où la jointure.
-    const { data } = await supabase
+  for (const d of dossiers || []) {
+    if (!d.project_id && !estAdmin) continue
+    const { data: embauches } = await supabase
       .from('embauches')
-      .select('id, contrat_fait, contrat_signe, embauche_dossiers!inner(project_id)')
-      .eq('embauche_dossiers.project_id', p.id)
+      .select(
+        // contact_id, nom et prenom sont indispensables : sans eux
+        // estAPourvoir() tient toute embauche pour un poste à pourvoir, et
+        // infosManquantes() renvoie alors toujours une liste vide.
+        'id, contact_id, nom, prenom, email, contrat_fait, contrat_signe, contact:contacts(id, email, date_naissance, address, adresse, ville)',
+      )
+      .eq('dossier_id', d.id)
       .limit(1000)
-    const { aFaire, aSigner, total } = compterContrats(data)
-    if (!total) continue
-    const jours = Math.ceil((new Date(p.date_debut) - new Date()) / 86400000)
+    const { infos, aFaire, aSigner, contrats } = etatDossier(embauches)
+    if (!contrats && !infos) continue
+
     // On dit le partage quand il y a les deux : « 7 contrats » ne dit pas
     // s'il faut les rédiger ou les relancer, et ce n'est pas le même geste.
     const partage =
       aFaire && aSigner
-        ? `${aFaire} à faire, ${aSigner} à faire signer`
+        ? `${aFaire} à rédiger, ${aSigner} à faire signer`
         : aFaire
           ? 'à rédiger'
           : 'en attente de signature'
+    const manques = infos
+      ? `${infos} fiche${infos > 1 ? 's' : ''} incomplète${infos > 1 ? 's' : ''}`
+      : ''
+
+    const titre = contrats
+      ? `${contrats} contrat${contrats > 1 ? 's ne sont pas signés' : ' n’est pas signé'}`
+      : `${infos} fiche${infos > 1 ? 's d’embauche sont incomplètes' : ' d’embauche est incomplète'}`
+    const detail = contrats ? [d.nom, partage, manques].filter(Boolean).join(', ') : d.nom
+
+    const jours = d.date_debut ? Math.ceil((new Date(d.date_debut) - new Date()) / 86400000) : null
+
     out.push({
-      id: `contrats-${p.id}`,
+      id: `embauches-${d.id}`,
       icone: 'contrat',
-      titre: `${total} contrat${total > 1 ? 's ne sont pas signés' : ' n’est pas signé'}`,
-      detail:
-        jours > 0
-          ? `${p.title}, ${partage}, tournage dans ${jours} jours`
-          : `${p.title}, ${partage}`,
-      lien: `/projets/${p.id}/embauches`,
+      titre,
+      detail,
+      lien: d.project_id ? `/projets/${d.project_id}/embauches` : '/embauches',
       libelleLien: 'Ouvrir les embauches',
-      ton: jours <= 7 ? 'red' : 'neutre',
+      ton: jours != null && jours <= 7 ? 'red' : 'neutre',
     })
+    // Deux dossiers au plus. Le bloc n'affiche que cinq suggestions, et une
+    // organisation qui mène dix dossiers de front les remplirait toutes,
+    // évinçant la météo, l'hébergement et les livrables.
+    if (out.length === 2) break
   }
   return out
 }
@@ -250,13 +285,13 @@ async function regleLivrables(orgId) {
 }
 
 /** Toutes les suggestions, les plus urgentes d'abord. */
-export async function chargerSuggestions(orgId) {
+export async function chargerSuggestions(orgId, { estAdmin = false } = {}) {
   if (!orgId) return []
   try {
     const projets = await projetsProches(orgId)
     const lots = await Promise.all([
       regleMeteo(projets),
-      regleContrats(projets),
+      regleEmbauches(orgId, estAdmin),
       regleHebergement(projets),
       regleLivrables(orgId),
     ])
