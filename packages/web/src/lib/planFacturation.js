@@ -1,10 +1,19 @@
 /**
  * planFacturation — acompte, acomptes intermediaires et solde se definissent
- * par un pourcentage saisi, jamais par un montant.
+ * par un montant en euros OU par un pourcentage du devis, les deux lies,
+ * aucun des deux maitre. Decision de Hugo du 11/12/2026, qui remplace celle
+ * du meme jour disant « par un pourcentage, jamais par un montant » :
+ * « le montant peut etre en euros : exemple je veux un acompte de 10KHT sur
+ * un devis a 17783 €HT ».
  *
  * Le Desk affiche en permanence le reste a repartir, et refuse d'emettre
- * quand la somme des pourcentages depasse 100. En dessous de 100 il
- * l'affiche sans bloquer : un solde peut rester a poser.
+ * quand la somme depasse 100 % du devis. En dessous de 100 il l'affiche sans
+ * bloquer : un solde peut rester a poser.
+ *
+ * Le reste et le solde se calculent EN EUROS, jamais par le pourcentage.
+ * `pctFacture` arrondit au dixieme, et sur un devis a 17 783 € un solde
+ * calcule par 43,8 % donne 7 788,95 € au lieu de 7 783 € : six euros
+ * d'ecart, et deux nombres qui se contredisent sur le meme ecran.
  */
 
 const dixieme = (n) => Math.round(n * 10) / 10
@@ -71,4 +80,67 @@ export function blocageDepassement(autres, courante, totalHTFinal) {
   if (!(Number(totalHTFinal) > 0)) return false
   if (resteARepartir(autres, totalHTFinal).depasse) return false
   return resteARepartir([...(autres || []), courante], totalHTFinal).depasse
+}
+
+const centime = (n) => Math.round(n * 100) / 100
+
+/** La base d'un pourcentage, ou null quand il n'y en a pas. */
+function base(totalHTFinal) {
+  const total = Number(totalHTFinal)
+  return Number.isFinite(total) && total > 0 ? total : null
+}
+
+/**
+ * Le montant en euros que vaut un pourcentage du devis.
+ *
+ * `null` quand le devis n'a pas de total : une facture hors lot n'a pas de
+ * base, et rendre 0 ferait croire a un montant saisi.
+ */
+export function montantDepuisPct(pct, totalHTFinal) {
+  const total = base(totalHTFinal)
+  if (total === null) return null
+  const p = Number(pct)
+  if (!Number.isFinite(p)) return null
+  return centime((total * p) / 100)
+}
+
+/**
+ * Le pourcentage du devis que vaut un montant. Jamais plafonne a 100 : le
+ * champ euros ne plafonne rien, et les deux doivent se comporter pareil
+ * puisqu'aucun n'est maitre.
+ */
+export function pctDepuisMontant(montantHT, totalHTFinal) {
+  const total = base(totalHTFinal)
+  if (total === null) return null
+  const m = Number(montantHT)
+  if (!Number.isFinite(m)) return null
+  return Math.round((m / total) * 1000) / 10
+}
+
+/**
+ * Ce qu'il reste du devis, en euros, une fois les factures vivantes
+ * deduites. Les annulees sont exclues, et `idCourante` l'est aussi : la
+ * facture qu'on est en train d'editer ne se compte pas contre elle-meme.
+ *
+ * Un avoir (montant negatif) traverse le calcul sans cas particulier : il
+ * rend du devis, donc il augmente le reste.
+ */
+export function resteEnEuros(factures, totalHTFinal, idCourante) {
+  const total = base(totalHTFinal)
+  if (total === null) return 0
+  let pris = 0
+  for (const f of factures || []) {
+    if (f?.statut === 'annulee') continue
+    if (idCourante && f?.id === idCourante) continue
+    pris += Number(f?.montant_ht) || 0
+  }
+  return centime(total - pris)
+}
+
+/**
+ * Le montant a proposer pour un solde : ce qui reste, jamais negatif. Hugo
+ * peut l'ecraser, c'est une proposition et pas une contrainte.
+ */
+export function montantSolde(factures, totalHTFinal, idCourante) {
+  return Math.max(0, resteEnEuros(factures, totalHTFinal, idCourante))
 }

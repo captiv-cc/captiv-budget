@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isLate, fmtDate, sortKey, statutMeta, typeMeta, dateEcheance } from './factureStatuts'
+import { isLate, fmtDate, sortKey, statutMeta, typeMeta, dateEcheance, TYPES } from './factureStatuts'
 
 describe('isLate', () => {
   it('ignore une facture réglée ou annulée', () => {
@@ -79,5 +79,23 @@ describe('isLate ne parle que de ce que le client doit', () => {
   it('laisse tranquille une emise a venir ou sans echeance', () => {
     expect(isLate({ statut: 'emise', date_echeance: '2099-01-01' })).toBe(false)
     expect(isLate({ statut: 'emise' })).toBe(false)
+  })
+})
+
+describe('dateEcheance', () => {
+  it('un delai de zero donne une echeance au jour meme', () => {
+    expect(dateEcheance('2027-01-15', 0)).toBe('2027-01-15')
+  })
+
+  it('un delai absent ne donne pas d echeance', () => {
+    expect(dateEcheance('2027-01-15', null)).toBeNull()
+    expect(dateEcheance('2027-01-15', '')).toBeNull()
+  })
+})
+
+describe('les libelles des types', () => {
+  it('sont raccourcis', () => {
+    expect(TYPES.find((t) => t.key === 'acompte').label).toBe('Acompte')
+    expect(TYPES.find((t) => t.key === 'solde').label).toBe('Solde')
   })
 })

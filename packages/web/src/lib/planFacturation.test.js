@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { pctFacture, resteARepartir, pctDepart, objetFacture, blocageDepassement } from './planFacturation'
+import {
+  pctFacture,
+  resteARepartir,
+  pctDepart,
+  objetFacture,
+  blocageDepassement,
+  montantDepuisPct,
+  pctDepuisMontant,
+  resteEnEuros,
+  montantSolde,
+} from './planFacturation'
 
 describe('pctFacture', () => {
   it('rend le pourcentage du devis, arrondi au dixieme', () => {
@@ -91,5 +101,59 @@ describe('blocage du depassement', () => {
 
   it('ne bloque rien sans total de devis', () => {
     expect(blocageDepassement([{ montant_ht: 500 }], { montant_ht: 500 }, 0)).toBe(false)
+  })
+})
+
+describe('les deux unites du montant', () => {
+  it('rend null quand il n y a pas de base de calcul', () => {
+    expect(pctDepuisMontant(10000, 0)).toBeNull()
+    expect(pctDepuisMontant(10000, null)).toBeNull()
+    expect(montantDepuisPct(50, 0)).toBeNull()
+  })
+
+  it('convertit dans les deux sens, sur l exemple de Hugo', () => {
+    expect(pctDepuisMontant(10000, 17783)).toBeCloseTo(56.2, 1)
+    expect(montantDepuisPct(30, 17783)).toBeCloseTo(5334.9, 2)
+  })
+
+  it('ne plafonne pas le pourcentage a 100', () => {
+    expect(pctDepuisMontant(20000, 17783)).toBeCloseTo(112.5, 1)
+  })
+})
+
+describe('le reste et le solde, en euros', () => {
+  it('calcule le reste en euros, jamais par le pourcentage arrondi', () => {
+    // 10 000 € sur 17 783 € : le solde est 7 783 €, pas 7 788,95 € que
+    // donnerait 43,8 % arrondi au dixieme.
+    const factures = [{ id: 'a', montant_ht: 10000, statut: 'emise' }]
+    expect(resteEnEuros(factures, 17783)).toBe(7783)
+    expect(montantSolde(factures, 17783)).toBe(7783)
+  })
+
+  it('exclut les annulees et la facture en cours d edition', () => {
+    const factures = [
+      { id: 'a', montant_ht: 10000, statut: 'emise' },
+      { id: 'b', montant_ht: 5000, statut: 'annulee' },
+      { id: 'c', montant_ht: 2000, statut: 'planifiee' },
+    ]
+    expect(resteEnEuros(factures, 17783, 'c')).toBe(7783)
+  })
+
+  it('traverse un avoir sans basculer en depassement', () => {
+    const factures = [
+      { id: 'a', montant_ht: 10000, statut: 'emise' },
+      { id: 'b', montant_ht: -2000, statut: 'emise' },
+    ]
+    expect(resteEnEuros(factures, 17783)).toBe(9783)
+  })
+
+  it('rend le total quand il n y a aucune facture', () => {
+    expect(montantSolde([], 17783)).toBe(17783)
+  })
+
+  it('survit a une facture hors lot, sans devis de reference', () => {
+    // lot_id nul : pas de devis, donc pas de base. Zero, pas NaN.
+    expect(resteEnEuros([], 0)).toBe(0)
+    expect(montantSolde([], null)).toBe(0)
   })
 })

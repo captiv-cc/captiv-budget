@@ -14,9 +14,9 @@ import { CalendarClock, Send, CheckCircle2, Ban } from 'lucide-react'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 export const TYPES = [
-  { key: 'acompte', label: 'Acompte initial', color: 'blue' },
+  { key: 'acompte', label: 'Acompte', color: 'blue' },
   { key: 'acompte_intermediaire', label: 'Acompte intermédiaire', color: 'blue' },
-  { key: 'solde', label: 'Solde final', color: 'green' },
+  { key: 'solde', label: 'Solde', color: 'green' },
   { key: 'globale', label: 'Facture globale', color: 'purple' },
 ]
 
@@ -75,11 +75,20 @@ export function fmtDate(d) {
   return `${day}/${m}/${y}`
 }
 
-// Calculer la date d'échéance
+/**
+ * L'echeance : la date de depart plus le delai de paiement.
+ *
+ * Un delai de ZERO veut dire comptant, et donne une echeance au jour meme.
+ * Le test de veracite d'avant le confondait avec un delai absent et rendait
+ * `null`, donc une facture payable comptant n'avait pas d'echeance.
+ */
 export function dateEcheance(dateEnvoi, delai) {
-  if (!dateEnvoi || !delai) return null
+  if (!dateEnvoi) return null
+  if (delai === null || delai === undefined || delai === '') return null
+  const n = Number(delai)
+  if (!Number.isFinite(n)) return null
   const d = new Date(dateEnvoi)
-  d.setDate(d.getDate() + Number(delai))
+  d.setDate(d.getDate() + n)
   return d.toISOString().split('T')[0]
 }
 
