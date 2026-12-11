@@ -15,6 +15,7 @@ import {
   ArrowRight,
   FolderOpen,
 } from 'lucide-react'
+import { unionPrereglages } from '../lib/outils'
 import { projectSchema } from '../lib/schemas'
 import { normalizeSearch } from '../lib/searchUtils'
 import { useFormValidation } from '../hooks/useFormValidation'
@@ -130,6 +131,33 @@ export default function Projets() {
     }))
   }
 
+  // Applique au projet neuf les outils préréglés pour ses types. Sans
+  // préréglage correspondant, n'écrit rien : outils_actifs reste NULL (tout
+  // afficher). Ne lève jamais.
+  async function appliquerPrereglage(projectId, types) {
+    if (!types || types.length === 0) return
+    try {
+      let q = supabase.from('org_outils_prereglages').select('type_projet, outils')
+      if (org?.id) q = q.eq('org_id', org.id)
+      const { data: prereglages, error: errLecture } = await q
+      if (errLecture) throw errLecture
+      const outils = unionPrereglages(types, prereglages)
+      if (outils === null) return
+      // .select() : une RLS qui refuse renvoie error null et zéro ligne.
+      const { data: lignes, error: errEcriture } = await supabase
+        .from('projects')
+        .update({ outils_actifs: outils })
+        .eq('id', projectId)
+        .select('id')
+      if (errEcriture) throw errEcriture
+      if (!lignes || lignes.length === 0) {
+        console.warn('[Projets] préréglage non appliqué (aucune ligne modifiée)')
+      }
+    } catch (err) {
+      console.warn('[Projets] préréglage non appliqué :', err)
+    }
+  }
+
   async function handleCreate(e) {
     e.preventDefault()
     const validated = validate(form)
@@ -154,6 +182,10 @@ export default function Projets() {
       return
     }
     if (data) {
+      // Préréglage par type : écriture séparée, après la RPC (qu'on ne touche
+      // pas, elle est ouverte à anon). Un échec ne défait rien et ne bloque
+      // pas la navigation : le projet montre alors tous ses outils.
+      await appliquerPrereglage(data.id, form.types_projet)
       setShowModal(false)
       setForm({ title: '', client_id: '', types_projet: [], status: 'prospect' })
       setClientSearch('')
