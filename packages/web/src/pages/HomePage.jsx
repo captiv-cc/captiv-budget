@@ -6,8 +6,9 @@ import ProjectAvatar from '../features/projets/components/ProjectAvatar'
 import LivrablesGlobalWidget from '../features/livrables/components/LivrablesGlobalWidget'
 import NotificationsWidget from '../components/NotificationsWidget'
 import AujourdhuiBloc from '../features/accueil/AujourdhuiBloc'
+import SurLeTerrain from '../features/accueil/SurLeTerrain'
 import { Button, Card, EtatVide, MetricCard, SectionTitle } from '../components/ui'
-import { FolderOpen, Users, Plus, ArrowRight, Lock } from 'lucide-react'
+import { Plus, ArrowRight, Lock } from 'lucide-react'
 
 // ════════════════════════════════════════════════════════════════════════════
 // Accueil
@@ -69,11 +70,13 @@ export default function HomePage() {
 
   const [chargement, setChargement] = useState(true)
   const [projets, setProjets] = useState([])
+  const [membres, setMembres] = useState([])
   const [stats, setStats] = useState({
     projetsActifs: 0,
     livrables: 0,
     livrablesEnRetard: 0,
     crew: 0,
+    crewComplet: true,
     crewConfirmes: 0,
     crewSuivis: 0,
     prochaineEcheance: null,
@@ -110,12 +113,23 @@ export default function HomePage() {
           .eq('org_id', org.id)
           .eq('status', 'en_cours'),
 
+        // Une seule requête pour le compteur Crew et pour « Sur le terrain ».
+        // count exact et limite explicite : PostgREST tronque à 1 000 lignes
+        // sans le dire, et un compteur silencieusement plafonné est pire
+        // qu'un compteur absent.
         supabase
           .from('projet_membres')
-          .select('id, movinmotion_contrat_ok, projects!inner(org_id, status)')
+          .select(
+            'id, movinmotion_contrat_ok, presence_days, projects!inner(id, title, org_id, status)',
+            {
+              count: 'exact',
+            },
+          )
           .eq('projects.org_id', org.id)
           .eq('projects.status', 'en_cours')
-          .not('contact_id', 'is', null),
+          .not('contact_id', 'is', null)
+          .order('id', { ascending: true })
+          .limit(1000),
 
         supabase
           .from('livrables')
@@ -137,7 +151,7 @@ export default function HomePage() {
       const lu = (i) => (reponses[i].status === 'fulfilled' ? reponses[i].value : {})
       const { data: projs } = lu(0)
       const { count: nbActifs } = lu(1)
-      const { data: membres } = lu(2)
+      const { data: membres, count: nbMembres } = lu(2)
       const { data: livrables } = lu(3)
       const { data: prochains } = lu(4)
 
@@ -147,11 +161,16 @@ export default function HomePage() {
       ).length
 
       if (projs) setProjets(projs)
+      setMembres(membres || [])
       setStats({
         projetsActifs: nbActifs || 0,
         livrables: livrables?.length || 0,
         livrablesEnRetard: enRetard,
-        crew: membres?.length || 0,
+        crew: nbMembres ?? membres?.length ?? 0,
+        // Au-delà de mille membres on n'a pas tout : on garde le compte
+        // exact, mais on renonce à la proportion plutôt que d'en donner
+        // une fausse.
+        crewComplet: (membres?.length || 0) === (nbMembres ?? membres?.length ?? 0),
         crewConfirmes: (membres || []).filter((m) => m.movinmotion_contrat_ok).length,
         // Combien de membres ont un suivi de contrat renseigné, quel qu'il
         // soit. Sans cette distinction, une organisation qui ne tient pas la
@@ -228,12 +247,15 @@ export default function HomePage() {
               value: stats.crew,
               // Pas de barre quand le suivi des contrats n'est pas tenu :
               // une jauge à zéro affirme quelque chose de faux.
-              progress: stats.crewSuivis ? stats.crewConfirmes / stats.crew : null,
+              progress:
+                stats.crewSuivis && stats.crewComplet ? stats.crewConfirmes / stats.crew : null,
               sub: !stats.crew
                 ? 'personne d\u2019affecté'
-                : stats.crewSuivis
-                  ? `${stats.crewConfirmes} avec contrat`
-                  : 'contrats non suivis ici',
+                : !stats.crewComplet
+                  ? 'sur les projets en cours'
+                  : stats.crewSuivis
+                    ? `${stats.crewConfirmes} avec contrat`
+                    : 'contrats non suivis ici',
             },
             {
               label: 'Livrables',
@@ -393,35 +415,16 @@ export default function HomePage() {
             <LivrablesGlobalWidget orgId={org?.id} daysAhead={14} limit={8} />
           </div>
 
-          <div>
-            <SectionTitle>Raccourcis</SectionTitle>
-            <div className="flex flex-col gap-2">
-              {isInternal ? (
-                <>
-                  <Button
-                    variant="secondary"
-                    icon={FolderOpen}
-                    to="/projets"
-                    className="justify-start"
-                  >
-                    Projets
-                  </Button>
-                  <Button variant="secondary" icon={Users} to="/crew" className="justify-start">
-                    Crew
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="secondary"
-                  icon={FolderOpen}
-                  to="/projets"
-                  className="justify-start"
-                >
-                  Mes projets
-                </Button>
-              )}
+          {isInternal && (
+            <div>
+              <SectionTitle description="Les jours de tournage qui viennent.">
+                Sur le terrain
+              </SectionTitle>
+              <Card padded={false}>
+                <SurLeTerrain membres={membres} />
+              </Card>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
