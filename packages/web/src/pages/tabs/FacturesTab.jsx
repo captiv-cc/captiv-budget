@@ -19,6 +19,7 @@ import { fmtEur } from '../../lib/cotisations'
 import LotScopeSelector from '../../components/LotScopeSelector'
 import LignesFacture from '../../features/factures/LignesFacture'
 import CopieQonto from '../../features/factures/CopieQonto'
+import PrevisionModal from '../../features/factures/PrevisionModal'
 import ChampsFacture from '../../features/factures/ChampsFacture'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
 import { ecartLignes, baseEgalite, libelleBase, emissionBloquee } from '../../lib/factureLignes'
@@ -59,6 +60,7 @@ import {
   ChevronDown,
   ChevronRight,
   Package,
+  CalendarPlus,
 } from 'lucide-react'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -1236,6 +1238,19 @@ export default function FacturesTab() {
   const [loading, setLoading] = useState(true)
   const [modal, setModal] = useState(false)
   const [editing, setEditing] = useState(null)
+  const [prevision, setPrevision] = useState(false)
+
+  /**
+   * Le crayon ouvre l'ecran qui correspond a l'etat de la facture : une
+   * planifiee n'est pas partie, il n'y a rien a lui demander d'autre que sa
+   * prevision. Une facture emise, reglee ou annulee ouvre l'ecran d'emission,
+   * qui porte en plus le bloc « chez Qonto ».
+   */
+  function ouvrirFacture(fac) {
+    setEditing(fac)
+    if (fac?.statut === 'planifiee') setPrevision(true)
+    else setModal(true)
+  }
   const [deleting, setDeleting] = useState(null)
   // Refus de changement de statut depuis la pastille de la liste : { id, message }.
   const [blocageStatut, setBlocageStatut] = useState(null)
@@ -1395,6 +1410,7 @@ export default function FacturesTab() {
     // rien a ecrire, et surtout rien a effacer.
     if (factureId && lignes) await remplacerLignes(factureId, lignes)
     setModal(false)
+    setPrevision(false)
     setEditing(null)
     load()
   }
@@ -1502,23 +1518,39 @@ export default function FacturesTab() {
           </div>
         </div>
         {canEdit && (
-          <button
-            onClick={() => {
-              setEditing(null)
-              setModal(true)
-            }}
-            disabled={activeLots.length === 0}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-            style={{ background: 'var(--blue-solid)' }}
-            title={
-              activeLots.length === 0
-                ? "Créez d'abord un lot dans l'onglet Devis"
-                : 'Nouvelle facture'
-            }
-          >
-            <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Nouvelle facture</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Deux gestes, parce que ce sont deux moments : poser ce qu'on
+                compte facturer, et emettre ce qui part chez le client. */}
+            <button
+              onClick={() => {
+                setEditing(null)
+                setPrevision(true)
+              }}
+              className="flex items-center gap-2 px-3 rounded-lg text-sm font-medium transition-colors"
+              style={{
+                minHeight: 44,
+                background: 'var(--bg-elev)',
+                border: '1px solid var(--brd)',
+                color: 'var(--txt-2)',
+              }}
+              title="Poser ce que ce projet doit facturer, avant de l'émettre"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              <span className="hidden sm:inline">Poser une prévision</span>
+            </button>
+            <button
+              onClick={() => {
+                setEditing(null)
+                setModal(true)
+              }}
+              className="flex items-center gap-2 px-3 rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90"
+              style={{ minHeight: 44, background: 'var(--blue-solid)' }}
+              title="Émettre une facture maintenant"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Nouvelle facture</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -1820,8 +1852,7 @@ export default function FacturesTab() {
                   gridCols={gridCols}
                   canEdit={canEdit}
                   onEdit={(fac) => {
-                    setEditing(fac)
-                    setModal(true)
+                    ouvrirFacture(fac)
                   }}
                   onDelete={handleDelete}
                   onChangeStatut={handleChangeStatut}
@@ -1865,8 +1896,7 @@ export default function FacturesTab() {
                         dim
                         canEdit={canEdit}
                         onEdit={(fac) => {
-                          setEditing(fac)
-                          setModal(true)
+                          ouvrirFacture(fac)
                         }}
                         onDelete={handleDelete}
                         onChangeStatut={handleChangeStatut}
@@ -1916,7 +1946,25 @@ export default function FacturesTab() {
         </div>
       )}
 
-      {/* Modal */}
+      {/* Écran 1 : poser une prévision */}
+      <PrevisionModal
+        open={prevision}
+        onClose={() => {
+          setPrevision(false)
+          setEditing(null)
+        }}
+        onSave={handleSave}
+        facture={editing}
+        project={project}
+        projectId={projectId}
+        factures={factures}
+        lots={lots}
+        activeLots={activeLots}
+        refDevisByLot={refDevisByLot}
+        refSynthByLot={refSynthByLot}
+      />
+
+      {/* Écrans 2 et 3 : émettre, et modifier une facture partie */}
       <FactureModal
         open={modal}
         onClose={() => {
