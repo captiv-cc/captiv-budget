@@ -64,3 +64,9 @@ BEGIN
   RETURN NEW;
 END;
 $function$;
+
+-- Le commentaire CATALOGUE, que CREATE OR REPLACE conserve tel quel : sans
+-- cette ligne, la base continue d'annoncer l'ancienne regle a qui l'interroge,
+-- alors meme que le corps de la fonction porte la nouvelle.
+COMMENT ON FUNCTION public.projects_guard_admin_cols() IS
+  'PROJ-INFO-EDIT : fige les colonnes administratives de projects (org_id, client_id, status, archived_at, ref_projet, date_devis, note_prod) pour les profils qui editent la fiche via le droit outil projet_info. bon_commande fait exception depuis le 12/12/2026 : il suit ce droit, et un compte qui ne l''a pas se voit refuser le changement par une erreur 42501. Admin et charge_prod passent au travers.';

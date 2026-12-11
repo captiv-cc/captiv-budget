@@ -207,6 +207,7 @@ BEGIN;
 DO $$
 DECLARE
   v_src text;
+  v_com text;
 BEGIN
   SELECT prosrc INTO v_src FROM pg_proc WHERE proname = 'projects_guard_admin_cols';
   IF v_src IS NULL THEN
@@ -218,6 +219,22 @@ BEGIN
   IF v_src NOT LIKE '%projet_info%' THEN
     RAISE EXCEPTION 'Cas 5 : la fonction ne dit pas que bon_commande suit projet_info.';
   END IF;
-  RAISE NOTICE 'OK  cas 5 : la fonction porte la nouvelle regle';
+
+  -- Le commentaire CATALOGUE, pas celui du corps. CREATE OR REPLACE conserve
+  -- le premier : une migration qui ne reecrit que le second laisse la base
+  -- annoncer l'ancienne regle a qui l'interroge. Et chercher « projet_info »
+  -- dans prosrc ne prouve rien : l'appel can_edit_outil(NEW.id, 'projet_info')
+  -- met cette chaine dans le corps de toute facon.
+  SELECT obj_description('public.projects_guard_admin_cols'::regproc, 'pg_proc')
+    INTO v_com;
+  IF v_com IS NULL THEN
+    RAISE EXCEPTION 'Cas 5 : la fonction n''a aucun commentaire catalogue.';
+  END IF;
+  IF v_com NOT LIKE '%bon_commande%' THEN
+    RAISE EXCEPTION
+      'Cas 5 : le commentaire catalogue ne dit pas le sort de bon_commande. Il dit : %', v_com;
+  END IF;
+
+  RAISE NOTICE 'OK  cas 5 : la fonction et son commentaire portent la nouvelle regle';
 END $$;
 COMMIT;
