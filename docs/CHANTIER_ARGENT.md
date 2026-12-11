@@ -93,10 +93,20 @@ Quatre choses à savoir avant de reprendre :
   fusionner déplace des références d'argent et choisit quel nom survit, donc
   c'est la décision de Hugo. La jouer répond à la question.
 
-Non poussées, toutes testées en local seulement :
 `20261212180000_budget_reel_tiers.sql` et
-`20261212190000_fournisseurs_nom_unique.sql` pour l'étape 4,
-`20261211210000_fusion_fournisseur_cinecom.sql`, qui relève du même sujet.
+`20261212190000_fournisseurs_nom_unique.sql` sont **passées en production le
+11/12/2026**, et `supabase db push --dry-run` répond « Remote database is up
+to date ». La seconde n'a pas levé, ce qui répond à la question restée
+ouverte : **la production ne porte aucun doublon de fournisseur.**
+`20261211210000_fusion_fournisseur_cinecom.sql` n'a donc plus d'objet et reste
+non poussée.
+
+Vérifié en production : `anon` lit `budget_reel` en HTTP 200 avec un tableau
+vide, et son écriture est refusée en 401 `42501`. **Non vérifié en
+production** : qu'un compte connecté crée bien une ligne de budget réel, le
+chemin exact du défaut 403 corrigé par le `SECURITY DEFINER`. Le cas 7 du test
+l'emprunte en local ; en production il faut ouvrir un budget réel et saisir un
+coût une fois.
 
 ### Ce qui est déjà là et qu'on garde
 
