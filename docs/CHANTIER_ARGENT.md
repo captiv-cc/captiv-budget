@@ -1,0 +1,549 @@
+# Chantier ARGENT
+
+Devis, budget réel, facturation, prévision. La chaîne complète de l'argent
+dans le Desk.
+
+---
+
+## 0. Où on en est
+
+**État : conçu, validé par Hugo le 11/12/2026, pas commencé.**
+Aucune ligne de code écrite. Une seule migration existe,
+`20261211210000_fusion_fournisseur_cinecom.sql`, testée en local, **non
+poussée**.
+
+### Ce qui est déjà là et qu'on garde
+
+Le budget réel n'est pas à construire, il est à reprendre. `BudgetReelTab.jsx`
+adosse déjà chaque ligne du devis à une ligne de suivi, sans re-saisie, avec
+coût prévu, coût réel en saisie directe, additifs par bloc, validé et payé par
+ligne, totaux par bloc et KPI par lot. `RecapPaiements.jsx`, 768 lignes,
+groupe déjà par personne et par fournisseur avec les colonnes Prévu, Facturé
+et Statut, et trie les non-payés en premier. `FournisseurSelect.jsx` enregistre
+un vrai fournisseur via `devis_lines.fournisseur_id`.
+
+`factures` existe en base avec `type`, `numero`, `objet`, `delai_paiement`,
+`date_echeance`, `qonto_url` et `lot_id`. Trois des six manques de la liste de
+Hugo sont donc déjà couverts côté données.
+
+### Ce qui reste à faire
+
+Dans l'ordre, chaque étape rendant la suivante possible :
+
+1. Numérotation des lots, figeage du budget à l'acceptation.
+2. Lignes de facture et préparation Qonto.
+3. Factures hors projet, avec leur migration de sécurité.
+4. Budget réel refait : nature du tiers, deux vues, densité.
+5. Attribution des coûts aux factures client.
+6. Page Compta globale.
+
+### Ce que Hugo a écarté
+
+- La liaison Qonto. Chantier séparé, **après** cette refonte. Voir section 12.
+- Les virements et bénéficiaires SEPA. Aucun agent ne déclenche un paiement.
+- Que le Desk calcule un numéro de facture. Qonto les génère, chronologiques.
+- Une date obligatoire sur le « payé ». Il ne sait pas quand il paiera, ça
+  dépend de quand le client règle.
+- Bloquer un déverrouillage de devis déjà facturé. On avertit, on ne bloque pas.
+
+### Les pièges
+
+- **Deux tables `matos` référencent `fournisseurs` en ON DELETE CASCADE.**
+  Supprimer un fournisseur détruit des lignes de matériel sans aucun message.
+  Toute fusion repointe avant de supprimer.
+- **Aucune contrainte d'unicité sur `fournisseurs(org_id, nom)`.** C'est ce qui
+  a laissé deux CINECOM coexister. La contrainte n'est pas encore posée : il
+  faut d'abord savoir quels autres doublons existent en production.
+- **`RecapPaiements` saute toute ligne de devis sans `fournisseur_id`**
+  (`if (!fId) continue`, ligne 86), et aussi celles dont le fournisseur est
+  absent de la map. Une ligne humaine sans membre lié tombe dans le même trou.
+  Un coût réel peut donc peser sur la marge et n'apparaître dans la liste de
+  personne à payer. C'est l'origine des 30 € manquants, section 11. Les
+  additifs, eux, sont lus par le champ **texte** `budget_reel.fournisseur` :
+  ils ne sont sautés que si ce texte est vide.
+- **La RLS de `factures` passe entièrement par `project_id`.** Une facture sans
+  projet disparaît pour tout le monde, sans erreur. Voir section 6.
+- **Toute fonction créée est exécutable par `anon` par défaut.** Le `REVOKE`
+  explicite est obligatoire, et `supabase/tests/securite.sql` compte.
+- **`TAUX_INTERM = 0.67`** dans `features/budget-reel/utils.js` est un
+  coefficient en dur, appliqué à tout `isIntermittentLike`, **y compris
+  Ext. Intermittent**, donc au-delà de la seule paie. La marge est juste au
+  centime sur le matériel et approchée partout ailleurs, tant que les Embauches
+  ne remontent pas le montant réel.
+
+---
+
+## 1. Pourquoi
+
+Hugo tient aujourd'hui sa prévision de chiffre d'affaires dans un tableur,
+recopié à la main depuis le Desk et depuis Qonto. Le tableur sait ce que le
+Desk ignore : quelles factures sont parties, lesquelles sont payées, ce qui
+reste une fois les coûts déduits.
+
+Le Desk, lui, sait tout le reste : les devis, les lots, les coûts réels, les
+équipes. Mais sa chaîne s'arrête à l'acceptation du devis. Entre le devis
+signé et la facture dans Qonto, il n'y a rien.
+
+L'objet du chantier est de fermer cette chaîne, et de rendre le tableur inutile.
+
+## 2. Objectifs, non-objectifs, anti-objectifs
+
+**Objectifs.** Un devis accepté déclenche la facturation. Les factures
+d'acompte, de solde et globales existent dans le Desk. Une facture se prépare
+au format exact que Qonto attend, et se recopie en un geste. Les coûts
+s'attribuent aux factures et le dépassement se voit. Le budget réel dit qui
+doit facturer, qui a facturé, qui est payé. Une page globale remplace le
+tableur, en séparant ce qui revient à Hugo de ce qui reste à la structure.
+
+**Non-objectifs.** Émettre la facture : c'est Qonto. Générer un numéro de
+facture : c'est Qonto. Gérer la TVA au-delà de ce que le Desk fait déjà.
+Remplacer la comptabilité.
+
+**Anti-objectifs.** Un écran qui affiche deux totaux contradictoires. Un
+rapprochement automatique qui devine. Un chiffre juste qui disparaît parce
+qu'une ligne n'a pas de tiers. Une marge où le bénéfice de Hugo est compté
+comme une dépense.
+
+## 3. Contraintes
+
+JavaScript pur en `.jsx`, jamais TypeScript. Tout en français, aucun tiret
+cadratin dans l'interface. Le moins de clics possible. Jamais de choix
+implicite pour un export. Six pas typographiques, la règle de lint refuse le
+reste. Plancher tactile de 44 px. Toute migration qui crée une fonction lui
+retire `PUBLIC`. La CI doit rester verte.
+
+## 4. Approches considérées
+
+**A. Tout reconstruire autour d'une table de facturation neuve.** Écartée :
+`factures` existe déjà avec la bonne forme, et le budget réel tourne. On
+jetterait du travail qui marche.
+
+**B. Poser la facturation à côté, sans toucher au budget réel.** Écartée après
+l'examen de l'écran réel : le budget réel affiche aujourd'hui deux totaux qui
+diffèrent de 30 €, compte l'interne comme un coût, et saute des lignes du
+récap. Brancher une couche de plus dessus propagerait ces erreurs.
+
+**C. Reprendre le budget réel sur son axe manquant, puis bâtir la facturation
+dessus.** **Retenue.** Le budget réel est organisé par bloc de devis, ce qui
+répond à « est-ce que je tiens mon prévisionnel ». L'argent, lui, circule par
+tiers : CINECOM facture cinq lignes en une fois, une personne peut facturer sa
+pré-production, son tournage, une optique et ses péages en une seule facture.
+On ajoute cet axe, et tout le reste s'y adosse.
+
+## 5. Le modèle : l'interne n'est pas un coût
+
+C'est la décision structurante du chantier.
+
+Un coût externe sort de la société. L'interne, non : c'est Hugo. Les
+additionner fait disparaître son bénéfice dans une ligne de dépense.
+
+La lecture juste est une cascade :
+
+```
+Vente HT
+ moins Coûts externes      (ce qui sort)
+ = Marge brute
+     dont Interne          (bénéfice perso)
+     dont Reste            (structure)
+```
+
+Le signal est le **régime `'Interne'`**, celui que la fiche affiche déjà en
+badge. La colonne booléenne `devis_lines.interne` existe aussi, mais elle n'est
+lue nulle part pour un calcul : elle n'est que recopiée lors d'une duplication
+ou d'un import (`lib/devisDuplicate.js`, `DevisTab.jsx`). **On s'appuie sur le
+régime et on laisse le booléen tranquille.**
+
+**C'est donc une affaire de présentation, pas de modèle**, et le calcul est
+même déjà fait : `calcSynthese` renvoie `totalInterne` et `pctInterne`, et
+exclut déjà `'Interne'` de `totalMarge` (`if (line.regime !== 'Interne')`). Le
+budget réel ne s'en sert pas. Il suffit de le lire.
+
+La règle : aucun écran n'additionne l'interne avec les coûts externes, nulle
+part, et les deux parts de la marge brute s'affichent toujours ensemble.
+
+Conséquences directes : le bloc Production du projet Check in Capta n'affiche
+plus « marge 0 % », mais 800 € de marge brute dont 800 € d'interne. Le récap
+des paiements ne réclame plus à Hugo de se payer lui-même : son total dû passe
+de 2 960,17 € à 2 160,17 €. Et l'interne n'est pas attribuable à une facture,
+puisqu'il ne sort pas.
+
+Sur une saison, la page globale totalise les deux parts séparément. C'est là
+que se lit la rentabilité pro contre perso, qui ne se juge pas projet par
+projet.
+
+## 6. Données
+
+### Numérotation des lots
+
+Le numéro appartient au **lot**, pas au devis, puisque `version_number` existe
+déjà sur `devis`.
+
+- `devis_lots.numero text` : `DE{AAAAMM}-{séquence}`, exemple `DE202612-001`.
+- Affichage : `numero` suffixé de la version, `DE202612-001-V02`.
+- Séquence par organisation et par mois, attribuée par une fonction
+  `public.prochain_numero_lot(uuid)` en `SECURITY DEFINER` avec verrou
+  consultatif, **avec son `REVOKE EXECUTE ... FROM PUBLIC`** et un `GRANT` à
+  `authenticated`. Mettre à jour le compte de `supabase/tests/securite.sql`.
+- Les lots existants reçoivent un numéro rétroactif, par ordre de création.
+
+### Figeage du budget
+
+- `devis_lots.budget_fige_devis_id uuid REFERENCES devis(id)`
+- `devis_lots.budget_fige_at timestamptz`
+
+`lib/lots.js::pickRefDevis` prend déjà le dernier devis **accepté**, et retombe
+sur la version la plus haute tous statuts confondus quand aucun ne l'est. Le
+défaut n'est donc pas qu'il lise le mauvais devis, mais qu'il **suive** : une
+V3 acceptée déplace le budget, et tant que rien n'est accepté le prévisionnel
+suit un brouillon qu'on est en train d'écrire.
+
+Le figeage se branche sur `pickRefDevis` plutôt que de le remplacer : quand
+`budget_fige_devis_id` est posé, c'est lui qui gagne ; sinon le comportement
+actuel reste, pour les lots d'avant.
+
+Accepter une version suivante demande une confirmation explicite, qui dit ce
+que le budget devient. Déverrouiller un devis déjà facturé affiche un
+avertissement nommant les factures concernées, sans bloquer.
+
+**Un devis accepté puis refusé après coup ne libère pas le budget.** Le figeage
+tient jusqu'à l'acceptation d'une autre version. Libérer déplacerait en silence
+les coûts déjà constatés contre lui. Décision de Hugo du 11/12/2026.
+
+**Un projet peut s'annuler sans que rien ne se fasse.** C'est un cas distinct
+et il lui faut sa sortie, sinon un lot mort gonfle la prévision pour toujours :
+archiver le lot (`devis_lots.archived` existe) conserve le budget figé comme
+trace, passe ses factures encore à émettre en `annulee`, et le retire des deux
+blocs de la page globale. Rien n'est supprimé.
+
+### Nature du tiers
+
+Un frais peut être une société qui facture : les péages de Vinci en sont un.
+**La nature ne se déduit donc pas du régime.** Elle est préremplie d'après lui
+et reste modifiable.
+
+- `budget_reel.tiers_nature text` dans
+  `('societe','personne','intermittent','sans_tiers')`.
+
+Préremplissage, qui doit couvrir **les treize régimes** du CHECK
+`devis_lines_regime_check`, sans exception :
+
+| Régime | Nature |
+|---|---|
+| Location matériel, Technique, Prestation, Prestation facturée, Frais, Frais divers | `societe` |
+| Externe, Ext. Intermittent | `personne` |
+| Intermittent Technicien, Intermittent Artiste, Intermittent, Salarié CDD | `intermittent` |
+| Interne | `sans_tiers` |
+
+Un frais peut venir d'une société comme d'ailleurs : `societe` n'est qu'un
+préremplissage, et c'est tout l'objet de rendre la colonne modifiable.
+
+Le cycle de facturation fournisseur n'existe que pour `societe` et `personne`.
+Un intermittent ne facture jamais : son montant vient du dossier d'embauches.
+
+- `budget_reel.facture_fournisseur_statut text` dans
+  `('attendue','recue','payee')`, défaut `attendue`.
+- `budget_reel.facture_fournisseur_recue_le date`
+- `budget_reel.facture_fournisseur_echeance date`
+
+`justificatif_url`, `paye` et `valide` existent déjà et restent.
+
+**Trois colonnes existantes recoupent ce cycle et ne doivent pas être
+doublonnées en silence :**
+
+- `budget_reel.qonto_ok` (booléen) dit aujourd'hui, grossièrement, ce que le
+  nouveau `facture_fournisseur_statut` dira finement. La migration le reporte
+  sur le statut (`true` donne `recue`), puis le laisse en place, déprécié et
+  non lu. On ne supprime pas une colonne de production dans ce chantier.
+- `budget_reel.facture_ref` (texte) garde la référence de la facture
+  fournisseur et reste la colonne de référence. `facture_fournisseur_recue_le`
+  ne la remplace pas, elle la date.
+- `budget_reel.fournisseur` (texte libre) est ce que lisent les additifs
+  aujourd'hui. On ne le supprime pas non plus. Une passe de rapprochement par
+  nom exact, sur l'organisation, remplit `fournisseur_id` quand elle trouve, et
+  laisse la ligne en cas 4 quand elle ne trouve pas. Jamais de rapprochement
+  approximatif : une correspondance devinée déplace de l'argent sans le dire.
+
+### Le tiers lui-même
+
+On ne migre pas les liens existants. Le tiers se **résout** par une fonction
+unique, `resolveTiers(ligne)` dans `src/lib/tiers.js`, testée, utilisée par les
+deux vues et par la page globale, dans cet ordre :
+
+1. le tiers explicite posé sur la ligne de budget réel,
+2. sinon le membre d'équipe lié par `projet_membres.devis_line_id`,
+3. sinon `devis_lines.fournisseur_id`,
+4. sinon `sans_tiers`.
+
+Pour les additifs et les lignes sans ligne de devis, deux colonnes nullables
+sur `budget_reel`, avec au plus une renseignée :
+
+- `fournisseur_id uuid REFERENCES fournisseurs(id) ON DELETE SET NULL`
+- `contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL`
+- `CHECK (num_nonnulls(fournisseur_id, contact_id) <= 1)`
+
+**Le cas 4 ne disparaît jamais d'un écran.** C'est la correction du
+`if (!fId) continue` actuel.
+
+### Attribution des coûts
+
+Un coût peut se partager entre deux factures.
+
+```sql
+CREATE TABLE public.budget_reel_affectations (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  budget_reel_id uuid NOT NULL REFERENCES public.budget_reel(id) ON DELETE CASCADE,
+  facture_id     uuid NOT NULL REFERENCES public.factures(id)    ON DELETE CASCADE,
+  montant_ht     numeric(10,2) NOT NULL CHECK (montant_ht > 0),
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (budget_reel_id, facture_id)
+);
+```
+
+Deux invariants, et ils ne sont pas de même nature :
+
+- **Côté coût, invariant dur.** La somme affectée ne peut pas dépasser le
+  montant de la ligne. Trigger de contrôle.
+- **Côté facture, signal mou.** La somme des coûts rattachés à une facture
+  **peut** la dépasser. C'est précisément ce que Hugo veut voir pour arbitrer
+  entre acompte et solde. On l'affiche, on ne l'interdit pas.
+
+Ce qui reste non affecté est visible, jamais silencieux.
+
+### Factures hors projet
+
+Hugo facture parfois un cadreur sur une journée, sans projet ni devis.
+
+`factures.project_id` devient nullable. **Mais la RLS de `factures` passe
+entièrement par `can_read_outil(project_id, 'budget')` : avec un `project_id`
+nul, la facture disparaît pour tout le monde, sans erreur.**
+
+Donc, dans une migration isolée, avec son test d'étanchéité :
+
+- `factures.org_id uuid NOT NULL REFERENCES organisations(id)`
+- `factures.client_id uuid REFERENCES clients(id) ON DELETE SET NULL`
+
+**`clients`, pas `contacts`.** C'est déjà la cible de `projects.client_id`, et
+cette table porte `nom_commercial`, `raison_sociale`, `siret`, `tva_number`,
+`address` et `email` : exactement ce que Qonto réclame pour émettre. Passer par
+`contacts` créerait un second référentiel client sans adresse ni numéro de TVA.
+- Policies réécrites en deux branches : projet renseigné, le contrôle actuel ;
+  projet nul, un contrôle sur `org_id` **réservé aux admins de
+  l'organisation**, et à eux seuls. Décision de Hugo du 11/12/2026 : une
+  facture hors projet n'est rattachée à aucune équipe, donc aucune équipe n'a
+  de raison de la voir. Ni chargé de production, ni coordinateur.
+- Les lignes existantes reçoivent leur `org_id` depuis leur projet avant que
+  la contrainte `NOT NULL` ne soit posée.
+
+Le client se choisit parmi les `clients` existants ou se crée depuis la
+facture, sans quitter l'écran. **Appel de Claude**, pour ne pas bloquer Hugo
+un vendredi soir.
+
+### Lignes de facture
+
+```sql
+CREATE TABLE public.facture_lignes (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  facture_id  uuid NOT NULL REFERENCES public.factures(id) ON DELETE CASCADE,
+  titre       text NOT NULL,
+  description text,
+  quantite    numeric(10,3) NOT NULL DEFAULT 1,
+  unite       text,
+  prix_ht     numeric(10,2) NOT NULL,
+  tva_pct     numeric(5,2)  NOT NULL DEFAULT 20,
+  sort_order  integer NOT NULL DEFAULT 0
+);
+```
+
+### La ligne « Global »
+
+Les ajustements de pied de devis ne sont dans aucun bloc. Ils se replient donc
+en **une seule ligne nommée « Global »**, de signe libre, dont la description
+énumère ses composantes. Décision de Hugo du 11/12/2026.
+
+Quatre composantes, telles que `calcSynthese` les calcule
+(`packages/shared/src/lib/cotisations.js`) :
+
+| Composante | Base | Signe |
+|---|---|---|
+| Mg+Fg, marge globale et frais de gestion | CA des blocs `dans_marge` seulement | + |
+| Assurance | CA total, blocs hors marge compris | + |
+| Cotisations patronales facturées (`totalCharges`) | intermittents purs | + |
+| Remise globale | montant fixe s'il est posé, sinon % du sous-total 2 | − |
+
+**Les cotisations patronales sont le piège.** Elles entrent dans
+`sousTotalAvecCharges` mais ne figurent dans aucun `prixVenteHT` de ligne. Les
+oublier ferait une facture qui ne tombe pas juste sur un devis avec
+intermittents. La facture FA202611-069 tombait juste parce qu'elle n'en
+comportait aucun.
+
+Contrôle obligatoire avant la copie vers Qonto : la somme des lignes de
+facture, Global compris, doit égaler `totalHTFinal` du devis figé. Un écart
+bloque la copie et s'affiche.
+
+### Les lignes de bloc
+
+Un bloc de catégorie du devis devient **une ligne**. Les lignes du bloc
+deviennent sa description, une par ligne. C'est le format des factures que
+Hugo émet déjà : sa facture FA202611-069 porte trois lignes pour un devis qui
+en comptait beaucoup plus.
+
+Contraintes venues de Qonto, à respecter dès la saisie : `titre` à 40
+caractères au plus, description avec des retours à la ligne, quantité et
+montants en décimal à point, TVA en taux décimal. Un compteur de caractères
+sur le titre, pas une troncature silencieuse.
+
+### Le plan de facturation
+
+Acompte, acomptes intermédiaires et solde se définissent **par un
+pourcentage saisi**, pas par un montant. Décision de Hugo du 11/12/2026.
+`devis.acompte_pct` sert de valeur de départ à l'acompte.
+
+Le Desk affiche en permanence le reste à répartir et refuse d'émettre tant que
+la somme des pourcentages dépasse 100. En dessous de 100, il l'affiche sans
+bloquer : un solde peut rester à poser.
+
+Objet de la facture : `PROJET {référence} : {titre du projet}`.
+
+Le numéro rendu par Qonto se recolle dans `factures.numero`, le lien dans
+`qonto_url`.
+
+## 7. Le budget réel refait
+
+### Deux vues, un sélecteur
+
+Même données, deux axes, un sélecteur posé là où est le sélecteur de scope.
+
+**Par poste.** Ce qui existe aujourd'hui, allégé. On y va pour vérifier le
+budget.
+
+**Par tiers.** Un tiers par ligne, qui regroupe ses postes à travers les blocs
+et donne une seule facture. Colonnes : Prévu, Facturé, Écart, état de la
+facture. Dépliable sur ses lignes, chacune marquée de son bloc. On y passe le
+temps d'après tournage.
+
+Le récap de pied de page disparaît : il devient cette vue, en plein écran et
+complète.
+
+L'attribution ne vit dans aucune des deux. C'est un panneau ouvert depuis un
+tiers ou depuis une facture, qui montre les deux côtés.
+
+### Le choix du tiers
+
+Aujourd'hui une seule colonne est alimentée par deux sources, et le menu ne
+propose que des sociétés : pour une ligne humaine, il faut sortir de l'écran,
+aller dans Équipe, attribuer, revenir.
+
+Un seul sélecteur, deux sections, recherche commune, création au bout. Le
+régime décide seulement laquelle s'ouvre en premier. Les deux restent
+accessibles sans quitter la ligne, parce qu'aucune règle automatique ne tient.
+
+### Le « payé »
+
+Pas de date obligatoire. Mais l'attribution répond à la question : un coût
+rattaché à l'acompte devient payable le jour où l'acompte est encaissé. Le
+Desk le déduit, et l'affiche à côté de la case. La case reste une case.
+
+### Densité
+
+Seize nombres avant la première ligne aujourd'hui, et trois de plus par ligne
+technique sur treize lignes.
+
+L'en-tête tombe à trois : Vente HT, Coûts externes, Marge brute avec ses deux
+parts. La TVA se replie derrière un bouton. L'écart par ligne ne s'affiche
+qu'au-delà du seuil, puisque le filtre « écart > 10 % » prouve qu'on sait
+quand il intéresse. Les pastilles « Reste » des blocs disparaissent, l'en-tête
+porte le chiffre une fois. Un lot vide tient en une ligne.
+
+## 8. La page globale
+
+Deux blocs, et ils ne lisent pas la même chose. C'est à dire explicitement.
+
+**Contrats en cours de validation**, lus depuis les **devis** des lots
+proposés. Rien n'est engagé, la colonne s'appelle donc « marge prévue ».
+
+**Factures impayées**, lues depuis le **budget réel** et ses coûts affectés.
+C'est du constaté, la colonne s'appelle « reste ».
+
+Le retard se calcule depuis `date_echeance`, pas depuis un statut. Par défaut,
+seules les impayées, comme dans le tableur de Hugo.
+
+En tête, quatre compteurs dont deux cumulent la saison : ce que Hugo a pris,
+ce que la structure a gardé.
+
+## 9. Corriger `Compta.jsx` avant de s'en servir
+
+La page filtre sur `en_retard`, `en_attente`, `envoyee`, `brouillon`,
+`reglee`. La base n'accepte que `planifiee`, `emise`, `reglee`, `annulee`. Un
+seul mot commun.
+
+Vérifié à l'écran avec trois factures de test : le total facturé et l'encaissé
+étaient justes, mais « en attente » affichait 0 € au lieu de 2 400 €, « en
+retard » annonçait aucun retard sur 1 200 € échus depuis vingt jours, et seule
+la facture réglée apparaissait dans la liste.
+
+Le vocabulaire s'aligne sur la base. Rien d'autre ne marche.
+
+Mais il n'y a rien à inventer : **`FacturesTab.jsx` porte déjà la bonne
+logique**, avec son `statutMeta` et son « en retard » dérivé
+(`date_echeance < aujourd'hui && statut === 'emise'`), non stocké. La
+correction consiste à reprendre ces helpers, pas à écrire un second
+vocabulaire à côté du premier.
+
+## 10. Fusion CINECOM
+
+`20261211210000_fusion_fournisseur_cinecom.sql`, écrite et testée en local sur
+un doublon fabriqué. Elle garde la ligne qui porte le plus de références, puis
+la plus ancienne, complète ses champs vides depuis la perdante, repointe
+`devis_lines`, `matos_item_loueurs` et `matos_version_loueur_infos`, écarte les
+collisions de contrainte unique au lieu de les violer, supprime la perdante, et
+signale les autres doublons de nom sans y toucher. Relancée, elle ne fait rien.
+
+**Non poussée.** Hugo la nomme quand il veut qu'elle parte.
+
+La contrainte d'unicité sur `fournisseurs(org_id, nom)` viendra ensuite, quand
+les doublons signalés seront traités.
+
+## 11. Les deux anomalies trouvées sur l'écran réel
+
+**Trente euros qui disparaissent.** L'en-tête dit « reste à régler 2 990,17 € »,
+le récap dit « reste 2 960,17 € ». La cause est le `if (!fId) continue` de
+`RecapPaiements` : la ligne Optique G-MASTER à 30,00 € n'a pas de prestataire,
+elle est sautée. Corrigé par le cas 4 de `resolveTiers`.
+
+**Un nombre qui dit une chose et son contraire.** 277,83 € s'affiche comme
+« économie » à côté du coût, et comme « reste à engager » dans la barre de
+budget. À 16/16 lignes confirmées, il n'y a rien à engager : c'est de l'argent
+économisé. L'étiquette change.
+
+Deux autres, mineures : « 11 lignes saisies » dans l'en-tête contre « 16
+lignes · 16/16 saisies » dans le lot, deux comptes justes mais contradictoires
+côte à côte ; et une marge de 100 % affichée sur un bloc dont le coût est à
+zéro, où une donnée manquante se lit comme une victoire.
+
+## 12. Qonto, plus tard
+
+Chantier séparé, après cette refonte. Décidé le 11/12/2026.
+
+Le MCP Qonto s'adresse à un assistant, pas à une application : chaque appel
+tourne sous l'identité de la personne connectée. Le Desk passera par l'API
+Business depuis une fonction Edge Supabase, clé en secret de fonction, jamais
+dans le navigateur.
+
+Ordre de valeur : `client_invoices.read` d'abord, puisque le sort des factures
+émises est la colonne pour laquelle le tableur existe ; puis
+`supplier_invoice.read` et `attachment.read` pour les factures fournisseurs que
+Qonto collecte. Les transactions demandent `organization.read`, scope sensible
+qui ouvre aussi comptes, relevés et virements : première étape sans lui.
+
+Le rapprochement ne sera jamais automatique. Le Desk propose, Hugo confirme.
+
+À regarder avant de coder la page globale : `cash_flow_targets`, que Qonto
+propose déjà et qui recouvre une partie du travail.
+
+## 13. Ce qui est laissé au constructeur
+
+Le dessin fin des écrans, dans le langage visuel existant du Desk. Le choix des
+composants réutilisés. La forme exacte des triggers d'invariant. La stratégie
+de pagination, sachant que PostgREST tronque à 1 000 lignes sans le dire. Le
+découpage des migrations, à ceci près que celle des factures hors projet reste
+seule et porte son test d'étanchéité.
