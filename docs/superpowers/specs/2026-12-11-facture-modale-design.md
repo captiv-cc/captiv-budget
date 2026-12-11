@@ -108,6 +108,7 @@ puisqu'il n'y a ni devis ni pourcentage.
 |---|---|
 | Lot | **Toujours visible**, y compris sur un projet à un seul lot |
 | Type | Acompte · Acompte intermédiaire · Solde · Facture globale |
+| | Les libellés se raccourcissent : « Acompte initial » devient « Acompte », « Solde final » devient « Solde ». Les clés en base ne bougent pas. |
 | Montant | En euros **ou** en pourcentage du devis, les deux liés |
 | Prévue le | Date. Va dans `date_emission`, voir plus bas |
 | Bon de commande | Facultatif. Voir « Le bon de commande » |
@@ -245,24 +246,43 @@ colonne `factures.bon_commande`**, renseignée pour toutes les factures, et
 une facture de projet écrit aux deux endroits. La colonne de la facture est
 ce qui s'imprime ; celle du projet est la référence du dossier.
 
-**La base ne laisse pas tout le monde écrire le BC du projet.** Le trigger
-`projects_guard_admin_cols_trg` remet l'ancienne valeur pour qui n'est ni
-administrateur ni chargé de production, et la policy d'update ne vise que
-ceux-là plus `can_edit_outil(id,'projet_info')`. Or l'onglet Factures est
-ouvert à `can_edit_outil(project_id,'budget')`, qui couvre aussi le
-coordinateur. Pour lui, l'écriture sur le projet est annulée **en silence**,
-pendant que celle sur la facture passe : le Desk porterait deux BC différents
-sans le dire, exactement l'anti-objectif.
+**Qui a le droit d'y toucher, décision de Hugo du 11/12/2026 : ceux qui ont
+les infos du projet en écriture. Les autres voient un message d'erreur, pas un
+silence.**
 
-Donc : la facture est toujours écrite. Le projet n'est mis à jour que si
-l'utilisateur en a le droit, et l'écran dit lequel des deux a été touché. Rien
-ne promet ce que la base refusera.
+Aujourd'hui la base dit autre chose. Le trigger `projects_guard_admin_cols_trg`
+remet l'ancienne valeur de `bon_commande` pour qui n'est ni administrateur ni
+chargé de production, et son commentaire pose la règle d'origine : les autres
+« éditent l'identité, le planning, les specs, jamais l'administratif ». La
+policy d'update, elle, vise déjà `can_edit_outil(id,'projet_info')`. Les deux
+ne disent pas la même chose, et c'est le trigger qui gagne, en silence.
 
-Migration : `AAAAMMJJHHMMSS_factures_bon_commande.sql`, une colonne texte
-nullable. Pas de fonction, donc pas de `REVOKE` à prévoir. Reprise : recopier
-`projects.bon_commande` **sur les seules factures planifiées**. Une facture
-déjà émise peut porter un autre BC, et l'écraser réécrirait un document parti
-chez un client.
+**Ce qui change, et seulement ça :** `bon_commande` sort de la liste des huit
+colonnes que le trigger verrouille. Les sept autres y restent, `org_id` et
+`client_id` en tête : ce sont des frontières entre organisations, pas des
+références de dossier. Un numéro de bon de commande n'est pas de la même
+nature, et c'est ce qui rend l'ouverture étroite acceptable.
+
+**Pourquoi le message d'erreur ne peut pas venir du trigger.** Un éditeur de
+budget sans droit sur les infos du projet ne passe même pas la policy
+d'update : PostgREST lui rend zéro ligne, sans erreur, et le trigger n'est
+jamais atteint. Le refus doit donc se dire à l'écran : la facture enregistre
+son BC, le projet n'est pas touché, et la phrase dit pourquoi. Le trigger
+garde quand même sa garde, pour le cas où la policy s'élargirait un jour.
+
+Deux migrations, donc, et pas une :
+
+- `AAAAMMJJHHMMSS_factures_bon_commande.sql` : une colonne texte nullable sur
+  `factures`. Pas de fonction, donc pas de `REVOKE` à prévoir. Reprise :
+  recopier `projects.bon_commande` **sur les seules factures planifiées**. Une
+  facture déjà émise peut porter un autre BC, et l'écraser réécrirait un
+  document parti chez un client.
+- `AAAAMMJJHHMMSS_projects_bon_commande_projet_info.sql` : retirer
+  `bon_commande` du trigger, et mettre à jour le commentaire qui énonce la
+  règle, sinon le prochain lecteur appliquera l'ancienne. Un test dans
+  `supabase/tests/` vérifie que les sept autres colonnes restent verrouillées,
+  et que celle-ci ne l'est plus. **Le fichier doit être ajouté à la liste
+  codée en dur de `npm run test:db`, sinon il ne tourne jamais.**
 
 ---
 
@@ -276,7 +296,9 @@ statut. Ce qui manque :
 
 - **La même corbeille dans la page Comptabilité**, où il n'y a aujourd'hui
   qu'un crayon, et seulement pour les factures hors projet. C'est là que Hugo
-  a buté.
+  a buté. **Elle est réservée aux administrateurs**, décision de Hugo, alors
+  que la RLS laisserait un chargé de production supprimer les factures de ses
+  projets. L'onglet Factures d'un projet garde la sienne, inchangée.
 - **Une confirmation qui dit la vérité** quand la facture porte un numéro ou
   un lien Qonto : supprimer retire le suivi dans le Desk, la facture continue
   d'exister chez Qonto et chez le client. La phrase nomme le numéro.
@@ -370,7 +392,10 @@ L'écran 1 ne les montre pas, mais il doit les poser, sinon deux écrans mentent
 
 ## Ce que le constructeur ne décide pas
 
-- Les quatre types de facture. Liste de Hugo, exhaustive.
+- Les quatre types de facture, et leurs libellés raccourcis. Liste de Hugo.
+- Que le bon de commande du projet suive le droit d'écriture sur les infos du
+  projet, et que le refus se dise au lieu de se taire.
+- Que la corbeille de la page Comptabilité soit réservée aux administrateurs.
 - Que le montant s'écrive dans les deux unités.
 - Que le dépassement bloque l'émission et pas la prévision.
 - Que la corbeille n'agisse que sur le Desk.
