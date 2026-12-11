@@ -22,6 +22,18 @@ import CopieQonto from '../../features/factures/CopieQonto'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
 import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
 import {
+  TYPES,
+  STATUTS,
+  TYPE_COLORS,
+  statutMeta,
+  typeMeta,
+  fmtDate,
+  dateEcheance,
+  today,
+  isLate,
+  sortKey,
+} from '../../lib/factureStatuts'
+import {
   pctFacture,
   resteARepartir,
   pctDepart,
@@ -35,15 +47,12 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  Send,
-  CalendarClock,
   Pencil,
   Trash2,
   X,
   Euro,
   TrendingUp,
   AlertCircle,
-  Ban,
   ExternalLink,
   ChevronDown,
   ChevronRight,
@@ -51,52 +60,6 @@ import {
 } from 'lucide-react'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
-const TYPES = [
-  { key: 'acompte', label: 'Acompte initial', color: 'blue' },
-  { key: 'acompte_intermediaire', label: 'Acompte intermédiaire', color: 'blue' },
-  { key: 'solde', label: 'Solde final', color: 'green' },
-  { key: 'globale', label: 'Facture globale', color: 'purple' },
-]
-
-// 4 statuts : planifiee → emise → reglee | annulee
-// "en_retard" est DÉRIVÉ (date_echeance < today && statut === 'emise'), non stocké
-const STATUTS = [
-  {
-    key: 'planifiee',
-    label: 'Planifiée',
-    icon: CalendarClock,
-    color: 'var(--txt-3)',
-    bg: 'var(--bg-elev)',
-  },
-  {
-    key: 'emise',
-    label: 'Émise',
-    icon: Send,
-    color: 'var(--blue)',
-    bg: 'var(--blue-bg)',
-  },
-  {
-    key: 'reglee',
-    label: 'Réglée',
-    icon: CheckCircle2,
-    color: 'var(--green)',
-    bg: 'var(--green-bg)',
-  },
-  {
-    key: 'annulee',
-    label: 'Annulée',
-    icon: Ban,
-    color: 'var(--txt-3)',
-    bg: 'var(--bg-elev)',
-  },
-]
-
-const TYPE_COLORS = {
-  blue:   { bg: 'var(--blue-bg)',   txt: 'var(--blue)' },
-  green:  { bg: 'var(--green-bg)',  txt: 'var(--green)' },
-  purple: { bg: 'var(--purple-bg)', txt: 'var(--purple)' },
-}
-
 // Palette déterministe par lot (indexé par l'ordre d'apparition dans lots[])
 const LOT_PALETTE = [
   '#3b82f6', // blue
@@ -113,52 +76,6 @@ function lotColor(lot, lots) {
   if (!lot) return 'var(--txt-3)'
   const idx = lots.findIndex((l) => l.id === lot.id)
   return LOT_PALETTE[((idx >= 0 ? idx : 0) + LOT_PALETTE.length) % LOT_PALETTE.length]
-}
-
-function statutMeta(key) {
-  return STATUTS.find((s) => s.key === key) || STATUTS[0]
-}
-
-function typeMeta(key) {
-  return TYPES.find((t) => t.key === key) || TYPES[0]
-}
-
-// Formater une date ISO en DD/MM/YYYY
-function fmtDate(d) {
-  if (!d) return ''
-  const [y, m, day] = d.split('-')
-  return `${day}/${m}/${y}`
-}
-
-// Calculer la date d'échéance
-function dateEcheance(dateEnvoi, delai) {
-  if (!dateEnvoi || !delai) return null
-  const d = new Date(dateEnvoi)
-  d.setDate(d.getDate() + Number(delai))
-  return d.toISOString().split('T')[0]
-}
-
-// Aujourd'hui en YYYY-MM-DD
-const today = () => new Date().toISOString().split('T')[0]
-
-// Retourne true si la facture a une échéance dépassée (planifiée ou émise).
-function isLate(facture) {
-  if (facture.statut === 'reglee' || facture.statut === 'annulee') return false
-  const ech = facture.date_echeance || dateEcheance(facture.date_envoi, facture.delai_paiement)
-  if (!ech) return false
-  return new Date(ech) < new Date(today())
-}
-
-// Clé de tri : 0=retard, 1=urgent(<7j), 2=émise normale, 3=planifiée, 9=réglée/annulée
-function sortKey(facture) {
-  if (facture.statut === 'reglee' || facture.statut === 'annulee') return 9
-  if (isLate(facture)) return 0
-  const ech = facture.date_echeance || dateEcheance(facture.date_envoi, facture.delai_paiement)
-  if (facture.statut === 'planifiee') return 3
-  if (!ech) return 2
-  const diff = (new Date(ech) - new Date(today())) / (1000 * 60 * 60 * 24)
-  if (diff <= 7) return 1
-  return 2
 }
 
 // ─── KPI Card ────────────────────────────────────────────────────────────────
