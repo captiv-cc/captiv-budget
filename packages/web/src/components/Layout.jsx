@@ -63,8 +63,8 @@ const PROJECT_ROUTE_RE = /^\/projets\/[^/]+\//
 // ─── Composants ───────────────────────────────────────────────────────────────
 
 /**
- * Séparateur unique, posé avant le bloc Paramètres. Les autres groupes se
- * distinguent par l'espacement seul.
+ * Séparateur unique, posé avant le bloc Paramètres. Les autres groupes ne
+ * sont plus séparés : l'écart entre groupes vaut l'écart dans un groupe (8 px).
  */
 function SidebarDivider() {
   return <div className="mx-3 my-1" style={{ height: '1px', background: 'var(--brd-sub)' }} />
@@ -88,7 +88,7 @@ function SidebarLink({ to, icon: Icon, label }) {
         }
       >
         <Icon className="w-4 h-4 shrink-0" />
-        <span className="rail-label ml-3 text-xs whitespace-nowrap">{label}</span>
+        <span className="rail-label ml-3 min-w-0 truncate text-xs">{label}</span>
       </NavLink>
 
       {/* Tooltip flottant */}
@@ -128,7 +128,7 @@ function SidebarSearchButton() {
         onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
       >
         <Search className="w-4 h-4 shrink-0" />
-        <span className="rail-label ml-3 text-xs whitespace-nowrap">Rechercher (⌘K)</span>
+        <span className="rail-label ml-3 min-w-0 truncate text-xs">Rechercher (⌘K)</span>
       </button>
       <span
         className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
@@ -310,11 +310,11 @@ export default function Layout() {
                 >
                   <Initials name={profile?.full_name} />
                 </div>
-                <span className="rail-label ml-3 min-w-0 text-xs whitespace-nowrap">
-                  <span className="block font-medium" style={{ color: 'var(--txt)' }}>
+                <span className="rail-label ml-3 min-w-0 text-xs">
+                  <span className="block truncate font-medium" style={{ color: 'var(--txt)' }}>
                     {profile?.full_name || 'Utilisateur'}
                   </span>
-                  <span className="block text-[11px]" style={{ color: 'var(--txt-3)' }}>
+                  <span className="block truncate text-[11px]" style={{ color: 'var(--txt-3)' }}>
                     {ROLE_LABELS[role] || role}
                   </span>
                 </span>
@@ -357,7 +357,7 @@ export default function Layout() {
                 }}
               >
                 <Share2 className="w-3.5 h-3.5 shrink-0" />
-                <span className="rail-label ml-3 text-xs whitespace-nowrap">Mon planning iCal</span>
+                <span className="rail-label ml-3 min-w-0 truncate text-xs">Mon planning iCal</span>
               </button>
               <span
                 className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
@@ -394,7 +394,7 @@ export default function Layout() {
                 }}
               >
                 <Megaphone className="w-3.5 h-3.5 shrink-0" />
-                <span className="rail-label ml-3 text-xs whitespace-nowrap">Signaler un bug / une idée</span>
+                <span className="rail-label ml-3 min-w-0 truncate text-xs">Signaler un bug / une idée</span>
               </button>
               <span
                 className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
@@ -429,7 +429,7 @@ export default function Layout() {
                 }}
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
-                <span className="rail-label ml-3 text-xs whitespace-nowrap">Déconnexion</span>
+                <span className="rail-label ml-3 min-w-0 truncate text-xs">Déconnexion</span>
               </button>
               <span
                 className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"

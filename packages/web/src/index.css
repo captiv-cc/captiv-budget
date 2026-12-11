@@ -986,28 +986,42 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
   .rail-panel {
     transition: width 150ms ease;
   }
-  .rail-panel:hover,
+  .rail-panel:hover {
+    width: 200px;
+    z-index: 40;
+    overflow: hidden;
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.25);
+  }
   .rail-panel:has(:focus-visible) {
     width: 200px;
     z-index: 40;
     overflow: hidden;
     box-shadow: 4px 0 16px rgba(0, 0, 0, 0.25);
   }
-  .rail-panel:hover .rail-label,
-  .rail-panel:has(:focus-visible) .rail-label {
-    display: inline;
+  .rail-panel:hover .rail-label {
+    display: block;
   }
-  .rail-panel:hover .rail-item,
+  .rail-panel:has(:focus-visible) .rail-label {
+    display: block;
+  }
+  .rail-panel:hover .rail-item {
+    justify-content: flex-start;
+    padding-left: 16px;
+  }
   .rail-panel:has(:focus-visible) .rail-item {
     justify-content: flex-start;
     padding-left: 16px;
   }
-  .rail-panel:hover .rail-item-avatar,
+  .rail-panel:hover .rail-item-avatar {
+    padding-left: 8px;
+  }
   .rail-panel:has(:focus-visible) .rail-item-avatar {
     padding-left: 8px;
   }
   /* Une fois ouvert, les libellés remplacent les tooltips. */
-  .rail-panel:hover .rail-tooltip,
+  .rail-panel:hover .rail-tooltip {
+    display: none;
+  }
   .rail-panel:has(:focus-visible) .rail-tooltip {
     display: none;
   }

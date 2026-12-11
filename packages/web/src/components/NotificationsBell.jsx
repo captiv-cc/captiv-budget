@@ -190,9 +190,8 @@ export default function NotificationsBell() {
           ref={btnRef}
           onClick={() => setOpen((v) => !v)}
           aria-label="Notifications"
-          className="flex items-center justify-center rounded-md transition-all relative"
+          className="rail-item flex items-center justify-center rounded-md transition-all relative w-full"
           style={{
-            width: '32px',
             height: '28px',
             color: open ? 'var(--blue)' : 'var(--txt-3)',
             background: open ? 'var(--bg-hov)' : 'transparent',
@@ -208,19 +207,23 @@ export default function NotificationsBell() {
             }
           }}
         >
-          <Bell className="w-3.5 h-3.5" />
-          {unread > 0 && (
-            <span
-              className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-0.5 inline-flex items-center justify-center rounded-full text-[10px] font-bold text-white"
-              style={{ background: 'var(--blue-solid)' }}
-            >
-              {unread > 9 ? '9+' : unread}
-            </span>
-          )}
+          {/* Le badge se cale sur l'icône, pas sur le bouton pleine largeur */}
+          <span className="relative flex shrink-0">
+            <Bell className="w-3.5 h-3.5" />
+            {unread > 0 && (
+              <span
+                className="absolute -top-2 -right-2 min-w-[15px] h-[15px] px-0.5 inline-flex items-center justify-center rounded-full text-[10px] font-bold text-white"
+                style={{ background: 'var(--blue-solid)' }}
+              >
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </span>
+          <span className="rail-label ml-3 text-xs whitespace-nowrap">Notifications</span>
         </button>
         {!open && (
           <span
-            className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+            className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
             style={{
               background: 'var(--bg-elev)',
               color: 'var(--txt)',
