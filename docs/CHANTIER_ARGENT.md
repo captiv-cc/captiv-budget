@@ -55,13 +55,23 @@ et Reste`, et les deux parts de la marge s'affichent toujours ensemble. La
 boucle les additionnait, donc 800 € de son travail sortaient en dépense et un
 bloc qui ne porte que du travail interne affichait « marge 0 % ».
 
-Quatre chiffres qui se contredisaient à l'écran sont réparés : une ligne sans
+Les chiffres qui se contredisaient à l'écran sont réparés : une ligne sans
 fournisseur ne disparaît plus du récap (30 € manquaient entre l'en-tête et le
 bloc juste en dessous) ; les deux comptes de lignes saisies suivent la même
 règle ; « reste à engager » ne s'affiche plus sur un lot entièrement confirmé,
-où c'est une économie ; et une marge de 100 % sur un coût nul se lit désormais
-« pas de vente posée », parce que c'était une donnée manquante qui ressemblait
-à une victoire.
+où c'est une économie ; et une marge de 100 % sur un coût nul se lit
+« aucun coût posé », parce que c'était une donnée manquante qui ressemblait à
+une victoire. Un lot entièrement interne, lui, garde ses 100 % : son coût
+externe nul est la vérité, pas un trou.
+
+La relecture de branche a trouvé que trois de ces réparations n'étaient
+appliquées qu'à moitié, et c'est la leçon la plus utile de l'étape. La cascade
+avait **trois points d'appel**, pas un : l'en-tête, le pied de bloc et la
+pastille de l'en-tête de lot. Corriger le premier laissait les deux autres
+afficher l'ancien calcul, donc l'écran se contredisait toujours, juste
+ailleurs. De même « reste à régler », qui avait trois valeurs sous des mots
+presque identiques. **Quand un nombre est faux ici, il faut chercher tous ses
+points d'affichage avant de dire qu'il est réparé.**
 
 `RecapPaiements.jsx` et `FournisseurSelect.jsx` sont supprimés. `VueParTiers`
 réunit sous un seul tiers des lignes de blocs différents, et `TiersSelect`
@@ -92,6 +102,19 @@ Quatre choses à savoir avant de reprendre :
   doublons**, en les nommant tous avec leurs variantes. Elle ne fusionne rien :
   fusionner déplace des références d'argent et choisit quel nom survit, donc
   c'est la décision de Hugo. La jouer répond à la question.
+- **Une action de groupe ne doit jamais créer de ligne de budget réel.** Le
+  groupe « Sans tiers » peut contenir toutes les lignes du devis : un clic y
+  créait vingt-six lignes au coût prévu, que `withAutoValide` passait en
+  « validé », et l'écran sautait de « 0/26 confirmées » à « 26/26 » sans que
+  personne n'ait rien saisi. C'est la même règle que pour le choix du tiers,
+  oubliée un étage plus bas.
+- **Trois questions restent ouvertes**, consignées parce qu'elles demandent une
+  décision et non du code : l'en-tête n'est pas tombé à trois nombres (la ligne
+  d'avancement porte le « reste ou économie » que l'étape a construit, et la
+  supprimer déferait ce travail) ; la vue par tiers réunit un tiers tous lots
+  confondus, ce qui donne une facture mais ne dit plus quel budget il mange ;
+  et `tiers_nature` ne se modifie qu'en effet de bord du choix du tiers, alors
+  que la spec la veut éditable, pour le frais qu'une société facture.
 
 `20261212180000_budget_reel_tiers.sql` et
 `20261212190000_fournisseurs_nom_unique.sql` sont **passées en production le
