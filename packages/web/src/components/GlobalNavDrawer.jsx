@@ -148,9 +148,11 @@ export default function GlobalNavDrawer({
                         onClick={onClose}
                         className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150"
                         style={({ isActive }) =>
+                          // minHeight : plancher tactile de 44 px. Le tiroir
+                          // global est l'écran mobile par excellence.
                           isActive
-                            ? { background: 'var(--blue-bg)', color: 'var(--blue)' }
-                            : { color: 'var(--txt-2)' }
+                            ? { minHeight: 44, background: 'var(--blue-bg)', color: 'var(--blue)' }
+                            : { minHeight: 44, color: 'var(--txt-2)' }
                         }
                       >
                         <Icon className="w-4 h-4 shrink-0" />

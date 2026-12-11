@@ -23,11 +23,30 @@ chargement forcé compris) et toute la chaîne de création d'un projet.
   - le panneau de notifications ancré à `left: 72px`, qui recouvre les
     libellés du rail ouvert
   - dernier écrit gagnant entre deux admins sur la grille des préréglages
-  - `GlobalNavDrawer.jsx:149` sans le plancher de 44 px, cinquième fois qu'on
-    oublie ce point
-- Une question visuelle, à Hugo : le panneau Outils garde-t-il ses cinq
-  intertitres en capitales ? La branche les a retirés du menu mais laissés
-  dans le panneau.
+- **Fermé le 11/12/2026 :** le plancher de 44 px oublié dans
+  `GlobalNavDrawer.jsx` est posé, et une regle eslint le tient desormais. Voir
+  « Le plancher tactile a une regle » plus bas.
+- **Tranche par Hugo le 11/12/2026 :** le panneau Outils perd lui aussi ses
+  cinq intertitres en capitales. Les deux surfaces se lisent a l'espacement.
+
+### Le plancher tactile a une regle
+
+`PLANCHER_TACTILE` dans `packages/web/eslint.config.js` refuse un `<a>`,
+`<Link>` ou `<NavLink>` qui a l'allure d'une ligne cliquable sans
+`style={{ minHeight: 44 }}`. Elle laisse passer ce que le CSS plancher deja :
+les classes `ui-btn` et `rail-item`, et les roles button, tab et menuitem.
+
+Elle est **bloquante sur les trois surfaces de navigation seulement**
+(`Layout.jsx`, `ProjectSideNav.jsx`, `GlobalNavDrawer.jsx`), la ou l'oubli
+s'etait repete six fois. Etendue a tout le Desk, elle leve **68 cas
+preexistants**, mesures le 11/12/2026 : de vraies cibles de 28 a 36 px, surtout
+des liens « Voir », « Gerer » et des lignes de widget. C'est une dette reelle
+et une reprise a part, pas un effet de bord de ce chantier. Quand elle sera
+epongee, deplacer `PLANCHER_TACTILE` dans le bloc principal de la config et
+supprimer le bloc restreint.
+
+`<label>` est volontairement hors de la regle : il sert surtout d'etiquette de
+champ, et l'inclure levait 300 cas dont la quasi-totalite n'etait pas tactile.
 
 **Ce que Hugo a écarté**, à ne pas reproposer :
 

@@ -5,6 +5,41 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import prettierConfig from 'eslint-config-prettier'
 
+// ── Échelle typographique (voir src/index.css) ──
+// Six pas : 10, 11, 12 (text-xs), 14 (text-sm), 16 (text-base), 20
+// (text-xl). Le Desk en comptait seize, dont 10, 10.5, 11, 12 et 13 px :
+// des écarts trop faibles pour faire une hiérarchie, assez nombreux pour
+// faire du désordre. Seuls 10px et 11px restent autorisés en valeur libre,
+// faute de classe Tailwind équivalente.
+const TAILLE_TEXTE = {
+  selector: "Literal[value=/text-\\[(?!10px\\]|11px\\])[0-9.]+px\\]/]",
+  message:
+    "Taille de texte hors échelle. Six pas seulement : text-[10px], text-[11px], text-xs, text-sm, text-base, text-xl. Voir l'échelle typographique dans src/index.css.",
+}
+
+// ── Plancher tactile de 44 px ──
+// La règle CSS du projet (src/index.css) ne couvre que `button` et
+// `.ui-btn`. Un <a>, un <Link> ou un <NavLink> cliquable passe donc à
+// travers, et c'est l'oubli le plus répété du dépôt : cinq fois, toujours
+// sur une ligne de navigation. D'où cette règle.
+//
+// Elle ne vise que les éléments qui ont l'allure d'une ligne cliquable
+// (padding vertical, hauteur, ou disposition en ligne), et laisse passer
+// ce que la feuille de style plancher déjà : les classes `ui-btn` et
+// `rail-item`, et les rôles button, tab et menuitem. <label> en est exclu :
+// il sert surtout d'étiquette de champ, et l'inclure levait 300 cas.
+const PLANCHER_TACTILE = {
+  selector:
+    'JSXOpeningElement[name.name=/^(a|Link|NavLink)$/]' +
+    ':has(JSXAttribute[name.name="className"] Literal[value=/\\b(py-|h-|flex items-center)/])' +
+    ':not(:has(JSXAttribute[name.name="className"] Literal[value=/\\b(ui-btn|rail-item)\\b/]))' +
+    ':not(:has(JSXAttribute[name.name="role"] Literal[value=/^(button|tab|menuitem)$/]))' +
+    ':not(:has(Property[key.name="minHeight"]))' +
+    ':not(:has(Property[key.value="minHeight"]))',
+  message:
+    "Cible tactile sans plancher : ajouter style={{ minHeight: 44 }}. Le plancher CSS de src/index.css ne vise que button, .ui-btn, .rail-item et les rôles button, tab et menuitem ; un <a>, <Link> ou <NavLink> cliquable qui n'en porte aucun doit le poser lui-même. Si l'élément n'est pas une cible tactile (lien dans un paragraphe), désactiver la règle sur la ligne avec un commentaire qui dit pourquoi.",
+}
+
 export default [
   // ── Fichiers ignorés ──
   { ignores: ['dist/', 'node_modules/', 'public/', '*.config.js'] },
@@ -74,11 +109,25 @@ export default [
       // 13 px : des écarts trop faibles pour faire une hiérarchie, assez
       // nombreux pour faire du désordre. Seuls 10px et 11px restent
       // autorisés en valeur libre, faute de classe Tailwind équivalente.
-      'no-restricted-syntax': ['error', {
-        selector: "Literal[value=/text-\\[(?!10px\\]|11px\\])[0-9.]+px\\]/]",
-        message:
-          "Taille de texte hors échelle. Six pas seulement : text-[10px], text-[11px], text-xs, text-sm, text-base, text-xl. Voir l'échelle typographique dans src/index.css.",
-      }],
+      'no-restricted-syntax': ['error', TAILLE_TEXTE],
+    },
+  },
+
+  // ── Plancher tactile, sur les surfaces de navigation ──
+  // Voir le commentaire de PLANCHER_TACTILE plus haut : la règle est
+  // bloquante ici, là où l'oubli s'est répété cinq fois. Ailleurs dans le
+  // Desk elle lèverait 68 cas préexistants, qui sont une vraie dette
+  // d'accessibilité mais une reprise à part. Quand cette dette sera
+  // épongée, déplacer PLANCHER_TACTILE dans le bloc ci-dessus et
+  // supprimer celui-ci.
+  {
+    files: [
+      'src/components/Layout.jsx',
+      'src/components/ProjectSideNav.jsx',
+      'src/components/GlobalNavDrawer.jsx',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', TAILLE_TEXTE, PLANCHER_TACTILE],
     },
   },
 
