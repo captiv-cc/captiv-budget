@@ -17,6 +17,7 @@
  * l'egalite n'a aucun sens.
  */
 import { calcLine, TAUX_DEFAUT } from './cotisations'
+import { applyCategoryDansMarge } from './devisLines'
 import { getBlocInfo } from './blocs'
 
 const round2 = (n) => Math.round(n * 100) / 100
@@ -242,4 +243,27 @@ export function emissionBloquee(statut, lignes, base, statutInitial) {
   if (!lignes?.length) return false
   if (base === null || base === undefined) return false
   return ecartLignes(lignes, base) !== 0
+}
+
+/**
+ * Les lignes qu'une facture devrait porter, derivees de son devis.
+ *
+ * La glu qui vivait dans LignesFacture, sortie ici pour deux raisons : elle
+ * se teste, et surtout l'ecran qui DETIENT les lignes doit pouvoir la poser
+ * lui-meme. Quand la derivation vivait dans l'enfant, l'effet du parent, qui
+ * s'execute apres celui de l'enfant, remettait les lignes a vide juste apres
+ * qu'elles avaient ete posees : la facture s'ouvrait toujours sans lignes.
+ *
+ * `null` quand il n'y a rien a deriver : une globale sans devis fige n'a
+ * rien a reprendre, et un acompte a zero poserait une ligne a zero euro que
+ * personne n'a demandee.
+ */
+export function deriverLignes(facture, devisData, synthese, refDevis, pct) {
+  if (exigeEgaliteDevis(facture?.type)) {
+    if (!devisData?.categories || !synthese) return null
+    const normalisees = applyCategoryDansMarge(devisData.lines, devisData.categories)
+    return lignesDepuisDevis(devisData.categories, normalisees, devisData.devis, synthese)
+  }
+  if (!(Number(facture?.montant_ht) > 0)) return null
+  return [ligneAcompte(facture, refDevis, pct)]
 }

@@ -22,6 +22,8 @@ import { montantFactureValide } from './clientNouveau'
 import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
 import { chargerLignes, remplacerLignes } from './lignesFactureData'
 import ChampsFacture from './ChampsFacture'
+import BlocQonto from './BlocQonto'
+import MontantFacture from './MontantFacture'
 import ClientSelect from './ClientSelect'
 import LignesFacture from './LignesFacture'
 import CopieQonto from './CopieQonto'
@@ -29,13 +31,14 @@ import CopieQonto from './CopieQonto'
 const VIDE = {
   objet: '',
   numero: '',
+  bon_commande: '',
   qonto_url: '',
   montant_ht: '',
   tva_pct: 20,
   // Present des le premier rendu, sinon le champ naitrait non controle et
   // React avertirait au premier changement.
   delai_paiement: 30,
-  statut: 'planifiee',
+  statut: 'emise',
   date_emission: today(),
   date_envoi: '',
   date_echeance: '',
@@ -78,6 +81,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
         date_reglement: facture.date_reglement || '',
         objet: facture.objet || '',
         numero: facture.numero || '',
+        bon_commande: facture.bon_commande || '',
         qonto_url: facture.qonto_url || '',
         notes: facture.notes || '',
       })
@@ -129,6 +133,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
       date_echeance:
         form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || null,
       date_reglement: form.date_reglement || null,
+      bon_commande: form.bon_commande || null,
       notes: form.notes || null,
     }
 
@@ -209,6 +214,18 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
                 </div>
               </label>
             }
+            blocMontant={
+              // Hors projet, pas de devis : le montant se saisit en euros, et
+              // le pourcentage comme le reste a repartir n'ont rien a
+              // mesurer. MontantFacture les retire de lui-meme.
+              <MontantFacture
+                montantHT={form.montant_ht}
+                devisHT={0}
+                factures={[]}
+                onChange={(v) => set('montant_ht', v)}
+              />
+            }
+            blocQonto={<BlocQonto form={form} onChange={set} />}
           >
             <LignesFacture
               lignes={lignes}

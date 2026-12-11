@@ -10,18 +10,25 @@
  */
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { X, Package } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+
 import { fmtEur } from '../../lib/cotisations'
 import LignesFacture from './LignesFacture'
 import CopieQonto from './CopieQonto'
 import ChampsFacture from './ChampsFacture'
+import BlocQonto from './BlocQonto'
 import MontantFacture from './MontantFacture'
 import { chargerLignes } from './lignesFactureData'
 import { montantFactureValide } from './clientNouveau'
-import { ecartLignes, baseEgalite, libelleBase, emissionBloquee } from '../../lib/factureLignes'
+import {
+  ecartLignes,
+  baseEgalite,
+  libelleBase,
+  emissionBloquee,
+  deriverLignes,
+} from '../../lib/factureLignes'
 import { TYPES, today, dateEcheance } from '../../lib/factureStatuts'
 import {
-  pctFacture,
+  pctDepuisMontant,
   pctDepart,
   objetFacture,
   resteARepartir,
@@ -68,29 +75,32 @@ export default function FactureModal({
     qonto_url: '',
     montant_ht: '',
     tva_pct: tvaDev,
-    statut: 'planifiee',
+    statut: 'emise',
+    // La date d'emission n'est plus un champ : c'est le jour du clic.
     date_emission: today(),
-    date_envoi: '',
+    date_envoi: today(),
     delai_paiement: 30,
     date_echeance: '',
     date_reglement: '',
+    bon_commande: '',
     notes: '',
   }
 
   const [form, setForm] = useState(emptyForm)
   const [lignes, setLignes] = useState([])
-  const [pct, setPct] = useState(acomptePctDevis)
   const [saving, setSaving] = useState(false)
   const [lignesPretes, setLignesPretes] = useState(true)
   const [erreur, setErreur] = useState('')
-  const lastEdited = useRef('pct')
   // Id de la facture creee par un enregistrement qui a ensuite echoue : un
   // second clic doit la mettre a jour, pas en creer une deuxieme.
   const idCree = useRef(null)
+  // Rearme a chaque ouverture : une modale rouverte doit pouvoir rederiver.
+  const derivationFaite = useRef(false)
 
   // Réinitialiser à l'ouverture
   useEffect(() => {
     if (!open) return
+    derivationFaite.current = false
     // Détermination du lot par défaut :
     //  - édition : le lot de la facture (même archivé)
     //  - création : premier lot non archivé, sinon premier lot, sinon null
@@ -112,9 +122,6 @@ export default function FactureModal({
         Object.entries(facture).map(([k, v]) => [k, v === null ? '' : v]),
       )
       setForm({ ...emptyForm, ...sansNull })
-      // Recalcul du % depuis le montant existant (devis de CE lot)
-      const dHT = defaultLot ? refSynthByLot[defaultLot]?.totalHTFinal || 0 : 0
-      setPct(dHT > 0 ? pctFacture(facture, dHT) : acomptePctDevis)
       setLignes([])
       // Tant que les lignes ne sont pas revenues, `lignes` vaut [] : les
       // ecrire effacerait celles de la facture pour un enregistrement qui ne
@@ -133,16 +140,24 @@ export default function FactureModal({
           )
         })
     } else {
-      const initPct = pctDepart('acompte', acomptePctDevis)
-      setPct(initPct)
-      const initHT = devisHT > 0 ? Number(((devisHT * initPct) / 100).toFixed(2)) : ''
-      setForm({ ...emptyForm, objet: objetFacture(project), montant_ht: initHT, tva_pct: tvaDev })
+      // devisHT dérive de selectedLotId, que CE rendu n'a pas encore : au
+      // premier passage il vaut 0 et le montant restait a zero. On repart du
+      // lot qu'on vient de choisir.
+      const dHT = defaultLot ? refSynthByLot[defaultLot]?.totalHTFinal || 0 : 0
+      const acpt = Number(refDevisByLot[defaultLot]?.acompte_pct) || 30
+      const initHT = dHT > 0 ? montantDepuisPct(pctDepart('acompte', acpt), dHT) : ''
+      setForm({
+        ...emptyForm,
+        objet: objetFacture(project),
+        montant_ht: initHT,
+        tva_pct: Number(refDevisByLot[defaultLot]?.tva_rate) || 20,
+        bon_commande: project?.bon_commande || '',
+      })
       setLignes([])
       setLignesPretes(true)
       setErreur('')
       idCree.current = null
     }
-    lastEdited.current = 'pct'
   }, [open, facture]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Changement de lot en cours d'édition → réinitialiser % / HT / TVA si création
@@ -154,41 +169,30 @@ export default function FactureModal({
     const newHT = newRefSynth?.totalHTFinal || 0
     const newAcpt = Number(newRefDevis?.acompte_pct) || 30
     const newTva = Number(newRefDevis?.tva_rate) || 20
-    const suggested = pctDepart(form.type, newAcpt)
-    setPct(suggested)
     setForm((f) => ({
       ...f,
       tva_pct: newTva,
-      montant_ht: newHT > 0 ? Number(((newHT * suggested) / 100).toFixed(2)) : '',
+      montant_ht:
+        newHT > 0 ? (montantDepuisPct(pctDepart(form.type, newAcpt), newHT) ?? '') : '',
     }))
   }
 
   function handleTypeChange(newType) {
-    const suggested = pctDepart(newType, acomptePctDevis)
-    setPct(suggested)
-    const newHT = devisHT > 0 ? Number(((devisHT * suggested) / 100).toFixed(2)) : ''
-    setForm((f) => ({ ...f, type: newType, montant_ht: newHT }))
+    if (!(devisHT > 0)) {
+      setForm((f) => ({ ...f, type: newType }))
+      return
+    }
+    // Le solde propose ce qui reste du lot, en euros exacts. Les factures des
+    // AUTRES lots ne s'en melent pas.
+    const propose =
+      newType === 'solde'
+        ? montantSolde(autresDuLot, devisHT)
+        : newType === 'globale'
+          ? devisHT
+          : montantDepuisPct(pctDepart(newType, acomptePctDevis), devisHT)
+    setForm((f) => ({ ...f, type: newType, montant_ht: propose ?? '' }))
   }
 
-  function handlePctChange(val) {
-    lastEdited.current = 'pct'
-    const p = val === '' ? '' : Math.max(0, Math.min(100, Number(val)))
-    setPct(p)
-    if (p !== '' && devisHT > 0) {
-      setForm((f) => ({ ...f, montant_ht: Number(((devisHT * p) / 100).toFixed(2)) }))
-    }
-  }
-
-  function handleHTChange(val) {
-    lastEdited.current = 'ht'
-    setForm((f) => ({ ...f, montant_ht: val }))
-    if (val !== '' && devisHT > 0) {
-      const computed = Math.round((Number(val) / devisHT) * 1000) / 10
-      setPct(computed)
-    } else if (devisHT === 0) {
-      setPct('')
-    }
-  }
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -231,12 +235,32 @@ export default function FactureModal({
   // n'est pas en train d'etre emise, donc son enregistrement ne se bloque pas.
   const emissionRefusee = emissionBloquee(form.statut, lignes, base, facture?.statut)
 
-  const quickPcts = [
-    { label: `${acomptePctDevis}%`, val: acomptePctDevis, hint: 'acompte devis' },
-    { label: `${100 - acomptePctDevis}%`, val: 100 - acomptePctDevis, hint: 'solde' },
-    { label: '50%', val: 50 },
-    { label: '100%', val: 100 },
-  ].filter((p, i, arr) => arr.findIndex((x) => x.val === p.val) === i)
+  /**
+   * Derive les lignes du devis a l'ouverture, et SEULEMENT quand la facture
+   * n'en a aucune. Jamais par-dessus des lignes existantes : c'est le seul
+   * garde-fou contre la perte d'une correction faite a la main. Pour
+   * re-deriver expres, le bouton « Reprendre le devis » est toujours la,
+   * avec sa confirmation.
+   *
+   * Cet effet vit ici et non dans LignesFacture : les effets d'un enfant
+   * s'executent AVANT ceux de son parent, donc le `setLignes([])` de
+   * l'ouverture effaçait ce que l'enfant venait de poser.
+   */
+  useEffect(() => {
+    if (!open || !lignesPretes || derivationFaite.current || lignes.length > 0) return
+    const l = deriverLignes(
+      { type: form.type, montant_ht: montantHT, tva_pct: Number(form.tva_pct) || 20 },
+      devisData,
+      refSynth,
+      refDevis ? refDevisClient(selectedLot, refDevis, project) : '',
+      pctDepuisMontant(form.montant_ht, devisHT) ?? 0,
+    )
+    if (!l) return
+    derivationFaite.current = true
+    setLignes(l)
+    // Le ref garantit l'unicite : cette liste n'est la que pour qu'eslint
+    // voie ce dont l'effet depend vraiment.
+  }, [open, lignesPretes, lignes.length, form.type, form.montant_ht, devisData]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     setSaving(true)
@@ -261,6 +285,7 @@ export default function FactureModal({
         date_echeance:
           form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || null,
         date_reglement: form.date_reglement || null,
+        bon_commande: form.bon_commande || null,
         notes: form.notes || null,
       }
       await onSave(
@@ -395,91 +420,16 @@ export default function FactureModal({
                 </select>
               </label>
             }
-            blocPourcentage={
-              devisHT > 0 ? (
-                <>
-                  <div>
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-xs whitespace-nowrap" style={{ color: 'var(--txt-3)' }}>
-                        % du total HT
-                      </span>
-                      <div className="flex gap-1 flex-wrap">
-                        {quickPcts.map((q) => (
-                          <button
-                            key={q.val}
-                            onClick={() => handlePctChange(q.val)}
-                            title={q.hint}
-                            className="px-2 py-0.5 rounded-md text-[11px] font-medium transition-all"
-                            style={
-                              Math.abs(Number(pct) - q.val) < 0.05
-                                ? { background: 'var(--blue-solid)', color: 'white' }
-                                : {
-                                    background: 'var(--bg-surf)',
-                                    color: 'var(--txt-3)',
-                                    border: '1px solid var(--brd-sub)',
-                                  }
-                            }
-                          >
-                            {q.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
-                        <input
-                          type="number"
-                          value={pct}
-                          onChange={(e) => handlePctChange(e.target.value)}
-                          step="1"
-                          min="0"
-                          max="100"
-                          placeholder="0"
-                          className="w-full rounded-lg pr-8 pl-3 py-2.5 text-sm font-semibold outline-none text-right"
-                          style={{
-                            background: 'var(--bg-surf)',
-                            border: '2px solid var(--blue)',
-                            color: 'var(--blue)',
-                          }}
-                        />
-                        <span
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-bold"
-                          style={{ color: 'var(--blue)' }}
-                        >
-                          %
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1" style={{ color: 'var(--txt-3)' }}>
-                        <span className="text-xs font-mono">↔</span>
-                      </div>
-                      <div className="relative flex-[2]">
-                        <input
-                          type="number"
-                          value={form.montant_ht}
-                          onChange={(e) => handleHTChange(e.target.value)}
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          className="w-full rounded-lg pr-8 pl-3 py-2.5 text-sm font-semibold outline-none"
-                          style={{
-                            background: 'var(--bg-surf)',
-                            border: '1px solid var(--brd)',
-                            color: 'var(--txt)',
-                          }}
-                        />
-                        <span
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium"
-                          style={{ color: 'var(--txt-3)' }}
-                        >
-                          HT
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              ) : null
+            blocMontant={
+              <MontantFacture
+                montantHT={form.montant_ht}
+                devisHT={devisHT}
+                factures={autresDuLot}
+                acomptePct={acomptePctDevis}
+                onChange={(v) => set('montant_ht', v)}
+              />
             }
+            blocQonto={facture ? <BlocQonto form={form} onChange={set} /> : null}
           >
             <LignesFacture
               lignes={lignes}
@@ -495,7 +445,13 @@ export default function FactureModal({
               // sans ce garde-fou, un acompte sur un lot sans devis annoncait
               // au client « Sur devis DE2612XXX-V01 », qui n'existe pas.
               refDevis={refDevis ? refDevisClient(selectedLot, refDevis, project) : ''}
-              pct={Number(pct) || 0}
+              pct={pctDepuisMontant(form.montant_ht, devisHT) ?? 0}
+              // Derive a l'ouverture quand la facture n'a aucune ligne, et
+              // seulement alors. Tant que les lignes ne sont pas revenues de
+              // la base, `lignesPretes` est faux : deriver la-dessus
+              // effacerait celles d'une facture qu'on ouvre pour corriger une
+              // date.
+              replieParDefaut
             />
 
             <CopieQonto
@@ -544,11 +500,6 @@ export default function FactureModal({
             <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
               Les factures de ce lot totaliseraient {plan.pctTotal} % du devis.
               {!bloque && ' Celle-ci n\u2019y change rien.'}
-            </p>
-          )}
-          {!erreur && !emissionRefusee && !plan.depasse && devisHT > 0 && (
-            <p className="text-xs mr-auto" style={{ color: 'var(--txt-3)' }}>
-              Reste à répartir sur ce lot : {plan.pctReste} %
             </p>
           )}
           <button

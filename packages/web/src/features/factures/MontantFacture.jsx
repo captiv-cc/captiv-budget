@@ -178,7 +178,7 @@ export default function MontantFacture({
         </div>
       ) : (
         <p className="text-[11px] mt-1.5" style={{ color: 'var(--txt-3)' }}>
-          Pas de devis de référence sur ce lot, donc pas de pourcentage.
+          Pas de devis de référence, donc pas de pourcentage.
         </p>
       )}
     </div>

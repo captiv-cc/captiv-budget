@@ -7,6 +7,7 @@ import {
   baseEgalite,
   libelleBase,
   emissionBloquee,
+  deriverLignes,
 } from './factureLignes'
 import { titreTropLong } from './qontoFormat'
 import { calcSynthese, TAUX_DEFAUT } from './cotisations'
@@ -300,5 +301,44 @@ describe('emissionBloquee ne bloque qu un changement de statut', () => {
 
   it('ne bloque rien quand les lignes tombent juste', () => {
     expect(emissionBloquee('emise', [{ quantite: 1, prix_ht: 450 }], 450, 'planifiee')).toBe(false)
+  })
+})
+
+describe('deriverLignes', () => {
+  const synthese = { totalHTFinal: 1000 }
+
+  it('rend les lignes du devis pour une globale', () => {
+    const devisData = {
+      categories: [{ id: 'c1', name: 'Équipe', sort_order: 0, dans_marge: true }],
+      lines: [
+        {
+          category_id: 'c1',
+          produit: 'Cadreur',
+          use_line: true,
+          quantite: 2,
+          tarif_ht: 500,
+          nb: 1,
+          regime: 'Location matériel',
+        },
+      ],
+      devis: { tva_rate: 20, marge_globale_pct: 0, assurance_pct: 0 },
+    }
+    const l = deriverLignes({ type: 'globale', montant_ht: 1000 }, devisData, synthese, '', 100)
+    expect(l.length).toBeGreaterThan(0)
+    expect(l[0].titre).toBe('Équipe')
+  })
+
+  it('rend une seule ligne pour un acompte', () => {
+    const l = deriverLignes({ type: 'acompte', montant_ht: 300, tva_pct: 20 }, null, synthese, 'DE-1', 30)
+    expect(l).toHaveLength(1)
+    expect(l[0].titre).toBe('Acompte 30 %')
+    expect(l[0].prix_ht).toBe(300)
+  })
+
+  it('ne derive rien quand il n y a pas de quoi', () => {
+    // Une globale sans devis fige n'a rien a reprendre, et un acompte a zero
+    // poserait une ligne a zero euro que personne n'a demandee.
+    expect(deriverLignes({ type: 'globale', montant_ht: 1000 }, null, null, '', 100)).toBeNull()
+    expect(deriverLignes({ type: 'acompte', montant_ht: 0 }, null, synthese, '', 0)).toBeNull()
   })
 })

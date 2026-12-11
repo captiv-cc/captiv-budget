@@ -13,17 +13,15 @@
  *     n'a aucune raison d'egaler le devis.
  */
 import { useState, useRef, useLayoutEffect } from 'react'
-import { Plus, Trash2, Wand2 } from 'lucide-react'
+import { Plus, Trash2, Wand2, ChevronRight } from 'lucide-react'
 import EtatVide from '../../components/ui/EtatVide'
 import { fmtEur } from '../../lib/cotisations'
-import { applyCategoryDansMarge } from '../../lib/devisLines'
 import {
-  lignesDepuisDevis,
-  ligneAcompte,
   ecartLignes,
   exigeEgaliteDevis,
   baseEgalite,
   libelleBase,
+  deriverLignes,
 } from '../../lib/factureLignes'
 import { titreTropLong, TITRE_MAX } from '../../lib/qontoFormat'
 
@@ -91,8 +89,10 @@ export default function LignesFacture({
   refDevis = '',
   pct = 0,
   lectureSeule = false,
+  replieParDefaut = false,
 }) {
   const [confirmeRemplacement, setConfirmeRemplacement] = useState(false)
+  const [replie, setReplie] = useState(replieParDefaut)
 
   const type = facture?.type || 'globale'
   const estGlobale = exigeEgaliteDevis(type)
@@ -111,12 +111,8 @@ export default function LignesFacture({
   const reference = libelleBase(facture, synthese)
 
   function deriver() {
-    if (estGlobale) {
-      const normalisees = applyCategoryDansMarge(devisData.lines, devisData.categories)
-      onChange(lignesDepuisDevis(devisData.categories, normalisees, devisData.devis, synthese))
-    } else {
-      onChange([ligneAcompte(facture, refDevis, pct)])
-    }
+    const l = deriverLignes(facture, devisData, synthese, refDevis, pct)
+    if (l) onChange(l)
     setConfirmeRemplacement(false)
   }
 
@@ -126,19 +122,38 @@ export default function LignesFacture({
 
   const libelleDerivation = estGlobale ? 'Reprendre le devis' : "Poser la ligne d'acompte"
 
+
   return (
     <div
       className="rounded-xl"
       style={{ background: 'var(--bg-elev)', border: '1px solid var(--brd-sub)' }}
     >
       <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2 flex-wrap">
-        <p
-          className="text-[11px] font-bold uppercase tracking-wider"
-          style={{ color: 'var(--txt-3)' }}
+        <button
+          type="button"
+          onClick={() => setReplie((v) => !v)}
+          className="flex items-center gap-2 text-left"
+          style={{ minHeight: 44 }}
+          title={replie ? 'Déplier les lignes pour les corriger' : 'Replier les lignes'}
         >
-          Lignes de la facture
-        </p>
-        {!lectureSeule && peutDeriver && (
+          <ChevronRight
+            className="w-3.5 h-3.5 transition-transform"
+            style={{ color: 'var(--txt-3)', transform: replie ? '' : 'rotate(90deg)' }}
+          />
+          <span
+            className="text-[11px] font-bold uppercase tracking-wider"
+            style={{ color: 'var(--txt-3)' }}
+          >
+            Lignes de la facture
+          </span>
+          {replie && lignes.length > 0 ? (
+            <span className="text-[11px] normal-case font-normal" style={{ color: 'var(--txt-2)' }}>
+              {lignes.length} ligne{lignes.length > 1 ? 's' : ''}
+              {estGlobale && reference === 'au devis' ? ' reprises du devis' : ''}
+            </span>
+          ) : null}
+        </button>
+        {!replie && !lectureSeule && peutDeriver && (
           <div className="flex items-center gap-2">
             {confirmeRemplacement ? (
               <>
@@ -189,7 +204,7 @@ export default function LignesFacture({
         </div>
       )}
 
-      {lignes.length === 0 ? (
+      {replie ? null : lignes.length === 0 ? (
         <EtatVide>
           {peutDeriver
             ? `Aucune ligne. « ${libelleDerivation} » les pose depuis le devis.`
