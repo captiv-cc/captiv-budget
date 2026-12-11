@@ -20,6 +20,9 @@ import LotScopeSelector from '../../components/LotScopeSelector'
 import LignesFacture from '../../features/factures/LignesFacture'
 import CopieQonto from '../../features/factures/CopieQonto'
 import PrevisionModal from '../../features/factures/PrevisionModal'
+import ConfirmSuppression from '../../features/factures/ConfirmSuppression'
+import StatutDropdown from '../../features/factures/StatutDropdown'
+import StatutBadge from '../../features/factures/StatutBadge'
 import FactureModal from '../../features/factures/FactureModal'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
 import { ecartLignes, baseEgalite, libelleBase, emissionBloquee } from '../../lib/factureLignes'
@@ -171,98 +174,6 @@ function LotChip({ lot, lots, compact = false }) {
       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: color }} />
       {compact ? lot.title.slice(0, 12) : lot.title}
     </span>
-  )
-}
-
-// ─── Statut Badge ─────────────────────────────────────────────────────────────
-function StatutBadge({ statut }) {
-  const meta = statutMeta(statut)
-  const Icon = meta.icon
-  return (
-    <span
-      className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-      style={{ background: meta.bg, color: meta.color }}
-    >
-      <Icon className="w-3 h-3" />
-      {meta.label}
-    </span>
-  )
-}
-
-// ─── Dropdown statut via portal (évite le clipping overflow) ─────────────────
-function StatutDropdown({ statut, onSelect, disabled = false }) {
-  const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState({ top: 0, left: 0 })
-  const btnRef = useRef(null)
-  const menuRef = useRef(null)
-
-  function toggle() {
-    if (disabled) return
-    if (!open && btnRef.current) {
-      const r = btnRef.current.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, left: r.right - 160 })
-    }
-    setOpen((v) => !v)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const handler = (e) => {
-      if (btnRef.current && btnRef.current.contains(e.target)) return
-      if (menuRef.current && menuRef.current.contains(e.target)) return
-      setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open])
-
-  return (
-    <>
-      <button
-        ref={btnRef}
-        onClick={toggle}
-        disabled={disabled}
-        style={{ cursor: disabled ? 'default' : 'pointer' }}
-      >
-        <StatutBadge statut={statut} />
-      </button>
-      {open &&
-        createPortal(
-          <div
-            ref={menuRef}
-            style={{
-              position: 'fixed',
-              top: pos.top,
-              left: pos.left,
-              zIndex: 9999,
-              width: 160,
-              background: 'var(--bg-surf)',
-              border: '1px solid var(--brd)',
-              borderRadius: 10,
-              boxShadow: '0 8px 32px rgba(0,0,0,.5)',
-              overflow: 'hidden',
-            }}
-          >
-            {STATUTS.map((s) => (
-              <button
-                key={s.key}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-left transition-colors"
-                style={{ color: s.color }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = '')}
-                onClick={() => {
-                  onSelect(s.key)
-                  setOpen(false)
-                }}
-              >
-                <s.icon className="w-3 h-3" />
-                {s.label}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </>
   )
 }
 
@@ -1377,38 +1288,11 @@ export default function FacturesTab() {
 
       {/* Confirmation suppression */}
       {deleting && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,.5)' }}
-        >
-          <div
-            className="rounded-xl p-5 w-80 shadow-xl"
-            style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
-          >
-            <p className="font-semibold text-sm mb-1" style={{ color: 'var(--txt)' }}>
-              Supprimer cette facture ?
-            </p>
-            <p className="text-xs mb-4" style={{ color: 'var(--txt-3)' }}>
-              Cette action est irréversible.
-            </p>
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setDeleting(null)}
-                className="px-3 py-1.5 rounded-lg text-xs"
-                style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
-              >
-                Annuler
-              </button>
-              <button
-                onClick={() => handleDelete(deleting)}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium text-white"
-                style={{ background: 'var(--red)' }}
-              >
-                Supprimer
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmSuppression
+          facture={factures.find((f) => f.id === deleting)}
+          onConfirm={() => handleDelete(deleting)}
+          onCancel={() => setDeleting(null)}
+        />
       )}
 
       {/* Écran 1 : poser une prévision */}

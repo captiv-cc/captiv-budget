@@ -31,9 +31,12 @@ import {
 } from '../lib/facturesListe'
 import { peutCreerHorsProjet } from '../lib/facturesDroits'
 import FactureHorsProjetModal from '../features/factures/FactureHorsProjetModal'
+import StatutDropdown from '../features/factures/StatutDropdown'
+import ConfirmSuppression from '../features/factures/ConfirmSuppression'
 import {
   Plus,
   Pencil,
+  Trash2,
   AlertTriangle,
   Clock,
   CheckCircle2,
@@ -46,18 +49,6 @@ import {
 } from 'lucide-react'
 
 // ─── Badges ───────────────────────────────────────────────────────────────────
-function StatutBadge({ statut }) {
-  const meta = statutMeta(statut)
-  return (
-    <span
-      className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-      style={{ background: meta.bg, color: meta.color }}
-    >
-      {meta.label}
-    </span>
-  )
-}
-
 // ─── KPI Card ────────────────────────────────────────────────────────────────
 function KpiCard({ label, value, sub, icon: Icon, color, onClick, active }) {
   return (
@@ -97,7 +88,7 @@ function KpiCard({ label, value, sub, icon: Icon, color, onClick, active }) {
 }
 
 // ─── Ligne de facture ─────────────────────────────────────────────────────────
-function FactureLine({ facture, onEdit }) {
+function FactureLine({ facture, onEdit, onStatut, onDelete }) {
   const ech = facture.date_echeance
   // Le retard est derive, jamais lu dans statut : la base ne le stocke pas.
   const isRetard = isLate(facture)
@@ -107,7 +98,9 @@ function FactureLine({ facture, onEdit }) {
     <div
       className="grid items-center gap-3 px-4 py-3 text-sm transition-colors"
       style={{
-        gridTemplateColumns: '2fr 1fr 120px 110px 110px 110px',
+        // La derniere colonne porte desormais le statut, le lien ET la corbeille :
+        // 110 px les tassaient, et la colonne du projet payait la difference.
+        gridTemplateColumns: '2fr 1fr 120px 110px 110px 170px',
         borderTop: '1px solid var(--brd-sub)',
       }}
       onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
@@ -190,7 +183,14 @@ function FactureLine({ facture, onEdit }) {
 
       {/* Statut + lien */}
       <div className="flex items-center justify-end gap-2">
-        <StatutBadge statut={facture.statut} />
+        {/* Modifiable ici : une facture hors projet n'a pas d'autre endroit
+            ou passer en « Réglée » depuis que la modale ne porte plus le
+            statut. */}
+        <StatutDropdown
+          statut={facture.statut}
+          onSelect={(st) => onStatut?.(facture, st)}
+          disabled={!onStatut}
+        />
         {lienProjet ? (
           <Link
             to={lienProjet}
@@ -218,6 +218,21 @@ function FactureLine({ facture, onEdit }) {
             </button>
           )
         )}
+        {/* La corbeille sur toutes les lignes, projet compris, et seulement
+            pour les admins : supprimer une facture emise est la demande de
+            Hugo, mais elle ne doit pas etre a portee de tous. */}
+        {onDelete && (
+          <button
+            onClick={() => onDelete(facture)}
+            className="p-1 rounded transition-colors"
+            title="Supprimer cette facture"
+            style={{ color: 'var(--txt-3)' }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--red)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
   )
@@ -235,6 +250,8 @@ export default function Compta() {
   const [factures, setFactures] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('all') // 'all' | statut key
+  // La facture dont on demande la suppression, le temps de la confirmation.
+  const [aSupprimer, setASupprimer] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -290,6 +307,44 @@ export default function Compta() {
   useEffect(() => {
     load()
   }, [load])
+
+  /**
+   * Changer le statut depuis cette page. La date de reglement suit le
+   * statut, comme dans l'onglet d'un projet : une facture qu'on passe en
+   * « Réglée » sans date n'apparaitrait nulle part dans l'encaisse.
+   */
+  async function changerStatut(facture, statut) {
+    const patch = { statut }
+    if (statut === 'reglee' && !facture.date_reglement) {
+      patch.date_reglement = new Date().toISOString().slice(0, 10)
+    }
+    const { data, error } = await supabase
+      .from('factures')
+      .update(patch)
+      .eq('id', facture.id)
+      .select('id')
+    // Zero ligne sans erreur : la RLS a refuse en silence.
+    if (error || !data?.length) {
+      notify.error(error?.message || "Le statut n'a pas pu être changé")
+      return
+    }
+    setFactures((fs) => fs.map((f) => (f.id === facture.id ? { ...f, ...patch } : f)))
+  }
+
+  async function supprimer(facture) {
+    const { data, error } = await supabase
+      .from('factures')
+      .delete()
+      .eq('id', facture.id)
+      .select('id')
+    setASupprimer(null)
+    if (error || !data?.length) {
+      notify.error(error?.message || "La facture n'a pas pu être supprimée")
+      return
+    }
+    setFactures((fs) => fs.filter((f) => f.id !== facture.id))
+    notify.success('Facture supprimée du Desk')
+  }
 
   if (!canSeeFinance) {
     return (
@@ -392,6 +447,14 @@ export default function Compta() {
           load()
         }}
       />
+
+      {aSupprimer && (
+        <ConfirmSuppression
+          facture={aSupprimer}
+          onConfirm={() => supprimer(aSupprimer)}
+          onCancel={() => setASupprimer(null)}
+        />
+      )}
 
       {/* ── KPIs (cliquables pour filtrer) ─────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -525,7 +588,9 @@ export default function Compta() {
               <div
                 className="grid px-4 py-2 text-[10px] font-bold uppercase tracking-wider"
                 style={{
-                  gridTemplateColumns: '2fr 1fr 120px 110px 110px 110px',
+                  // La derniere colonne porte desormais le statut, le lien ET la corbeille :
+        // 110 px les tassaient, et la colonne du projet payait la difference.
+        gridTemplateColumns: '2fr 1fr 120px 110px 110px 170px',
                   borderBottom: '1px solid var(--brd-sub)',
                   color: 'var(--txt-3)',
                 }}
@@ -538,7 +603,13 @@ export default function Compta() {
                 <span className="text-right">Statut</span>
               </div>
               {sec.items.map((f) => (
-                <FactureLine key={f.id} facture={f} onEdit={peutCreer ? setModale : null} />
+                <FactureLine
+                  key={f.id}
+                  facture={f}
+                  onEdit={peutCreer ? setModale : null}
+                  onStatut={changerStatut}
+                  onDelete={peutCreer ? setASupprimer : null}
+                />
               ))}
             </div>
           ))}
@@ -552,7 +623,9 @@ export default function Compta() {
           <div
             className="grid px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider"
             style={{
-              gridTemplateColumns: '2fr 1fr 120px 110px 110px 110px',
+              // La derniere colonne porte desormais le statut, le lien ET la corbeille :
+        // 110 px les tassaient, et la colonne du projet payait la difference.
+        gridTemplateColumns: '2fr 1fr 120px 110px 110px 170px',
               background: 'var(--bg-elev)',
               borderBottom: '1px solid var(--brd)',
               color: 'var(--txt-3)',
@@ -571,7 +644,13 @@ export default function Compta() {
             </p>
           ) : (
             displayed.map((f) => (
-              <FactureLine key={f.id} facture={f} onEdit={peutCreer ? setModale : null} />
+              <FactureLine
+                  key={f.id}
+                  facture={f}
+                  onEdit={peutCreer ? setModale : null}
+                  onStatut={changerStatut}
+                  onDelete={peutCreer ? setASupprimer : null}
+                />
             ))
           )}
         </div>
