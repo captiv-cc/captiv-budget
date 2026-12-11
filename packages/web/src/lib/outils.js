@@ -75,7 +75,7 @@ export function unionPrereglages(typesProjet, prereglages) {
 }
 
 /**
- * Décoche un onglet depuis null, ou coche un onglet. Renvoie une nouvelle liste.
+ * Coche ou décoche un onglet. Renvoie une nouvelle liste.
  * - Le socle ne se décoche pas : `outilsActifs` revient INCHANGÉ (surtout pas
  *   null, qui voudrait dire « tout afficher » et viderait la liste du projet).
  * - Depuis null, décocher matérialise `toutesLesCles` moins la clé.
@@ -87,9 +87,6 @@ export function unionPrereglages(typesProjet, prereglages) {
 export function basculer(cle, outilsActifs, toutesLesCles) {
   if (SOCLE.includes(cle)) return outilsActifs
   if (outilsActifs == null) return toutesLesCles.filter((c) => c !== cle)
-  // Clé déjà présente : le test du brief exige qu'elle reste (« cocher ajoute
-  // sans doublon »). Voir le rapport : décocher depuis une liste réglée n'est
-  // donc pas couvert par cette signature.
-  if (outilsActifs.includes(cle)) return [...outilsActifs]
+  if (outilsActifs.includes(cle)) return outilsActifs.filter((c) => c !== cle)
   return [...outilsActifs, cle]
 }

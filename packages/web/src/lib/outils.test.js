@@ -64,8 +64,11 @@ describe('basculer', () => {
     expect(basculer('projet', null, toutes)).toBeNull()
     expect(basculer('access', ['devis'], toutes)).toEqual(['devis'])
   })
-  it('cocher ajoute sans doublon', () => {
-    expect(basculer('musiques', ['projet', 'musiques'], toutes).sort())
+  it('décocher une clé présente la retire', () => {
+    expect(basculer('musiques', ['projet', 'musiques'], toutes)).toEqual(['projet'])
+  })
+  it('cocher une clé absente l’ajoute, sans doublon', () => {
+    expect(basculer('musiques', ['projet'], toutes).sort())
       .toEqual(['musiques', 'projet'])
   })
 })
