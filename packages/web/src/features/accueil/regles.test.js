@@ -1,69 +1,47 @@
 import { describe, it, expect } from 'vitest'
-import { compterContratsManquants, compterNuits, compterSansHebergement } from './regles'
+import { compterContrats, compterNuits, compterSansHebergement } from './regles'
 
-describe('compterContratsManquants', () => {
-  it('ne compte pas une personne deux fois parce qu’elle tient deux postes', () => {
-    // Samuel CHIBON tient trois postes sur TEST CAPTIV : c'est un contrat.
-    const membres = [
-      { id: 'a', contact_id: 'sc', movinmotion_statut: 'a_integrer' },
-      { id: 'b', contact_id: 'sc', movinmotion_statut: 'a_integrer' },
-      { id: 'c', contact_id: 'sc', movinmotion_statut: null },
+describe('compterContrats', () => {
+  it('ne renvoie rien sans embauche', () => {
+    expect(compterContrats([])).toEqual({ aFaire: 0, aSigner: 0, total: 0 })
+    expect(compterContrats(null)).toEqual({ aFaire: 0, aSigner: 0, total: 0 })
+  })
+
+  it('sépare le contrat à rédiger de celui qui attend une signature', () => {
+    // Les deux conditions sont celles d'ATraiter.jsx, pour que l'accueil
+    // et l'écran Embauches donnent le même compte.
+    const embauches = [
+      { id: 'a', contrat_fait: false, contrat_signe: false },
+      { id: 'b', contrat_fait: true, contrat_signe: false },
+      { id: 'c', contrat_fait: true, contrat_signe: true },
     ]
-    expect(compterContratsManquants(membres)).toBe(1)
+    expect(compterContrats(embauches)).toEqual({ aFaire: 1, aSigner: 1, total: 2 })
   })
 
-  it('tient la personne pour couverte si un seul de ses postes porte le contrat', () => {
-    // Le contrat est à la personne, pas au poste : un second poste laissé
-    // à « à intégrer » ne la rend pas sans contrat.
-    const membres = [
-      { id: 'a', contact_id: 'sc', movinmotion_statut: 'contrat_signe' },
-      { id: 'b', contact_id: 'sc', movinmotion_statut: 'a_integrer' },
+  it('ne compte pas deux fois une ligne à faire ET non signée', () => {
+    // Sans contrat rédigé, la signature n'est pas encore un sujet.
+    expect(compterContrats([{ id: 'a', contrat_fait: false, contrat_signe: false }])).toEqual({
+      aFaire: 1,
+      aSigner: 0,
+      total: 1,
+    })
+  })
+
+  it('ne retient rien quand tout est signé', () => {
+    const embauches = [
+      { id: 'a', contrat_fait: true, contrat_signe: true },
+      { id: 'b', contrat_fait: true, contrat_signe: true },
     ]
-    expect(compterContratsManquants(membres)).toBe(0)
+    expect(compterContrats(embauches).total).toBe(0)
   })
 
-  it('n’exige rien d’une personne dont tous les postes sont non applicables', () => {
-    const membres = [
-      { id: 'a', contact_id: 'sc', movinmotion_statut: 'non_applicable' },
-      { id: 'b', contact_id: 'sc', movinmotion_statut: 'non_applicable' },
+  it('reproduit le « 0/7 signés » de l’écran Embauches', () => {
+    // Capture de Hugo : 7 embauches, 6 contrats à faire, 1 à faire signer.
+    const embauches = [
+      ...Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, contrat_fait: false })),
+      { id: 's', contrat_fait: true, contrat_signe: false },
     ]
-    expect(compterContratsManquants(membres)).toBe(0)
-  })
-
-  it('respecte le choix « non applicable »', () => {
-    expect(
-      compterContratsManquants([{ id: 'a', contact_id: 'x', movinmotion_statut: 'non_applicable' }])
-    ).toBe(0)
-  })
-
-  it('tient le contrat pour signé dès la signature et au-delà', () => {
-    const membres = ['contrat_signe', 'paie_en_cours', 'paie_terminee'].map((s, i) => ({
-      id: `m${i}`,
-      contact_id: `c${i}`,
-      movinmotion_statut: s,
-    }))
-    expect(compterContratsManquants(membres)).toBe(0)
-  })
-
-  it('accepte encore l’ancienne case cochée', () => {
-    expect(
-      compterContratsManquants([
-        { id: 'a', contact_id: 'x', movinmotion_statut: null, movinmotion_contrat_ok: true },
-      ])
-    ).toBe(0)
-  })
-
-  it('compte ceux qui ne sont ni signés ni écartés', () => {
-    const membres = [
-      { id: 'a', contact_id: 'x', movinmotion_statut: 'a_integrer' },
-      { id: 'b', contact_id: 'y', movinmotion_statut: 'integre' },
-      { id: 'c', contact_id: 'z', movinmotion_statut: null },
-    ]
-    expect(compterContratsManquants(membres)).toBe(3)
-  })
-
-  it('retombe sur la ligne quand le contact manque', () => {
-    expect(compterContratsManquants([{ id: 'a', contact_id: null }])).toBe(1)
+    expect(compterContrats(embauches)).toEqual({ aFaire: 6, aSigner: 1, total: 7 })
   })
 })
 
@@ -80,7 +58,9 @@ describe('compterNuits', () => {
 
   it('ne relie pas deux séjours séparés', () => {
     // 07-08 puis 11-13 : une nuit plus deux, pas quatre.
-    expect(compterNuits(['2026-05-07', '2026-05-08', '2026-05-11', '2026-05-12', '2026-05-13'])).toBe(3)
+    expect(
+      compterNuits(['2026-05-07', '2026-05-08', '2026-05-11', '2026-05-12', '2026-05-13']),
+    ).toBe(3)
   })
 
   it('se moque de l’ordre et des doublons', () => {

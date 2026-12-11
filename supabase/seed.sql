@@ -383,3 +383,35 @@ SELECT m.project_id, '55555555-5555-5555-5555-555555555555', m.id, '204'
  WHERE r.rang = 3
    AND NOT EXISTS (SELECT 1 FROM projet_logistique_hebergement_membres h
                     WHERE h.membre_id = m.id);
+
+-- Un dossier d'embauche, pour que la règle « contrats » de l'accueil ait de
+-- quoi mordre. C'est `embauches` qui suit réellement les contrats, pas
+-- `projet_membres` : deux à rédiger, un en attente de signature, un signé.
+INSERT INTO embauche_dossiers (id, org_id, project_id, nom, mode, coef_vente, convention, statut, date_debut, date_fin)
+VALUES (
+  '66666666-6666-6666-6666-666666666666',
+  '11111111-1111-1111-1111-111111111111',
+  '33333333-3333-3333-3333-333333333333',
+  'Festival de test', 'portage', 0.8, '2642', 'en_cours',
+  CURRENT_DATE + 9, CURRENT_DATE + 11
+) ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO embauches (dossier_id, contact_id, nom, prenom, libelle_poste, taux, unite_taux,
+                       infos_recues, contrat_fait, contrat_signe, sort_order)
+SELECT '66666666-6666-6666-6666-666666666666', m.contact_id, m.nom, m.prenom, m.specialite,
+       450, 'jour_8h',
+       v.infos, v.fait, v.signe, v.rang
+  FROM (
+    SELECT id, nom, prenom, specialite, contact_id,
+           row_number() OVER (ORDER BY id) AS rang
+      FROM projet_membres
+     WHERE project_id = '33333333-3333-3333-3333-333333333333'
+  ) m
+  JOIN (VALUES
+    (1, false, false, false),
+    (2, true,  false, false),
+    (3, true,  true,  false),
+    (4, true,  true,  true)
+  ) AS v(rang, infos, fait, signe) ON v.rang = m.rang
+ WHERE NOT EXISTS (
+   SELECT 1 FROM embauches e WHERE e.dossier_id = '66666666-6666-6666-6666-666666666666');

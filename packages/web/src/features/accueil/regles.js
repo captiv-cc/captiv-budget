@@ -75,68 +75,65 @@ async function regleMeteo(projets) {
 }
 
 /**
- * Les deux seuls régimes qui supposent un contrat d'intermittence.
- * Un Interne, un Externe, un prestataire Technique ou une ligne de Frais
- * n'en ont pas, et compter leur `movinmotion_contrat_ok` à faux revenait
- * à réclamer un contrat à des gens qui n'en ont pas besoin.
+ * Les contrats qui restent à faire ou à faire signer.
+ *
+ * La source est `embauches`, le module qui suit réellement les contrats, et
+ * non `projet_membres`. La première version lisait
+ * `projet_membres.movinmotion_statut` et son régime : sur les vraies données
+ * de Hugo, où le régime est rarement renseigné, elle annonçait « 1
+ * intermittent » pendant que l'écran Embauches affichait « 0/7 signés,
+ * 6 contrats à faire, 1 à faire signer ». Elle lisait une table où
+ * l'information n'est pas tenue.
+ *
+ * Les deux conditions sont celles d'ATraiter.jsx, pour que l'accueil et
+ * l'écran Embauches emploient les mêmes mots et donnent le même compte :
+ *   contrat à faire    = !contrat_fait
+ *   à faire signer     = contrat_fait && !contrat_signe
+ *
+ * @param {Array} embauches lignes `embauches`
  */
-const REGIMES_INTERMITTENTS = ['Intermittent Technicien', 'Intermittent Artiste']
-
-/** Les statuts Movinmotion à partir desquels le contrat est signé. */
-const STATUTS_SIGNES = ['contrat_signe', 'paie_en_cours', 'paie_terminee']
-
-/**
- * Les intermittents dont le contrat n'est pas signé.
- * @param {Array} membres lignes projet_membres (intermittents déjà filtrés)
- * @returns {number} des PERSONNES, pas des lignes
- */
-export function compterContratsManquants(membres) {
-  // Une même personne peut tenir plusieurs postes sur un projet (Samuel
-  // CHIBON en tient trois sur TEST CAPTIV). Elle n'a qu'un contrat : on
-  // regroupe par personne avant de juger, sinon un seul poste laissé à
-  // « à intégrer » suffisait à la déclarer sans contrat alors qu'un autre
-  // poste porte le contrat signé.
-  const parPersonne = new Map()
-  for (const m of membres || []) {
-    const cle = m.contact_id || m.id
-    const etat = parPersonne.get(cle) || { signe: false, exigible: false }
-    // `non_applicable` est un choix explicite de l'utilisateur : on le
-    // respecte, même sur un régime intermittent.
-    if (m.movinmotion_statut === 'non_applicable') {
-      // la ligne n'exige rien et ne prouve rien
-    } else if (STATUTS_SIGNES.includes(m.movinmotion_statut) || m.movinmotion_contrat_ok) {
-      etat.signe = true
-    } else {
-      etat.exigible = true
-    }
-    parPersonne.set(cle, etat)
+export function compterContrats(embauches) {
+  let aFaire = 0
+  let aSigner = 0
+  for (const e of embauches || []) {
+    if (!e.contrat_fait) aFaire++
+    else if (!e.contrat_signe) aSigner++
   }
-  let n = 0
-  for (const etat of parPersonne.values()) if (etat.exigible && !etat.signe) n++
-  return n
+  return { aFaire, aSigner, total: aFaire + aSigner }
 }
 
-/** Des contrats d'intermittence non signés alors que le tournage approche. */
+/** Des contrats d'embauche non signés alors que le tournage approche. */
 async function regleContrats(projets) {
   const out = []
   for (const p of projets) {
+    // Un dossier d'embauche porte le project_id ; une embauche n'a pas de
+    // lien direct vers le projet, d'où la jointure.
     const { data } = await supabase
-      .from('projet_membres')
-      .select('id, contact_id, movinmotion_statut, movinmotion_contrat_ok')
-      .eq('project_id', p.id)
-      .not('contact_id', 'is', null)
-      .in('regime', REGIMES_INTERMITTENTS)
+      .from('embauches')
+      .select('id, contrat_fait, contrat_signe, embauche_dossiers!inner(project_id)')
+      .eq('embauche_dossiers.project_id', p.id)
       .limit(1000)
-    const n = compterContratsManquants(data)
-    if (!n) continue
+    const { aFaire, aSigner, total } = compterContrats(data)
+    if (!total) continue
     const jours = Math.ceil((new Date(p.date_debut) - new Date()) / 86400000)
+    // On dit le partage quand il y a les deux : « 7 contrats » ne dit pas
+    // s'il faut les rédiger ou les relancer, et ce n'est pas le même geste.
+    const partage =
+      aFaire && aSigner
+        ? `${aFaire} à faire, ${aSigner} à faire signer`
+        : aFaire
+          ? 'à rédiger'
+          : 'en attente de signature'
     out.push({
       id: `contrats-${p.id}`,
       icone: 'contrat',
-      titre: `${n} intermittent${n > 1 ? 's sont' : ' est'} sans contrat signé`,
-      detail: jours > 0 ? `${p.title}, tournage dans ${jours} jours` : p.title,
-      lien: `/projets/${p.id}/equipe`,
-      libelleLien: 'Ouvrir l’équipe',
+      titre: `${total} contrat${total > 1 ? 's ne sont pas signés' : ' n’est pas signé'}`,
+      detail:
+        jours > 0
+          ? `${p.title}, ${partage}, tournage dans ${jours} jours`
+          : `${p.title}, ${partage}`,
+      lien: `/projets/${p.id}/embauches`,
+      libelleLien: 'Ouvrir les embauches',
       ton: jours <= 7 ? 'red' : 'neutre',
     })
   }

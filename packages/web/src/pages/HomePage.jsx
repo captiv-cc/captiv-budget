@@ -76,8 +76,6 @@ export default function HomePage() {
     livrables: 0,
     livrablesEnRetard: 0,
     crew: 0,
-    crewComplet: true,
-    crewIntermittents: 0,
     prochaineEcheance: null,
   })
 
@@ -118,7 +116,7 @@ export default function HomePage() {
         // qu'un compteur absent.
         supabase
           .from('projet_membres')
-          .select('id, regime, presence_days, projects!inner(id, title, org_id, status)', {
+          .select('id, projects!inner(org_id, status)', {
             count: 'exact',
           })
           .eq('projects.org_id', org.id)
@@ -175,20 +173,17 @@ export default function HomePage() {
         projetsActifs: nbActifs || 0,
         livrables: livrables?.length || 0,
         livrablesEnRetard: enRetard,
+        // count exact et non la longueur de la liste : PostgREST tronque à
+        // 1 000 lignes sans le dire.
         crew: nbMembres ?? membres?.length ?? 0,
-        // Au-delà de mille membres on n'a pas tout : on garde le compte
-        // exact, mais on renonce à la proportion plutôt que d'en donner
-        // une fausse.
-        crewComplet: (membres?.length || 0) === (nbMembres ?? membres?.length ?? 0),
-        // Le compteur portait une jauge « 4 avec contrat » sur tout le crew.
-        // Elle n'avait pas de sens : un Interne, un Externe ou un
-        // prestataire Technique n'a pas de contrat d'intermittence, donc la
-        // jauge annonçait un manque qui n'existait pas. Le suivi des
-        // contrats est porté par la règle « Aujourd'hui », qui ne regarde
-        // que les intermittents ; ici on dit seulement combien ils sont.
-        crewIntermittents: (membres || []).filter((m) =>
-          String(m.regime || '').startsWith('Intermittent'),
-        ).length,
+        // Ce compteur ne porte plus aucune déduction. Il a d'abord affiché
+        // « 4 avec contrat » sur tout le crew, ce qui réclamait un contrat
+        // d'intermittence à des internes et des externes. Puis « dont N
+        // intermittents », qui ne vaut pas mieux : `regime` est nullable et
+        // sans défaut, donc largement vide en production, et le compte
+        // annonçait un chiffre dérisoire au lieu de dire qu'on ne sait pas.
+        // Le suivi des contrats vit dans Embauches, et la règle
+        // « Aujourd'hui » va l'y chercher.
         prochaineEcheance: prochains?.[0]?.date_debut || null,
       })
     } finally {
@@ -257,13 +252,7 @@ export default function HomePage() {
             {
               label: 'Crew',
               value: stats.crew,
-              sub: !stats.crew
-                ? 'personne d\u2019affecté'
-                : !stats.crewComplet
-                  ? 'sur les projets en cours'
-                  : stats.crewIntermittents
-                    ? `dont ${stats.crewIntermittents} intermittent${stats.crewIntermittents > 1 ? 's' : ''}`
-                    : 'aucun intermittent',
+              sub: stats.crew ? 'sur les projets en cours' : 'personne d\u2019affecté',
             },
             {
               label: 'Livrables',

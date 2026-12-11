@@ -170,19 +170,28 @@ De même, l'hébergement attribué se lit dans
 `projet_membres.hebergement`, qui précède la logistique V1 et n'est plus
 édité que dans la fiche membre.
 
-### Un contrat est à la personne, pas au poste
+### Le suivi des contrats vit dans Embauches, pas dans projet_membres
 
-`movinmotion_contrat_ok` est un booléen hérité ; le vrai suivi est
-`movinmotion_statut`, qui vaut `non_applicable`, `a_integrer`, `integre`,
-`contrat_signe`, `paie_en_cours` ou `paie_terminee`.
+`embauches` porte `infos_recues`, `contrat_fait` et `contrat_signe`, et c'est
+la seule table où l'information est réellement tenue. Les conditions sont
+définies une fois dans `features/embauches/ATraiter.jsx` :
 
-Deux pièges. **`non_applicable` existe parce que tout le monde n'est pas
-intermittent** : seuls les régimes `Intermittent Technicien` et
-`Intermittent Artiste` supposent un contrat, pas `Interne`, `Externe`,
-`Technique` ni `Frais`. Et **une personne peut tenir plusieurs postes sur un
-projet** : il faut regrouper par `contact_id` avant de juger, sinon un poste
-laissé à « à intégrer » la déclare sans contrat alors qu'un autre porte la
-signature.
+```
+contrat à faire   = !contrat_fait
+à faire signer    = contrat_fait && !contrat_signe
+```
+
+Tout écran qui parle de contrats doit les reprendre telles quelles, sous peine
+d'annoncer un autre chiffre que celui de l'écran vers lequel il renvoie. Un
+dossier se rattache à un projet par `embauche_dossiers.project_id` ; une
+embauche n'a pas de lien direct vers le projet.
+
+**Ne pas se servir de `projet_membres`** pour ça. `movinmotion_contrat_ok` est
+un booléen hérité, `movinmotion_statut` n'est presque jamais renseigné, et
+`regime` est **nullable sans défaut**, donc vide sur la plupart des lignes en
+production. Une règle de l'accueil adossée à ces colonnes annonçait « 1
+intermittent sans contrat » pendant que l'écran Embauches affichait
+« 0/7 signés ».
 
 ### PostgREST tronque à 1 000 lignes
 
