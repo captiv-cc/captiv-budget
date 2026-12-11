@@ -138,8 +138,11 @@ describe('basculer', () => {
     expect(basculer('projet', null, toutes)).toBeNull()
     expect(basculer('access', ['devis'], toutes)).toEqual(['devis'])
   })
-  it('cocher ajoute sans doublon', () => {
-    expect(basculer('musiques', ['projet', 'musiques'], toutes).sort())
+  it('décocher une clé présente la retire', () => {
+    expect(basculer('musiques', ['projet', 'musiques'], toutes)).toEqual(['projet'])
+  })
+  it('cocher une clé absente l’ajoute, sans doublon', () => {
+    expect(basculer('musiques', ['projet'], toutes).sort())
       .toEqual(['musiques', 'projet'])
   })
 })
@@ -165,7 +168,7 @@ clé.
 - [ ] **Étape 4 : lancer les tests pour vérifier qu'ils passent**
 
 Lancer : `npx vitest run packages/web/src/lib/outils.test.js`
-Attendu : SUCCÈS, 14 tests.
+Attendu : SUCCÈS, 15 tests.
 
 - [ ] **Étape 5 : commiter**
 
