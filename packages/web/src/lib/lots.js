@@ -133,3 +133,23 @@ export function messageDeplacementBudget(lot, devisFige, devisPlusRecent) {
   const recent = formatNumeroDevis(lot, devisPlusRecent)
   return `Le budget de ce lot suit encore ${fige}. La version ${recent} a été acceptée depuis.`
 }
+
+/**
+ * Référence du devis telle qu'elle s'imprime pour le client, dans le PDF et
+ * sur la page publique.
+ *
+ * Le numéro du lot est la bonne source : il est compté par organisation et par
+ * mois, et il distingue deux lots du même mois. L'ancien calcul, resté ici en
+ * secours pour un lot sans numéro, ne les distinguait pas : deux lots d'un même
+ * projet créés le même mois sortaient sous la même référence. Le secours porte
+ * désormais la version, que la branche `ref_projet` omettait entièrement.
+ */
+export function refDevisClient(lot, devis, project) {
+  const numero = formatNumeroDevis(lot, devis)
+  if (numero) return numero
+  const version = String(devis?.version_number || 1).padStart(2, '0')
+  if (project?.ref_projet) return `DE${project.ref_projet}-V${version}`
+  const d = new Date(devis?.created_at || Date.now())
+  const mois = String(d.getMonth() + 1).padStart(2, '0')
+  return `DE${d.getFullYear()}${mois}-V${version}`
+}

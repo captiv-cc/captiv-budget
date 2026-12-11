@@ -4,6 +4,7 @@ import {
   pickRefDevis,
   devisAccepteApresFigeage,
   messageDeplacementBudget,
+  refDevisClient,
 } from './lots'
 
 const v1 = { id: 'a', version_number: 1, status: 'accepte' }
@@ -81,5 +82,27 @@ describe('messageDeplacementBudget', () => {
 
   it('rend une chaîne vide sans version plus récente', () => {
     expect(messageDeplacementBudget({ numero: 'DE202612-001' }, { version_number: 1 }, null)).toBe('')
+  })
+})
+
+describe('refDevisClient', () => {
+  const devisV2 = { version_number: 2, created_at: '2026-12-11T10:00:00Z' }
+
+  it('rend le numero du lot quand il en porte un', () => {
+    expect(refDevisClient({ numero: 'DE202612-001' }, devisV2, {})).toBe('DE202612-001-V02')
+  })
+
+  it('distingue deux lots du meme mois, ce que l ancien calcul ne faisait pas', () => {
+    const a = refDevisClient({ numero: 'DE202612-001' }, devisV2, {})
+    const b = refDevisClient({ numero: 'DE202612-002' }, devisV2, {})
+    expect(a).not.toBe(b)
+  })
+
+  it('retombe sur la reference du projet, version comprise', () => {
+    expect(refDevisClient(null, devisV2, { ref_projet: '2612NICO' })).toBe('DE2612NICO-V02')
+  })
+
+  it('retombe sur le mois de creation du devis sans reference de projet', () => {
+    expect(refDevisClient(null, devisV2, {})).toBe('DE202612-V02')
   })
 })
