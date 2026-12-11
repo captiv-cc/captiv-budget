@@ -1,6 +1,6 @@
 /**
  * LineRow — ligne d'un devis dans le Budget Réel.
- * Affiche : produit + tags (régime/description), prestataire ou sélecteur
+ * Affiche : produit + tags (régime/description), le tiers via TiersSelect,
  * fournisseur, prix vendu, coût prévu→réel éditable inline, statut 3 états.
  *
  * Extrait de BudgetReelTab.jsx — chantier refacto.
@@ -10,27 +10,27 @@ import { useState, useRef } from 'react'
 import { Check, Lock } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
 import { RegimeBadge, StatusToggle } from './atoms'
-import FournisseurSelect from './FournisseurSelect'
+import TiersSelect from './TiersSelect'
 
 export default function LineRow({
   line,
   prixVenteHT,
   coutPrevu,
   hasConvenu,
-  prestataire,
   isIntermittent,
   isHuman,
   entry,
   ecart,
   odd,
-  fournisseurId,
+  tiers,
   fournisseurs,
+  membresProjet,
   otherEmptyInBloc,
   onSave,
   onClear,
   onConfirmAtPrevu,
-  onSelectFournisseur,
-  onApplyFournisseurToBloc,
+  onSelectTiers,
+  onApplyTiersToBloc,
 }) {
   const [editing, setEditing] = useState(false)
   const [editVal, setEditVal] = useState('')
@@ -130,32 +130,33 @@ export default function LineRow({
         )}
       </td>
 
-      {/* Prestataire / Fournisseur */}
+      {/* Tiers : qui est en face de cette ligne */}
       <td className="px-3 py-2">
-        {isHuman && prestataire ? (
-          /* Ligne humaine avec membre assigné → nom fixe */
-          <span className="inline-flex items-center gap-1.5">
-            <span className="font-medium" style={{ color: 'var(--txt)' }}>
-              {prestataire}
-            </span>
-            {hasConvenu && (
-              <Lock
-                className="w-3 h-3 shrink-0"
-                style={{ color: 'var(--purple)' }}
-                title="Tarif convenu (négocié)"
-              />
-            )}
-          </span>
-        ) : (
-          /* Ligne tech/frais ou sans membre → sélecteur fournisseur */
-          <FournisseurSelect
-            fournisseurId={fournisseurId}
+        <span className="inline-flex items-center gap-1.5 w-full">
+          {/* Un seul selecteur pour les deux familles. Avant, une ligne
+              humaine affichait un nom fixe et il fallait passer par l'ecran
+              Equipe pour le changer. Choisir une PERSONNE suppose une saisie
+              existante : voir le journal du chantier, budget_reel.montant_ht
+              est NOT NULL DEFAULT 0, et creer la ligne pour y poser un tiers
+              la compterait comme saisie. */}
+          <TiersSelect
+            tiers={tiers}
+            regime={line.regime}
             fournisseurs={fournisseurs || []}
+            membres={membresProjet || []}
+            peutChoisirPersonne={Boolean(entry)}
             otherEmptyInBloc={otherEmptyInBloc}
-            onSelect={onSelectFournisseur}
-            onApplyToBloc={onApplyFournisseurToBloc}
+            onSelect={onSelectTiers}
+            onApplyToBloc={onApplyTiersToBloc}
           />
-        )}
+          {isHuman && hasConvenu && (
+            <Lock
+              className="w-3 h-3 shrink-0"
+              style={{ color: 'var(--purple)' }}
+              title="Tarif convenu (négocié)"
+            />
+          )}
+        </span>
       </td>
 
       {/* Vendu HT */}

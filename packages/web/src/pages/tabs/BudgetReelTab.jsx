@@ -1,7 +1,7 @@
 /**
  * Budget Réel v2 — multi-lot (Chantier 5)
  * ─ Chaque ligne du devis = une ligne de suivi (pas de re-saisie)
- * ─ Prestataire = membre de l'Équipe (projet_membres.devis_line_id)
+ * ─ Tiers       = qui est en face : fournisseur, membre d'équipe, ou personne
  * ─ Coût prévu  = budget_convenu Équipe (tarif négocié) si défini,
  *                 sinon calcLine(devis_line).coutCharge
  * ─ Coût réel   = saisie inline → budget_reel entry (upsert)
@@ -13,6 +13,8 @@
  */
 import { useState, useEffect, useCallback, useMemo, Fragment } from 'react'
 import { cascade, compterSaisies, resteOuEconomie } from '../../lib/budgetReelTotaux'
+import { resolveTiers } from '../../lib/tiers'
+import { payloadTiers } from '../../features/budget-reel/payloadTiers'
 import { useProjet } from '../ProjetLayout'
 import { supabase } from '../../lib/supabase'
 import { useProjectPermissions } from '../../hooks/useProjectPermissions'
@@ -20,7 +22,7 @@ import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { calcLine, calcSynthese, CATS_HUMAINS, TAUX_DEFAUT, fmtEur } from '../../lib/cotisations'
 import { getBlocInfo } from '../../lib/blocs'
 import { Activity, Check, ChevronDown, ChevronRight, Plus, Package } from 'lucide-react'
-import { isIntermittentLike, refCout, memberName } from '../../features/budget-reel/utils'
+import { isIntermittentLike, refCout } from '../../features/budget-reel/utils'
 import { Th } from '../../features/budget-reel/components/atoms'
 import KpiBar from '../../features/budget-reel/components/KpiBar'
 import LotScopeSelector from '../../components/LotScopeSelector'
@@ -197,6 +199,25 @@ export default function BudgetReelTab() {
       ),
     [membres],
   )
+  // Le contexte que resolveTiers consomme. Les PERSONNES viennent des membres
+  // du projet, pas de toute la table contacts : voir le journal du chantier.
+  const contexteTiers = useMemo(
+    () => ({
+      membreByLine,
+      fournisseurById: Object.fromEntries(fournisseurs.map((f) => [f.id, f])),
+      contactById: Object.fromEntries(
+        membres
+          .filter((m) => m.contact_id)
+          .map((m) => [
+            m.contact_id,
+            { nom: m.contact?.nom || m.nom, prenom: m.contact?.prenom || m.prenom },
+          ]),
+      ),
+      devisLineById: Object.fromEntries(lines.map((l) => [l.id, l])),
+    }),
+    [membreByLine, fournisseurs, membres, lines],
+  )
+
   // devisId → lotId (pour retrouver le lot d'une catégorie/ligne)
   const lotIdByDevisId = useMemo(() => {
     const map = {}
@@ -583,6 +604,68 @@ export default function BudgetReelTab() {
     }
   }
 
+  /** Cree le fournisseur si le choix en porte le nom sans identifiant. */
+  async function resoudreFournisseur(choix) {
+    if (choix?.id) return choix.id
+    if (!choix?.nom) return null
+    const { data, error } = await supabase
+      .from('fournisseurs')
+      .insert({ nom: choix.nom, org_id: project.org_id })
+      .select()
+      .single()
+    if (error) {
+      console.error('[Tiers] create fournisseur:', error.message)
+      return null
+    }
+    setFournisseurs((p) => [...p, data].sort((a, b) => a.nom.localeCompare(b.nom)))
+    return data.id
+  }
+
+  /**
+   * Poser ou retirer le tiers d'une ligne.
+   *
+   * Une PERSONNE va dans budget_reel, et suppose donc une saisie existante.
+   * Un FOURNISSEUR va dans budget_reel quand la saisie existe, sinon dans
+   * devis_lines comme avant : creer la ligne de budget reel juste pour y
+   * poser un tiers la compterait comme saisie et remplacerait son cout prevu
+   * par zero dans la projection.
+   */
+  async function selectTiers(lineId, choix) {
+    if (!canEdit) return
+    const entry = reelByLine[lineId]
+
+    if (!choix) {
+      if (entry) await saveLineReel(lineId, { fournisseur_id: null, contact_id: null })
+      await selectFournisseur(lineId, null, null)
+      return
+    }
+
+    if (choix.type === 'contact') {
+      if (!entry) return // le selecteur ne le propose pas dans ce cas
+      await saveLineReel(lineId, payloadTiers(choix))
+      return
+    }
+
+    const fId = await resoudreFournisseur(choix)
+    if (!fId) return
+    if (entry) await saveLineReel(lineId, payloadTiers({ ...choix, id: fId }))
+    else await selectFournisseur(lineId, fId, null)
+  }
+
+  /** Le meme choix sur les autres lignes vides du bloc. */
+  async function applyTiersToBloc(currentLineId, choix) {
+    if (!canEdit) return
+    if (choix?.type === 'contact') {
+      // Une personne ne s'applique pas en lot : chaque ligne humaine a son
+      // propre prestataire, et les ecraser en bloc serait irreversible.
+      await selectTiers(currentLineId, choix)
+      return
+    }
+    const fId = await resoudreFournisseur(choix)
+    if (!fId) return
+    await applyFournisseurToBloc(currentLineId, fId, null)
+  }
+
   // ── KPIs : fonction paramétrable (projet entier OU lot spécifique) ─────
   // Passer un scope { lotId } filtre lines/additifs pour ce lot uniquement.
   // Passer null retourne les KPIs globaux (toutes lignes, tous additifs).
@@ -874,6 +957,8 @@ export default function BudgetReelTab() {
     confirmBlocAtPrevu,
     selectFournisseur,
     applyFournisseurToBloc,
+    selectTiers,
+    applyTiersToBloc,
     addAdditif,
     updateAdditif,
     deleteAdditif,
@@ -988,6 +1073,8 @@ export default function BudgetReelTab() {
           reelByLine={reelByLine}
           membreByLine={membreByLine}
           fournisseurs={fournisseurs}
+          membresProjet={membres}
+          contexteTiers={contexteTiers}
           anyFilter={anyFilter}
           lineMatchesFilters={lineMatchesFilters}
           additifMatchesFilters={additifMatchesFilters}
@@ -1048,6 +1135,8 @@ function LotBlocsSection({
   reelByLine,
   membreByLine,
   fournisseurs,
+  membresProjet,
+  contexteTiers,
   anyFilter,
   lineMatchesFilters,
   additifMatchesFilters,
@@ -1205,7 +1294,7 @@ function LotBlocsSection({
                         Produit
                       </Th>
                       <Th left style={{ minWidth: 110 }}>
-                        Prestataire
+                        Tiers
                       </Th>
                       <Th right style={{ minWidth: 90 }}>
                         Vendu HT
@@ -1243,23 +1332,31 @@ function LotBlocsSection({
                             prixVenteHT={venduHT}
                             coutPrevu={cp}
                             hasConvenu={hasConvenu}
-                            prestataire={memberName(memb)}
                             isIntermittent={isIntermittentLike(line.regime)}
                             isHuman={isHuman}
                             entry={entry}
                             ecart={ecart}
                             odd={idx % 2 === 1}
-                            fournisseurId={line.fournisseur_id}
+                            tiers={resolveTiers(
+                              {
+                                id: line.id,
+                                devis_line_id: line.id,
+                                regime: line.regime,
+                                fournisseur_id: entry?.fournisseur_id,
+                                contact_id: entry?.contact_id,
+                                tiers_nature: entry?.tiers_nature,
+                              },
+                              contexteTiers,
+                            )}
                             fournisseurs={fournisseurs}
+                            membresProjet={membresProjet}
                             otherEmptyInBloc={otherEmptyInBloc}
                             onSave={(fields) => handlers.saveLineReel(line.id, fields)}
                             onClear={() => handlers.clearLineReel(line.id)}
                             onConfirmAtPrevu={() => handlers.confirmLineAtPrevu(line.id)}
-                            onSelectFournisseur={(fId, nom) =>
-                              handlers.selectFournisseur(line.id, fId, nom)
-                            }
-                            onApplyFournisseurToBloc={(fId, nom) =>
-                              handlers.applyFournisseurToBloc(line.id, fId, nom)
+                            onSelectTiers={(choix) => handlers.selectTiers(line.id, choix)}
+                            onApplyTiersToBloc={(choix) =>
+                              handlers.applyTiersToBloc(line.id, choix)
                             }
                           />
                         )
@@ -1501,7 +1598,7 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
                   Produit
                 </Th>
                 <Th left style={{ minWidth: 110 }}>
-                  Prestataire
+                  Tiers
                 </Th>
                 <Th right style={{ minWidth: 90 }}>
                   Vendu HT
