@@ -156,8 +156,14 @@ export function lignesDepuisDevis(categories, lines, devis, synthese) {
  */
 export function ligneAcompte(facture, refDevis, pct) {
   const libelle = LIBELLE_TYPE[facture?.type] || 'Facture'
+  // Ce titre part chez le client : virgule decimale, et jamais « null % »
+  // quand le pourcentage n'est pas encore saisi.
+  const n = Number(pct)
+  const part = (Number.isFinite(n) ? n : 0).toLocaleString('fr-FR', {
+    maximumFractionDigits: 2,
+  })
   return {
-    titre: `${libelle} ${pct} %`,
+    titre: `${libelle} ${part} %`,
     description: refDevis ? `Sur devis ${refDevis}` : '',
     quantite: 1,
     unite: 'F',

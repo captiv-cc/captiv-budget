@@ -65,9 +65,8 @@ Dans l'ordre, chaque étape rendant la suivante possible :
 - **Le format de date attendu par Qonto n'est pas vérifié.** L'échéance sort
   en `31/12/2026`. La spec fixe le point décimal des montants, pas les dates.
   À confirmer à la première copie réelle.
-- **Huit défauts mineurs sont documentés et différés**, dont le seul visible
-  côté client : un acompte à un pourcentage non entier donne le titre
-  « Acompte 33.3 % », avec un point au lieu d'une virgule.
+- **Sept défauts mineurs sont documentés et différés**, tous invisibles côté
+  client. Le huitième, le point décimal du titre d'acompte, est corrigé.
 - Aucun appel à l'API Qonto : la copie reste manuelle, par construction.
 - Une facture exige toujours un projet. Les factures hors projet sont
   l'étape 3.

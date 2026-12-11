@@ -221,3 +221,20 @@ describe('ameliorations demandees par Hugo le 11/12/2026', () => {
     expect(emissionBloquee('annulee', [{ prix_ht: 90 }], 100)).toBe(false)
   })
 })
+
+describe('le pourcentage du titre s ecrit en francais', () => {
+  it('met une virgule decimale, pas un point', () => {
+    // Ce titre part chez le client. CLAUDE.md regle 2 : tout en francais.
+    expect(ligneAcompte({ type: 'acompte', montant_ht: 100 }, '', 33.3).titre).toBe(
+      'Acompte 33,3 %',
+    )
+  })
+
+  it('laisse un pourcentage entier sans decimale', () => {
+    expect(ligneAcompte({ type: 'acompte', montant_ht: 100 }, '', 30).titre).toBe('Acompte 30 %')
+  })
+
+  it('ne rend pas un titre bancal sur un pourcentage absent', () => {
+    expect(ligneAcompte({ type: 'solde', montant_ht: 100 }, '', null).titre).toBe('Solde 0 %')
+  })
+})
