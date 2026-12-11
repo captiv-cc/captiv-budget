@@ -10,7 +10,8 @@
  *   │ 64px    │  256px       │     flex-1          │
  *   └─────────┴──────────────┴──────────────────────┘
  *
- * Les onglets sont groupés en 5 sections thématiques :
+ * Les onglets sont rangés en groupes thématiques, séparés par un espace de
+ * 16 px et sans intertitre (un filet en mode replié) :
  *   - APERÇU        (Projet)
  *   - COMMERCIAL    (Devis, Factures)
  *   - PRODUCTION    (Équipe, Planning, Production, Livrables, Matériel)
@@ -68,8 +69,8 @@ import OutilsProjet from '../features/projets/OutilsProjet'
 const STORAGE_KEY = 'captiv:project-sidenav-collapsed'
 
 // ─── Groupes thématiques ──────────────────────────────────────────────────────
-// L'ordre définit l'ordre de rendu. Les 5 groupes ont tous un label pour une
-// lecture visuelle symétrique (cf. review UI-1 avril 2026).
+// L'ordre définit l'ordre de rendu. Côté projet, le label ne sert plus que de
+// clé React : il n'est pas affiché. Il reste affiché côté tiroir global.
 export const GROUPS = [
   { label: 'Aperçu', keys: ['projet'] },
   { label: 'Commercial', keys: ['devis', 'factures'] },
@@ -107,11 +108,12 @@ function GlobalNavItem({ to, icon: Icon, label, onNavigate }) {
       end={to === '/accueil'}
       onClick={onNavigate}
       className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150"
-      style={({ isActive }) =>
-        isActive
+      style={({ isActive }) => ({
+        minHeight: 44,
+        ...(isActive
           ? { background: 'var(--blue-bg)', color: 'var(--blue)' }
-          : { color: 'var(--txt-2)' }
-      }
+          : { color: 'var(--txt-2)' }),
+      })}
     >
       <Icon className="w-4 h-4 shrink-0" />
       <span className="truncate flex-1">{label}</span>
@@ -309,7 +311,8 @@ function SideNavContent({
         cursor: onToggleCollapsed ? 'pointer' : 'default',
       }}
     >
-      {/* Header de la sidebar — titre + bouton(s).
+      {/* Header de la sidebar — boutons (titre « Navigation » seulement dans le
+          panneau global du drawer).
           Hauteur alignée sur le banner de page (57px) pour obtenir une ligne de
           bordure horizontale continue entre sidebar et zone principale.
           En mode drawer mobile, un bouton "switch" à gauche du titre permet
@@ -397,7 +400,9 @@ function SideNavContent({
                 : 'Réduire la sidebar projet (⌘B)'
             }
             aria-label={collapsed ? 'Développer la sidebar' : 'Réduire la sidebar'}
-            className="flex items-center justify-center rounded-md transition-all ml-auto"
+            className={`flex items-center justify-center rounded-md transition-all ${
+              collapsed ? '' : 'ml-auto'
+            }`}
             style={{
               width: '26px',
               height: '26px',
