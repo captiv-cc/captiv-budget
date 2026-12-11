@@ -69,8 +69,8 @@ BEGIN
   SELECT id INTO v_projet FROM public.projects LIMIT 1;
   IF v_projet IS NULL THEN RAISE EXCEPTION 'Aucun projet dans le jeu de test.'; END IF;
 
-  INSERT INTO public.factures (project_id, type, montant_ht)
-       VALUES (v_projet, 'globale', 1000) RETURNING id INTO v_facture;
+  INSERT INTO public.factures (org_id, project_id, type, montant_ht)
+       VALUES ((SELECT org_id FROM public.projects WHERE id = v_projet), v_projet, 'globale', 1000) RETURNING id INTO v_facture;
   INSERT INTO public.facture_lignes (facture_id, titre, prix_ht, sort_order)
        VALUES (v_facture, 'Equipe', 600, 0), (v_facture, 'Materiel', 400, 1);
 
@@ -94,8 +94,8 @@ DECLARE
   v_prix    numeric;
 BEGIN
   SELECT id INTO v_projet FROM public.projects LIMIT 1;
-  INSERT INTO public.factures (project_id, type, montant_ht)
-       VALUES (v_projet, 'globale', 0) RETURNING id INTO v_facture;
+  INSERT INTO public.factures (org_id, project_id, type, montant_ht)
+       VALUES ((SELECT org_id FROM public.projects WHERE id = v_projet), v_projet, 'globale', 0) RETURNING id INTO v_facture;
 
   INSERT INTO public.facture_lignes (facture_id, titre, prix_ht)
        VALUES (v_facture, 'Global', -1598.00);
@@ -157,8 +157,8 @@ BEGIN
   ON CONFLICT (user_id, project_id, outil_key)
   DO UPDATE SET can_read = true, can_edit = false;
 
-  INSERT INTO public.factures (project_id, type, montant_ht)
-       VALUES (v_projet, 'globale', 1000) RETURNING id INTO v_facture;
+  INSERT INTO public.factures (org_id, project_id, type, montant_ht)
+       VALUES ((SELECT org_id FROM public.projects WHERE id = v_projet), v_projet, 'globale', 1000) RETURNING id INTO v_facture;
   INSERT INTO public.facture_lignes (facture_id, titre, prix_ht)
        VALUES (v_facture, 'Equipe', 1000) RETURNING id INTO v_ligne;
 
