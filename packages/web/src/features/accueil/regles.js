@@ -130,23 +130,30 @@ async function regleHebergement(projets) {
 
 /** Des livrables dont la date est passée. */
 async function regleLivrables(orgId) {
-  const { data } = await supabase
+  // `count: 'exact'` et non data.length : la requête est plafonnée pour ne
+  // ramener que le plus ancien, et compter la liste annonçait « 5 livrables
+  // en retard » là où il y en avait 28, en contradiction avec le compteur
+  // affiché juste en dessous.
+  const { data, count } = await supabase
     .from('livrables')
-    .select('id, nom, date_livraison, project_id, projects!inner(id, title, org_id)')
+    .select('id, nom, date_livraison, project_id, projects!inner(id, title, org_id)', {
+      count: 'exact',
+    })
     .eq('projects.org_id', orgId)
     .is('deleted_at', null)
     .not('statut', 'in', '("livre","archive")')
     .not('date_livraison', 'is', null)
     .lt('date_livraison', aujourdhui())
     .order('date_livraison', { ascending: true })
-    .limit(5)
+    .limit(1)
   if (!data?.length) return []
   const p = data[0]
+  const n = count ?? data.length
   return [
     {
       id: 'livrables-retard',
       icone: 'livrable',
-      titre: `${data.length} livrable${data.length > 1 ? 's ont' : ' a'} dépassé la date prévue`,
+      titre: `${n} livrable${n > 1 ? 's ont' : ' a'} dépassé la date prévue`,
       detail: `le plus ancien : ${p.nom}`,
       lien: `/projets/${p.project_id}/livrables`,
       libelleLien: 'Ouvrir',

@@ -922,3 +922,25 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
     min-height: 44px;
   }
 }
+
+/* ── Bande de chiffres ────────────────────────────────────────────────────
+   Quatre colonnes séparées par un filet, au lieu de quatre cartes
+   encadrées : la lecture se fait d'un coup et l'écran compte quatre
+   boîtes de moins. Deux colonnes sur téléphone, quatre au-delà. */
+.bande-chiffres > div {
+  border-top: 1px solid var(--brd-sub);
+}
+.bande-chiffres > div:nth-child(-n + 2) {
+  border-top: none;
+}
+.bande-chiffres > div:nth-child(even) {
+  border-left: 1px solid var(--brd-sub);
+}
+@media (min-width: 768px) {
+  .bande-chiffres > div {
+    border-top: none;
+  }
+  .bande-chiffres > div + div {
+    border-left: 1px solid var(--brd-sub);
+  }
+}

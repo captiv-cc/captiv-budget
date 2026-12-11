@@ -23,11 +23,18 @@ export default function MetricCard({
   className = '',
 }) {
   const clair = tone === 'light'
+  const nu = tone === 'bare'
   const couleurLabel = clair ? 'var(--card-lt-txt-2)' : 'var(--txt-3)'
   const couleurValeur = valueColor || (clair ? 'var(--card-lt-txt)' : 'var(--txt)')
 
+  // tone="bare" : ni fond ni bordure. Quatre cartes encadrées côte à côte
+  // font quatre boîtes ; quatre colonnes séparées par un filet font une
+  // bande de chiffres, qui se lit d'un coup et date moins.
+  const Conteneur = nu ? 'div' : Card
+  const propsConteneur = nu ? { className: `px-4 py-3 ${className}` } : { tone, className }
+
   return (
-    <Card tone={tone} className={className}>
+    <Conteneur {...propsConteneur}>
       <p className="text-[11px] mb-2" style={{ color: couleurLabel }}>
         {label}
       </p>
@@ -53,6 +60,6 @@ export default function MetricCard({
           {sub}
         </p>
       )}
-    </Card>
+    </Conteneur>
   )
 }
