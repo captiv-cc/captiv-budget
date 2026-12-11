@@ -83,7 +83,7 @@ export const useProjet = () => useContext(ProjetContext)
 //   Budget réel + Factures + Dashboard → 'budget'
 // Les internes (admin/charge_prod/coordinateur) attachés bypassent via
 // can_read_outil/can_edit_outil (cf. ch3b_project_access.sql).
-const ALL_TABS = [
+export const ALL_TABS = [
   {
     key: 'projet',
     label: 'Projet',
@@ -450,6 +450,11 @@ export default function ProjetLayout() {
   const TABS = filtrerOnglets(ONGLETS_AUTORISES, project?.outils_actifs ?? null, afterId)
   const activeTab = TABS.find((t) => t.key === afterId)?.key || 'projet'
 
+  // Après écriture par le panneau Outils : on met à jour le projet en place
+  // (pas de loadAll, qui remettrait toute la page en chargement).
+  const majOutilsActifs = (liste) =>
+    setProject((p) => (p ? { ...p, outils_actifs: liste } : p))
+
   // Contexte partagé avec les onglets enfants
   const ctx = {
     project,
@@ -517,7 +522,7 @@ export default function ProjetLayout() {
   }
 
   // Garde-fou route-level : si l'URL cible un onglet qui n'est pas dans la
-  // liste autorisée (TABS déjà filtrée par rôle/outil), on redirige vers le
+  // liste autorisée (TABS déjà filtrée par rôle puis par `outils_actifs`, l'onglet ouvert étant conservé), on redirige vers le
   // premier onglet accessible. Évite qu'un prestataire accède à /devis ou
   // /budget en tapant l'URL manuellement.
   // On ignore les sous-routes de devis (ex: /devis/:devisId) qui sont gérées
@@ -538,6 +543,8 @@ export default function ProjetLayout() {
             activeTab={activeTab}
             devisCount={devisList.length}
             singleDevisHref={singleDevisHref}
+            outilsActifs={project?.outils_actifs ?? null}
+            onOutilsChange={majOutilsActifs}
           />
         )}
 
@@ -711,6 +718,8 @@ export default function ProjetLayout() {
             activeTab={activeTab}
             devisCount={devisList.length}
             singleDevisHref={singleDevisHref}
+            outilsActifs={project?.outils_actifs ?? null}
+            onOutilsChange={majOutilsActifs}
             isMobile
             drawerOpen={drawerOpen}
             onCloseDrawer={() => setDrawerOpen(false)}

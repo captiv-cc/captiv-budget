@@ -39,6 +39,8 @@
  *
  * Props :
  *   - projectId          : string — ID du projet (pour les liens)
+ *   - outilsActifs / onOutilsChange : liste cochée du projet et rappel après
+ *     écriture (bouton « Outils » en bas de la nav, absent si non fourni)
  *   - tabs               : Tab[] — onglets filtrés par rôle/permissions
  *   - activeTab          : string — clé de l'onglet actif
  *   - devisCount         : number — nombre de devis (badge sur l'onglet Devis)
@@ -58,15 +60,17 @@ import {
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
+  SlidersHorizontal,
   X,
 } from 'lucide-react'
+import OutilsProjet from '../features/projets/OutilsProjet'
 
 const STORAGE_KEY = 'captiv:project-sidenav-collapsed'
 
 // ─── Groupes thématiques ──────────────────────────────────────────────────────
 // L'ordre définit l'ordre de rendu. Les 5 groupes ont tous un label pour une
 // lecture visuelle symétrique (cf. review UI-1 avril 2026).
-const GROUPS = [
+export const GROUPS = [
   { label: 'Aperçu', keys: ['projet'] },
   { label: 'Commercial', keys: ['devis', 'factures'] },
   // `embauches` suit `equipe` : un dossier d'embauches reprend l'équipe du
@@ -227,7 +231,11 @@ function SideNavContent({
   globalNavSections, // null → pas de section globale
   mobileMode, // undefined → desktop ; 'project' ou 'global' → panneau du drawer
   onSwitchMode, // () => void — bascule entre les deux panneaux du drawer
+  outilsActifs, // text[] | null — outils cochés du projet
+  onOutilsChange, // (liste) => void — après écriture de outils_actifs
 }) {
+  // Panneau « Outils » : ouvert depuis le bouton en bas de la nav.
+  const [outilsOuvert, setOutilsOuvert] = useState(false)
   const tabsByKey = new Map(tabs.map((t) => [t.key, t]))
   const renderedGroups = GROUPS.map((group) => {
     const groupTabs = group.keys.map((k) => tabsByKey.get(k)).filter(Boolean)
@@ -470,6 +478,53 @@ function SideNavContent({
             </div>
           ))}
       </nav>
+
+      {/* Bouton « Outils » : sous le dernier groupe, séparé par un filet.
+          Replié, il n'est plus que son icône (tooltip au survol). Absent du
+          panneau « global » du drawer mobile. */}
+      {showProject && onOutilsChange && (
+        <div
+          className={`shrink-0 ${collapsed ? 'px-2' : 'px-2.5'} py-2`}
+          style={{ borderTop: '1px solid var(--brd-sub)' }}
+        >
+          <div className="relative group">
+            <button
+              onClick={() => setOutilsOuvert(true)}
+              aria-label="Outils du projet"
+              className={`flex items-center w-full rounded-lg text-sm font-medium transition-all duration-150 ${
+                collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+              }`}
+              style={{ minHeight: 44, color: 'var(--txt-2)', cursor: 'pointer' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hov)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
+            >
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              {!collapsed && <span className="truncate flex-1 text-left">Outils</span>}
+            </button>
+            {collapsed && (
+              <span
+                className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+                style={{
+                  background: 'var(--bg-elev)',
+                  color: 'var(--txt)',
+                  border: '1px solid var(--brd)',
+                  zIndex: 50,
+                }}
+              >
+                Outils
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      {outilsOuvert && (
+        <OutilsProjet
+          projectId={projectId}
+          outilsActifs={outilsActifs ?? null}
+          onChange={onOutilsChange}
+          onClose={() => setOutilsOuvert(false)}
+        />
+      )}
     </aside>
   )
 }
@@ -486,6 +541,8 @@ export default function ProjectSideNav({
   drawerOpen = false,
   onCloseDrawer,
   globalNavSections = null,
+  outilsActifs = null,
+  onOutilsChange,
 }) {
   // État collapsed persisté en localStorage (desktop uniquement)
   const [collapsed, setCollapsed] = useState(() => {
@@ -613,6 +670,8 @@ export default function ProjectSideNav({
                 globalNavSections={null}
                 mobileMode="project"
                 onSwitchMode={switchToGlobal}
+                outilsActifs={outilsActifs}
+                onOutilsChange={onOutilsChange}
               />
             </div>
           </div>
@@ -639,6 +698,8 @@ export default function ProjectSideNav({
       onToggleCollapsed={toggleCollapsed}
       onClose={null}
       onNavigate={null}
+      outilsActifs={outilsActifs}
+      onOutilsChange={onOutilsChange}
     />
   )
 }
