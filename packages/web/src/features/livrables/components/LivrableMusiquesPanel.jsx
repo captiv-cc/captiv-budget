@@ -216,7 +216,7 @@ export default function LivrableMusiquesPanel({ livrable, canEdit = true }) {
               marginLeft: 'auto',
               padding: '4px 10px',
               fontSize: 11,
-              background: 'var(--blue, #3B82F6)',
+              background: 'var(--blue-solid, #1870e0)',
               color: 'white',
               border: 'none',
               borderRadius: 4,

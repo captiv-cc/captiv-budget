@@ -352,7 +352,7 @@ export default function DashboardProjetTab() {
         <Link
           to={`/projets/${projectId}/devis`}
           className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white"
-          style={{ background: 'var(--blue)' }}
+          style={{ background: 'var(--blue-solid)' }}
         >
           <FileText className="w-3.5 h-3.5" />
           Aller aux devis
@@ -589,7 +589,7 @@ export default function DashboardProjetTab() {
               <Link
                 to={`/projets/${projectId}/factures`}
                 className="text-xs px-3 py-1.5 rounded-lg text-white mt-1"
-                style={{ background: 'var(--blue)' }}
+                style={{ background: 'var(--blue-solid)' }}
               >
                 Créer une facture
               </Link>
@@ -612,7 +612,7 @@ export default function DashboardProjetTab() {
                     className="h-full rounded-full transition-all duration-700"
                     style={{
                       width: `${Math.min(100, pctEncaisse * 100)}%`,
-                      background: pctEncaisse >= 1 ? 'var(--green)' : 'var(--blue)',
+                      background: pctEncaisse >= 1 ? 'var(--green)' : 'var(--blue-solid)',
                     }}
                   />
                 </div>
@@ -894,7 +894,7 @@ export default function DashboardProjetTab() {
                     >
                       <div
                         className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 text-white"
-                        style={{ background: 'var(--blue)' }}
+                        style={{ background: 'var(--blue-solid)' }}
                       >
                         {initials}
                       </div>

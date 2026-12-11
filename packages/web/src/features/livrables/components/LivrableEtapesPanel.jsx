@@ -292,7 +292,7 @@ function EtapeQuickAdd({ livrable, eventTypes = [], actions }) {
           disabled={!canSubmit}
           className="text-xs font-medium px-3 py-1.5 rounded shrink-0"
           style={{
-            background: canSubmit ? 'var(--blue)' : 'var(--bg-2)',
+            background: canSubmit ? 'var(--blue-solid)' : 'var(--bg-2)',
             color: canSubmit ? '#fff' : 'var(--txt-3)',
             cursor: canSubmit ? 'pointer' : 'not-allowed',
           }}

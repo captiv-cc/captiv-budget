@@ -1052,7 +1052,7 @@ export default function PlanningTab() {
               disabled={noTypes}
               aria-label="Nouvel événement"
               className="px-2.5 sm:px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 disabled:opacity-50 shrink-0"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
               title={noTypes ? "Ajoute d'abord des types dans Paramètres" : 'Nouvel événement'}
             >
               <Plus className="w-4 h-4" />

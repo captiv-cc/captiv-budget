@@ -85,7 +85,7 @@ export default function PlansExportProgress({
                   className="h-full transition-all duration-150"
                   style={{
                     width: phase === 'finalizing' ? '100%' : `${pct}%`,
-                    background: 'var(--blue)',
+                    background: 'var(--blue-solid)',
                   }}
                 />
               </div>
@@ -156,7 +156,7 @@ export default function PlansExportProgress({
               onClick={onClose}
               className="text-xs font-semibold px-3 py-1.5 rounded-md"
               style={{
-                background: 'var(--blue)',
+                background: 'var(--blue-solid)',
                 color: 'white',
               }}
             >

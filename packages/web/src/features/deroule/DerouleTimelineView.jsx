@@ -1025,7 +1025,7 @@ export default function DerouleTimelineView({
                 color: addMenuOpen ? 'var(--blue)' : 'var(--txt-3)',
                 background: addMenuOpen ? 'var(--bg-surf)' : 'transparent',
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue-solid)')}
               onMouseLeave={(e) => {
                 if (!addMenuOpen) e.currentTarget.style.color = 'var(--txt-3)'
               }}
@@ -2005,7 +2005,7 @@ function LaneHeader({
                 fontSize: 10,
                 fontWeight: 600,
                 padding: '2px 6px',
-                background: 'var(--blue, #3B82F6)',
+                background: 'var(--blue-solid, #1870e0)',
                 color: 'white',
                 borderRadius: 4,
                 pointerEvents: 'none',

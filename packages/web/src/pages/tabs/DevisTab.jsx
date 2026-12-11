@@ -718,7 +718,7 @@ export default function DevisTab() {
             <div className="p-10 sm:p-14 text-center">
               <div
                 className="w-16 h-16 mx-auto mb-5 rounded-2xl flex items-center justify-center shadow-sm"
-                style={{ background: 'linear-gradient(135deg, var(--blue), var(--purple))' }}
+                style={{ background: 'linear-gradient(135deg, var(--blue-solid), var(--purple))' }}
               >
                 <FileText className="w-8 h-8 text-white" />
               </div>

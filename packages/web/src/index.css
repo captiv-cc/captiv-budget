@@ -42,6 +42,13 @@
   --blue: #4d9fff;
   --blue-bg: rgba(77, 159, 255, 0.14);
   --blue-brd: rgba(77, 159, 255, 0.35);
+  /* Le bleu plein des boutons d'action. Il porte du texte blanc, or --blue
+     n'y donnait que 2,72:1, bien en dessous des 4,5 exigés : « Nouveau
+     projet », le bouton le plus visible du Desk, était difficile à lire.
+     #1870e0 monte le rapport à 4,74:1. --blue reste tel quel pour le texte
+     et les bordures, où il est bon (6,94:1 sur --bg) et où l'assombrir
+     aurait au contraire dégradé 290 usages. Mesuré le 11/12/2026. */
+  --blue-solid: #1870e0;
   --purple: #9c5ffd;
   --purple-bg: rgba(156, 95, 253, 0.14);
   --purple-brd: rgba(156, 95, 253, 0.35);
@@ -851,7 +858,7 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--blue-solid);
   border: none;
   transition: transform 120ms ease;
 }
@@ -862,7 +869,7 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--blue-solid);
   border: none;
 }
 .volume-slider::-moz-range-track {

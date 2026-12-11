@@ -658,7 +658,7 @@ export default function TrajetModal({
               onClick={handleSave}
               disabled={saving}
               className="flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-lg disabled:opacity-40"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
             >
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {currentTrajet?.id ? 'Enregistrer' : 'Créer le trajet'}

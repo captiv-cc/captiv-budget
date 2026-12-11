@@ -341,7 +341,7 @@ export default function CheckBlockCard({
                 className="h-full"
                 style={{
                   width: `${pct}%`,
-                  background: allChecked ? 'var(--green)' : 'var(--blue)',
+                  background: allChecked ? 'var(--green)' : 'var(--blue-solid)',
                   transition: 'width 220ms ease-out, background 220ms',
                 }}
               />

@@ -362,7 +362,7 @@ export default function TagsEditor({
               }}
               disabled={busy}
               style={{
-                background: 'var(--blue, #3B82F6)',
+                background: 'var(--blue-solid, #1870e0)',
                 color: 'white',
                 border: 'none',
                 borderRadius: 3,

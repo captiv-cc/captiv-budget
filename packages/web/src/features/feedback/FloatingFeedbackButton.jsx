@@ -41,7 +41,7 @@ export default function FloatingFeedbackButton() {
           width: 48,
           height: 48,
           borderRadius: '50%',
-          background: 'var(--blue, #3B82F6)',
+          background: 'var(--blue-solid, #1870e0)',
           color: 'white',
           border: 'none',
           boxShadow: hovered

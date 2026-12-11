@@ -108,7 +108,7 @@ function BlocLien({ dossier, orgId, embauches, tokens, onChange }) {
             type="button"
             onClick={() => copier(urlFiche(general.token), 'Lien copié.')}
             className="px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             <Copy className="w-3.5 h-3.5" />
             Copier
@@ -129,7 +129,7 @@ function BlocLien({ dossier, orgId, embauches, tokens, onChange }) {
           disabled={travail}
           onClick={() => creer(null)}
           className="mt-3 px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           {travail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
           Créer le lien du dossier
@@ -433,7 +433,7 @@ function Fiche({ fiche, orgId, embauches, onTraitee }) {
           disabled={travail || (retenus?.size ?? 0) === 0}
           onClick={appliquer}
           className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           {travail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
           {contactId ? 'Appliquer' : 'Créer et appliquer'}

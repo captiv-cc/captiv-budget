@@ -265,7 +265,7 @@ export default function LoueurDocsPanel({ versionId, canEdit = false }) {
             disabled={uploading || !fileName}
             className="w-full sm:w-auto inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold disabled:opacity-40"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: 'white',
             }}
           >

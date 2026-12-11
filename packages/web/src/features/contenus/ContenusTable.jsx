@@ -782,7 +782,7 @@ function EventsPanel({ contenu, events, canEdit, onComment, onClose }) {
                 onClick={send}
                 disabled={busy || !text.trim()}
                 className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-40"
-                style={{ background: 'var(--blue)', color: '#fff' }}
+                style={{ background: 'var(--blue-solid)', color: '#fff' }}
               >
                 Envoyer
               </button>

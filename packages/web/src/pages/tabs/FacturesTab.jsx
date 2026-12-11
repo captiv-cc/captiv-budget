@@ -189,7 +189,7 @@ function FilterChip({ label, count, active, onClick, color }) {
       onClick={onClick}
       className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all"
       style={{
-        background: active ? (color || 'var(--blue)') : 'var(--bg-surf)',
+        background: active ? (color || 'var(--blue-solid)') : 'var(--bg-surf)',
         color: active ? 'white' : color || 'var(--txt-2)',
         border: active ? '1px solid transparent' : '1px solid var(--brd-sub)',
       }}
@@ -1017,7 +1017,7 @@ function FactureModal({
                         className="px-2 py-0.5 rounded-md text-[11px] font-medium transition-all"
                         style={
                           Math.abs(Number(pct) - q.val) < 0.05
-                            ? { background: 'var(--blue)', color: 'white' }
+                            ? { background: 'var(--blue-solid)', color: 'white' }
                             : {
                                 background: 'var(--bg-surf)',
                                 color: 'var(--txt-3)',
@@ -1288,7 +1288,7 @@ function FactureModal({
             onClick={handleSave}
             disabled={saving || !form.montant_ht}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-50"
-            style={{ background: 'var(--blue)' }}
+            style={{ background: 'var(--blue-solid)' }}
           >
             {saving ? 'Enregistrement…' : facture ? 'Enregistrer' : 'Créer la facture'}
           </button>
@@ -1632,7 +1632,7 @@ export default function FacturesTab() {
             }}
             disabled={activeLots.length === 0}
             className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-            style={{ background: 'var(--blue)' }}
+            style={{ background: 'var(--blue-solid)' }}
             title={
               activeLots.length === 0
                 ? 'Créez d\'abord un lot dans l\'onglet Devis'
@@ -1891,7 +1891,7 @@ export default function FacturesTab() {
                   setModal(true)
                 }}
                 className="mt-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white"
-                style={{ background: 'var(--blue)' }}
+                style={{ background: 'var(--blue-solid)' }}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nouvelle facture

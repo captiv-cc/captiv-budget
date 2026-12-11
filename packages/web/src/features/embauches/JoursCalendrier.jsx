@@ -119,7 +119,7 @@ export default function JoursCalendrier({
           const jour = Number(d.slice(8))
 
           const fond = actif
-            ? 'var(--blue)'
+            ? 'var(--blue-solid)'
             : nature === 'ferie'
               ? 'rgba(255,159,10,.14)'
               : nature === 'dimanche'

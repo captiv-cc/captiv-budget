@@ -392,7 +392,7 @@ export default function LivrablePipelineView({
                   top: 0,
                   bottom: 0,
                   width: 1,
-                  background: 'var(--blue)',
+                  background: 'var(--blue-solid)',
                   opacity: 0.6,
                   zIndex: 5,
                 }}

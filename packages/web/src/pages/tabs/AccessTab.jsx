@@ -352,7 +352,7 @@ export default function AccessTab() {
         <button
           onClick={() => setShowAdd(true)}
           className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors shrink-0"
-          style={{ background: 'var(--blue)', color: 'white' }}
+          style={{ background: 'var(--blue-solid)', color: 'white' }}
         >
           <UserPlus className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Ajouter un accès</span>
@@ -1051,7 +1051,7 @@ function AddAccessModal({
             disabled={!canSave || saving}
             className="px-3 py-2 rounded-md text-xs font-medium transition-opacity"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: 'white',
               opacity: canSave && !saving ? 1 : 0.5,
               cursor: canSave && !saving ? 'pointer' : 'not-allowed',

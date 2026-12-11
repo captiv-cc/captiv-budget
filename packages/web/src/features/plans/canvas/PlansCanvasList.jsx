@@ -139,7 +139,7 @@ export default function PlansCanvasList({ projectId, orgId, canEdit, archived = 
             type="button"
             onClick={() => setCreateOpen(true)}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md transition-colors"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             <Plus className="w-4 h-4" />
             Nouveau plan

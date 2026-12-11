@@ -260,7 +260,7 @@ function EditionSection({ tokens, copied, onCopy, onRevoke, onCreate, onResetPas
                 className="flex-1 text-xs px-2.5 py-1.5 rounded-lg outline-none"
                 style={{ background: 'var(--bg)', border: '1px solid var(--brd)', color: 'var(--txt)' }}
               />
-              <button type="submit" className="text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: 'var(--blue)', color: '#fff' }}>
+              <button type="submit" className="text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: 'var(--blue-solid)', color: '#fff' }}>
                 Changer
               </button>
             </form>
@@ -299,7 +299,7 @@ function EditionSection({ tokens, copied, onCopy, onRevoke, onCreate, onResetPas
             type="submit"
             disabled={busy || !pwd.trim()}
             className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-40"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             Créer le lien
           </button>

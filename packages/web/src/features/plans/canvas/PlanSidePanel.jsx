@@ -730,7 +730,7 @@ function MultiProps({ editor, selected }) {
                   onClick={() => setFocaleAll(f)}
                   className="text-[11px] font-semibold px-2 py-1 rounded-md"
                   style={{
-                    background: common('focale') === f ? 'var(--blue)' : 'var(--bg)',
+                    background: common('focale') === f ? 'var(--blue-solid)' : 'var(--bg)',
                     color: common('focale') === f ? '#fff' : 'var(--txt-2)',
                     border: '1px solid var(--brd)',
                   }}
@@ -1009,7 +1009,7 @@ function CameraProps({ editor, shape }) {
                 onClick={() => setFocale(f)}
                 className="text-[11px] font-semibold px-2 py-1 rounded-md"
                 style={{
-                  background: props.focale === f ? 'var(--blue)' : 'var(--bg)',
+                  background: props.focale === f ? 'var(--blue-solid)' : 'var(--bg)',
                   color: props.focale === f ? '#fff' : 'var(--txt-2)',
                   border: '1px solid var(--brd)',
                 }}

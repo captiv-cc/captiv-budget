@@ -192,7 +192,7 @@ export default function PlanningViewSelector({
             <span
               aria-label="Filtre actif"
               className="w-1.5 h-1.5 rounded-full shrink-0"
-              style={{ background: 'var(--blue)' }}
+              style={{ background: 'var(--blue-solid)' }}
             />
           )}
           <ChevronDown className="w-3.5 h-3.5 opacity-60" />
@@ -281,7 +281,7 @@ export default function PlanningViewSelector({
                           <span
                             aria-label="Filtre actif"
                             className="w-1.5 h-1.5 rounded-full"
-                            style={{ background: 'var(--blue)' }}
+                            style={{ background: 'var(--blue-solid)' }}
                           />
                         )}
                       </button>
@@ -593,7 +593,7 @@ export default function PlanningViewSelector({
             <span
               aria-label="Filtre actif"
               className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full"
-              style={{ background: 'var(--blue)' }}
+              style={{ background: 'var(--blue-solid)' }}
             />
           )}
         </button>

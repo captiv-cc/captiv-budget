@@ -127,7 +127,7 @@ export default function PopoverJours({
           }}
           disabled={sel.length === 0}
           className="w-full mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           {action.label}
         </button>

@@ -167,7 +167,7 @@ export default function NomenclatureModal({ editor, canvas, onClose }) {
             type="button"
             onClick={exportCsv}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md shrink-0"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             <Download className="w-3.5 h-3.5" />
             CSV

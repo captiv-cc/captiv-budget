@@ -524,7 +524,7 @@ export default function AddMemberModal({
             disabled={!canSubmit}
             className="text-xs px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-opacity"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: '#fff',
               border: '1px solid var(--blue)',
               opacity: canSubmit ? 1 : 0.5,

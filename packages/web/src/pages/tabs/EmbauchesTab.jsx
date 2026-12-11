@@ -50,7 +50,7 @@ function Vide({ peutEditer, onCreer }) {
           type="button"
           onClick={onCreer}
           className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           <Plus className="w-3.5 h-3.5" />
           Créer le dossier
@@ -148,7 +148,7 @@ export default function EmbauchesTab() {
               type="button"
               onClick={() => setCreation(true)}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
             >
               <Plus className="w-3.5 h-3.5" />
               Nouveau dossier

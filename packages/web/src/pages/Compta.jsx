@@ -435,7 +435,7 @@ export default function Compta() {
             className="px-3 py-1 rounded-full text-xs font-medium transition-all"
             style={
               filter === p.key
-                ? { background: 'var(--blue)', color: 'white' }
+                ? { background: 'var(--blue-solid)', color: 'white' }
                 : {
                     background: 'var(--bg-elev)',
                     color: 'var(--txt-3)',

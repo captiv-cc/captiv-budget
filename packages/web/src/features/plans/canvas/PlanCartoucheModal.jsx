@@ -397,7 +397,7 @@ export default function PlanCartoucheModal({ canvas, org, onClose, onSaved }) {
                       onClick={() => set({ format: f })}
                       className="text-[11px] font-bold px-2.5 py-1.5 rounded-md uppercase"
                       style={{
-                        background: form.format === f ? 'var(--blue)' : 'var(--bg)',
+                        background: form.format === f ? 'var(--blue-solid)' : 'var(--bg)',
                         color: form.format === f ? '#fff' : 'var(--txt-2)',
                         border: '1px solid var(--brd)',
                       }}
@@ -421,7 +421,7 @@ export default function PlanCartoucheModal({ canvas, org, onClose, onSaved }) {
             onClick={save}
             disabled={!form || saving}
             className="text-xs font-semibold px-3.5 py-1.5 rounded-md"
-            style={{ background: 'var(--blue)', color: '#fff', opacity: !form || saving ? 0.6 : 1 }}
+            style={{ background: 'var(--blue-solid)', color: '#fff', opacity: !form || saving ? 0.6 : 1 }}
           >
             {saving ? 'Enregistrement…' : 'Enregistrer'}
           </button>

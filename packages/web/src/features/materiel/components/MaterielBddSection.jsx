@@ -411,7 +411,7 @@ function FilterChip({ label, count, active, onClick }) {
       <span
         className="text-[10px] px-1.5 py-0.5 rounded-full"
         style={{
-          background: active ? 'var(--blue)' : 'var(--bg-elev)',
+          background: active ? 'var(--blue-solid)' : 'var(--bg-elev)',
           color: active ? 'white' : 'var(--txt-3)',
         }}
       >

@@ -217,7 +217,7 @@ export default function PlanVersionViewer({
             disabled={busy}
             className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-md"
             style={{
-              background: compare ? 'var(--blue)' : 'var(--bg)',
+              background: compare ? 'var(--blue-solid)' : 'var(--bg)',
               border: '1px solid var(--brd)',
               color: compare ? '#fff' : 'var(--txt-2)',
               opacity: busy ? 0.6 : 1,
@@ -252,7 +252,7 @@ export default function PlanVersionViewer({
           type="button"
           onClick={() => onRestore(version)}
           className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-md"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
           title="Remplacer le contenu actuel du plan par cette version"
         >
           <RotateCcw className="w-3.5 h-3.5" />

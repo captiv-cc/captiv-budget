@@ -724,7 +724,7 @@ export function EventsPanel({ row, events, canEdit, posting = false, onPost, onC
               onClick={handlePost}
               disabled={posting || !body.trim()}
               className="p-2 rounded-md disabled:opacity-40"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
               title="Envoyer"
             >
               {posting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}

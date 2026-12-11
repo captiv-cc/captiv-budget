@@ -120,7 +120,7 @@ export default function CheckDocsViewer({ attachments = [] }) {
                   onClick={() => handleOpen(att)}
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-md text-xs font-medium"
                   style={{
-                    background: 'var(--blue)',
+                    background: 'var(--blue-solid)',
                     color: 'white',
                   }}
                 >

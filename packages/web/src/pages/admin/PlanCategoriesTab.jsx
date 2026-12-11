@@ -169,7 +169,7 @@ export default function PlanCategoriesTab() {
             type="button"
             onClick={handleCreate}
             className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md"
-            style={{ background: 'var(--blue)', color: 'white' }}
+            style={{ background: 'var(--blue-solid)', color: 'white' }}
           >
             <Plus className="w-3 h-3" />
             Nouvelle catégorie

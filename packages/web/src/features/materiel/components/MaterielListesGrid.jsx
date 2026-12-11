@@ -209,7 +209,7 @@ function ListeFormModal({ liste = null, lots, templates = [], onTemplatesChanged
             type="submit"
             disabled={busy || !titre.trim()}
             className="text-xs font-semibold px-3.5 py-1.5 rounded-md"
-            style={{ background: 'var(--blue)', color: '#fff', opacity: busy || !titre.trim() ? 0.6 : 1 }}
+            style={{ background: 'var(--blue-solid)', color: '#fff', opacity: busy || !titre.trim() ? 0.6 : 1 }}
           >
             {liste ? 'Enregistrer' : 'Créer la liste'}
           </button>
@@ -399,7 +399,7 @@ export default function MaterielListesGrid({
             type="button"
             onClick={() => setFormListe('new')}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md shrink-0"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             <Plus className="w-3.5 h-3.5" />
             Nouvelle liste

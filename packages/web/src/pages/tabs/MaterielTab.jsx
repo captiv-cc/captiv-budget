@@ -1100,7 +1100,7 @@ function EmptyNoVersions({ projectTitle, canEdit, onCreate }) {
           type="button"
           onClick={onCreate}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all"
-          style={{ background: 'var(--blue)', color: 'white' }}
+          style={{ background: 'var(--blue-solid)', color: 'white' }}
           onMouseEnter={(e) => {
             e.currentTarget.style.opacity = '0.9'
           }}

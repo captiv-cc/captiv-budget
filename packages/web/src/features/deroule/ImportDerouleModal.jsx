@@ -496,7 +496,7 @@ export default function ImportDerouleModal({ open, onClose, onResult }) {
               gap: 6,
               padding: '6px 14px',
               background:
-                !file || importing ? 'var(--brd)' : 'var(--blue, #3B82F6)',
+                !file || importing ? 'var(--brd)' : 'var(--blue-solid, #1870e0)',
               color: 'white',
               border: 'none',
               borderRadius: 5,

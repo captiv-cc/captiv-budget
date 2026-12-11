@@ -170,7 +170,7 @@ export default function GlobalNavDrawer({
           >
             <div
               className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white"
-              style={{ background: 'linear-gradient(135deg, var(--blue), var(--purple))' }}
+              style={{ background: 'linear-gradient(135deg, var(--blue-solid), var(--purple))' }}
             >
               <Initials name={profile?.full_name} />
             </div>
@@ -198,7 +198,7 @@ export default function GlobalNavDrawer({
                   background: 'transparent',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.color = 'var(--blue)'
+                  e.currentTarget.style.color = 'var(--blue-solid)'
                   e.currentTarget.style.background = 'var(--bg-hov)'
                 }}
                 onMouseLeave={(e) => {

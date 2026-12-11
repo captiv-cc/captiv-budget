@@ -167,7 +167,7 @@ export default function AttachmentPreviewModal({ open, onClose, attachment }) {
               download={attachment.filename || label}
               className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md"
               style={{
-                background: 'var(--blue)',
+                background: 'var(--blue-solid)',
                 color: 'white',
                 border: '1px solid var(--blue)',
                 textDecoration: 'none',
@@ -183,7 +183,7 @@ export default function AttachmentPreviewModal({ open, onClose, attachment }) {
               disabled
               className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md opacity-50 cursor-not-allowed"
               style={{
-                background: 'var(--blue)',
+                background: 'var(--blue-solid)',
                 color: 'white',
                 border: '1px solid var(--blue)',
               }}
@@ -309,7 +309,7 @@ function UnpreviewableState({ attachment, downloadUrl }) {
           download={attachment.filename || label}
           className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md mt-2"
           style={{
-            background: 'var(--blue)',
+            background: 'var(--blue-solid)',
             color: 'white',
             textDecoration: 'none',
           }}

@@ -275,7 +275,7 @@ export default function DayPicker({
                     fontWeight: isSelected || isToday ? 500 : 400,
                     color: isSelected ? 'white' : baseColor,
                     background: isSelected
-                      ? 'var(--blue, #3B82F6)'
+                      ? 'var(--blue-solid, #1870e0)'
                       : isToday
                       ? 'var(--bg-hov)'
                       : 'transparent',
@@ -305,7 +305,7 @@ export default function DayPicker({
                         width: 3,
                         height: 3,
                         borderRadius: '50%',
-                        background: 'var(--blue, #3B82F6)',
+                        background: 'var(--blue-solid, #1870e0)',
                       }}
                     />
                   )}

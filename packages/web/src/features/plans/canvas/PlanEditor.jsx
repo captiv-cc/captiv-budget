@@ -217,7 +217,7 @@ function ShortcutsHelp() {
         onClick={() => setOpen((v) => !v)}
         className="w-7 h-7 rounded-full text-xs font-bold"
         style={{
-          background: open ? 'var(--blue)' : 'var(--bg-elev)',
+          background: open ? 'var(--blue-solid)' : 'var(--bg-elev)',
           border: '1px solid var(--brd)',
           color: open ? '#fff' : 'var(--txt-3)',
         }}
@@ -998,7 +998,7 @@ export default function PlanEditor({ canvasId, onClose, readOnly = false }) {
               type="button"
               onClick={() => setShareOpen(true)}
               className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-md"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
               title="Partager le plan (lien lecture seule + commentaires)"
             >
               <Share2 className="w-3.5 h-3.5" />
@@ -1238,7 +1238,7 @@ export default function PlanEditor({ canvasId, onClose, readOnly = false }) {
                         type="submit"
                         disabled={commentSending}
                         className="text-xs font-semibold px-3 py-1.5 rounded-md"
-                        style={{ background: 'var(--blue)', color: '#fff', opacity: commentSending ? 0.6 : 1 }}
+                        style={{ background: 'var(--blue-solid)', color: '#fff', opacity: commentSending ? 0.6 : 1 }}
                       >
                         {commentSending ? 'Envoi…' : 'Commenter'}
                       </button>
@@ -1331,7 +1331,7 @@ export default function PlanEditor({ canvasId, onClose, readOnly = false }) {
               <button
                 type="submit"
                 className="text-xs font-semibold px-3 py-1.5 rounded-md"
-                style={{ background: 'var(--blue)', color: '#fff' }}
+                style={{ background: 'var(--blue-solid)', color: '#fff' }}
               >
                 Définir
               </button>

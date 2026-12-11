@@ -104,7 +104,7 @@ function LigneDossier({ dossier, totaux, onOuvrir, onEtape }) {
                 type="button"
                 onClick={() => onEtape?.(dossier, e.key, new Date().toISOString().slice(0, 10))}
                 className="px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1"
-                style={{ background: 'var(--blue)', color: '#fff' }}
+                style={{ background: 'var(--blue-solid)', color: '#fff' }}
                 title={`Marquer « ${e.label} » aujourd’hui`}
               >
                 {e.action}

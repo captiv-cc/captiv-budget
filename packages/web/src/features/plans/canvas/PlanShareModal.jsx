@@ -205,7 +205,7 @@ export default function PlanShareModal({ canvas, onClose, onStatutChange }) {
                 onClick={handleCreate}
                 disabled={busy}
                 className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-md"
-                style={{ background: 'var(--blue)', color: '#fff', opacity: busy ? 0.6 : 1 }}
+                style={{ background: 'var(--blue-solid)', color: '#fff', opacity: busy ? 0.6 : 1 }}
               >
                 {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Créer le lien

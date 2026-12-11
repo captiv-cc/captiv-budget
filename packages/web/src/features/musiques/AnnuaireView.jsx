@@ -901,7 +901,7 @@ function MergeModal({ source, artistes, counts, initialTargetId, onClose, onConf
                 className="w-3.5 h-3.5 rounded-full inline-flex items-center justify-center shrink-0"
                 style={{
                   border: `1.5px solid ${targetId === a.id ? 'var(--blue)' : 'var(--brd)'}`,
-                  background: targetId === a.id ? 'var(--blue)' : 'transparent',
+                  background: targetId === a.id ? 'var(--blue-solid)' : 'transparent',
                 }}
               >
                 {targetId === a.id && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
@@ -940,7 +940,7 @@ function MergeModal({ source, artistes, counts, initialTargetId, onClose, onConf
               setMerging(false)
             }}
             className="flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-lg disabled:opacity-40"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             {merging && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {target ? `Fusionner dans « ${target.nom} »` : 'Fusionner'}

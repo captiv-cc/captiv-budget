@@ -248,7 +248,7 @@ function PoiEditor({ poi, projectId, saving, onBack, onSave, onDelete }) {
           onClick={handleSave}
           disabled={saving}
           className="w-full flex items-center justify-center gap-1.5 text-sm font-semibold py-2 rounded-md"
-          style={{ background: 'var(--blue)', color: 'white', opacity: saving ? 0.6 : 1 }}
+          style={{ background: 'var(--blue-solid)', color: 'white', opacity: saving ? 0.6 : 1 }}
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
           Enregistrer le repère

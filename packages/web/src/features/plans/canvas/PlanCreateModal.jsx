@@ -149,7 +149,7 @@ export default function PlanCreateModal({ projectId, orgId, onClose, onCreated }
             disabled={!titre.trim() || submitting}
             className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-md"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: '#fff',
               opacity: !titre.trim() || submitting ? 0.6 : 1,
             }}

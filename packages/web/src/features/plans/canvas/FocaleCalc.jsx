@@ -207,7 +207,7 @@ export function FocaleCalc({
               onClick={() => setRatio(key)}
               className="text-[11px] font-bold px-2.5 py-1.5"
               style={{
-                background: ratio === key ? 'var(--blue)' : 'var(--bg)',
+                background: ratio === key ? 'var(--blue-solid)' : 'var(--bg)',
                 color: ratio === key ? '#fff' : 'var(--txt-3)',
               }}
               title={key === '169' ? 'Vidéo 16:9, hauteur capteur dérivée' : 'Photo 3:2'}
@@ -272,7 +272,7 @@ export function FocaleCalc({
               type="button"
               onClick={() => onApplyFocale(Math.round(result.raw * crop))}
               className="mt-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-md"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
               title="Règle le cône de vue de la caméra sur cette focale (éq. FF)"
             >
               Appliquer au cône de vue

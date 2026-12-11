@@ -1527,7 +1527,7 @@ function PersonSearch({ onAdd, _roleHint, regime }) {
                   >
                     <div
                       className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
-                      style={{ background: 'linear-gradient(135deg, var(--blue), var(--purple))' }}
+                      style={{ background: 'linear-gradient(135deg, var(--blue-solid), var(--purple))' }}
                     >
                       {((c.prenom?.[0] || '') + (c.nom?.[0] || '')).toUpperCase()}
                     </div>
@@ -1596,7 +1596,7 @@ function PersonSearch({ onAdd, _roleHint, regime }) {
               <button
                 type="submit"
                 className="w-full py-2.5 rounded-lg text-sm font-medium"
-                style={{ background: 'var(--blue)', color: 'white' }}
+                style={{ background: 'var(--blue-solid)', color: 'white' }}
               >
                 Attribuer ce poste
               </button>
@@ -2436,7 +2436,7 @@ function Avatar({ m, size = 'md' }) {
   return (
     <div
       className={`${sz} rounded-full flex items-center justify-center font-bold text-white shrink-0`}
-      style={{ background: 'linear-gradient(135deg, var(--blue), var(--purple))' }}
+      style={{ background: 'linear-gradient(135deg, var(--blue-solid), var(--purple))' }}
     >
       {initials(m)}
     </div>

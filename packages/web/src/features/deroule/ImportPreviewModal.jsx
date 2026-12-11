@@ -1165,7 +1165,7 @@ export default function ImportPreviewModal({
                   background:
                     importing || !hasActions
                       ? 'var(--brd)'
-                      : 'var(--blue, #3B82F6)',
+                      : 'var(--blue-solid, #1870e0)',
                   color: 'white',
                   border: 'none',
                   borderRadius: 5,

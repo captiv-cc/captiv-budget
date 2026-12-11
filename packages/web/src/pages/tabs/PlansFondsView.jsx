@@ -545,7 +545,7 @@ export default function PlansFondsView() {
               type="button"
               onClick={openCreate}
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md"
-              style={{ background: 'var(--blue)', color: 'white' }}
+              style={{ background: 'var(--blue-solid)', color: 'white' }}
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Importer un fichier</span>
@@ -1050,7 +1050,7 @@ function PlanListItem({
           className="absolute left-0 right-0 z-10 pointer-events-none"
           style={{
             height: 2,
-            background: 'var(--blue)',
+            background: 'var(--blue-solid)',
             boxShadow: '0 0 6px var(--blue)',
             ...(insertSide === 'before' ? { top: -1 } : { bottom: -1 }),
           }}
@@ -1329,7 +1329,7 @@ function PlanCard({
           className="absolute top-0 bottom-0 z-10 pointer-events-none"
           style={{
             width: 3,
-            background: 'var(--blue)',
+            background: 'var(--blue-solid)',
             boxShadow: '0 0 8px var(--blue)',
             ...(insertSide === 'before' ? { left: -2 } : { right: -2 }),
           }}
@@ -1586,7 +1586,7 @@ function EmptyState({ canEdit, hasFilters, onCreate }) {
           type="button"
           onClick={onCreate}
           className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md"
-          style={{ background: 'var(--blue)', color: 'white' }}
+          style={{ background: 'var(--blue-solid)', color: 'white' }}
         >
           <Plus className="w-3.5 h-3.5" />
           Importer un fichier

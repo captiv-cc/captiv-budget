@@ -663,7 +663,7 @@ export default function CheckPhotosSection({
                         onClick={() => handleSaveCaption(p)}
                         className="px-3 py-1.5 rounded text-xs font-medium"
                         style={{
-                          background: 'var(--blue)',
+                          background: 'var(--blue-solid)',
                           color: '#fff',
                         }}
                       >

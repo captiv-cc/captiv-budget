@@ -230,7 +230,7 @@ export default function PlanDatesPickerModal({
               type="button"
               onClick={handleSave}
               className="text-xs font-semibold px-3 py-1.5 rounded-md"
-              style={{ background: 'var(--blue)', color: 'white' }}
+              style={{ background: 'var(--blue-solid)', color: 'white' }}
             >
               Enregistrer
             </button>

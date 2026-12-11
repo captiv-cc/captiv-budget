@@ -1290,7 +1290,7 @@ function DeezerRow({ track, isBest, isPlaying, onPlay, onAdd, adding }) {
           padding: '8px 14px',
           fontSize: 12,
           fontWeight: 600,
-          background: 'var(--blue, #3B82F6)',
+          background: 'var(--blue-solid, #1870e0)',
           color: 'white',
           border: 'none',
           borderRadius: 6,
@@ -1434,7 +1434,7 @@ function YouTubeResult({
           padding: '8px 14px',
           fontSize: 12,
           fontWeight: 500,
-          background: deezerMatch ? 'transparent' : 'var(--blue, #3B82F6)',
+          background: deezerMatch ? 'transparent' : 'var(--blue-solid, #1870e0)',
           color: deezerMatch ? 'var(--txt-2)' : 'white',
           border: deezerMatch
             ? '1px solid var(--brd-sub)'
@@ -1652,7 +1652,7 @@ function ManualForm({ projectId, onCancel, onCreated }) {
           disabled={saving || !artisteText.trim() || !titre.trim()}
           style={{
             padding: '8px 14px',
-            background: 'var(--blue, #3B82F6)',
+            background: 'var(--blue-solid, #1870e0)',
             color: 'white',
             border: '1px solid var(--blue, #3B82F6)',
             borderRadius: 4,

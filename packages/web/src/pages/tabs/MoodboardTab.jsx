@@ -382,7 +382,7 @@ export default function MoodboardTab() {
                 onClick={handleAddSection}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md transition-all shrink-0"
                 style={{
-                  background: 'var(--blue, #3B82F6)',
+                  background: 'var(--blue-solid, #1870e0)',
                   color: 'white',
                   border: '1px solid var(--blue, #3B82F6)',
                 }}
@@ -502,7 +502,7 @@ export default function MoodboardTab() {
                 type="button"
                 onClick={handleAddSection}
                 className="mt-3 inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded transition-colors"
-                style={{ background: 'var(--blue)', color: 'white' }}
+                style={{ background: 'var(--blue-solid)', color: 'white' }}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Créer la 1re section

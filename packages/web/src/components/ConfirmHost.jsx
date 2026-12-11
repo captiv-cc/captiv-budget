@@ -238,7 +238,7 @@ function Dialog({ request, onConfirm, onCancel }) {
             disabled={submitDisabled}
             className="px-3 py-1.5 rounded-md text-xs font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             style={{
-              background: danger ? 'var(--red)' : 'var(--blue)',
+              background: danger ? 'var(--red)' : 'var(--blue-solid)',
               color: '#fff',
               border: '1px solid transparent',
             }}

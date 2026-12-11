@@ -1102,7 +1102,7 @@ export default function PlanningGlobal() {
               onClick={handleClickNewEvent}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
               style={{
-                background: 'var(--blue)',
+                background: 'var(--blue-solid)',
                 color: '#fff',
               }}
               title="Créer un nouvel événement"

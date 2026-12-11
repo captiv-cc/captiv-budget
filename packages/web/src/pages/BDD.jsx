@@ -871,7 +871,7 @@ export default function BDD() {
                 {grilleFilter === key && (
                   <span
                     className="absolute bottom-0 left-0 right-0"
-                    style={{ height: 2, background: 'var(--blue)', borderRadius: '1px 1px 0 0' }}
+                    style={{ height: 2, background: 'var(--blue-solid)', borderRadius: '1px 1px 0 0' }}
                   />
                 )}
               </button>

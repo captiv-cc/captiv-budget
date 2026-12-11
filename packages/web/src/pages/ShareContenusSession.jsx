@@ -319,7 +319,7 @@ export default function ShareContenusSession() {
               type="button"
               onClick={() => setAdding(true)}
               className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
             >
               <Plus className="w-3.5 h-3.5" />
               Ajouter un contenu
@@ -399,7 +399,7 @@ function PasswordGate({ onSubmit }) {
           type="submit"
           disabled={!value || busy}
           className="text-sm font-bold px-4 py-2 rounded-lg disabled:opacity-40"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           Entrer
         </button>
@@ -474,7 +474,7 @@ function NameGate({ onSubmit }) {
           type="submit"
           disabled={!value.trim()}
           className="text-sm font-bold px-4 py-2 rounded-lg disabled:opacity-40"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           Continuer
         </button>

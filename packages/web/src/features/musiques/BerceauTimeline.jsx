@@ -244,7 +244,7 @@ export default function BerceauTimeline({
         {positionMs > 0 && (
           <span
             className="absolute top-0 bottom-0 pointer-events-none"
-            style={{ left: msToPx(positionMs), width: 2, background: 'var(--blue)' }}
+            style={{ left: msToPx(positionMs), width: 2, background: 'var(--blue-solid)' }}
           />
         )}
 

@@ -255,7 +255,7 @@ export default function EventTypesTab() {
             type="button"
             onClick={startCreate}
             className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             <Plus className="w-4 h-4" /> Nouveau type
           </button>
@@ -717,7 +717,7 @@ function EventTypeEditorModal({ type, isNew, orgId, onClose, onSaved }) {
             disabled={saving || !label.trim()}
             className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-md"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: '#fff',
               opacity: saving || !label.trim() ? 0.6 : 1,
             }}

@@ -149,7 +149,7 @@ function TokenRow({ token, justCreated, onRevoke, onRestore }) {
               onClick={() => copyToClipboard('https', httpsUrl)}
               className="flex-1 px-2 py-1.5 rounded text-xs font-medium flex items-center justify-center gap-1.5"
               style={{
-                background: copied === 'https' ? 'var(--blue)' : 'var(--bg-surf)',
+                background: copied === 'https' ? 'var(--blue-solid)' : 'var(--bg-surf)',
                 color: copied === 'https' ? '#fff' : 'var(--txt)',
                 border: '1px solid var(--brd)',
               }}
@@ -162,7 +162,7 @@ function TokenRow({ token, justCreated, onRevoke, onRestore }) {
               onClick={() => copyToClipboard('webcal', webcalUrl)}
               className="px-2 py-1.5 rounded text-xs flex items-center justify-center gap-1.5"
               style={{
-                background: copied === 'webcal' ? 'var(--blue)' : 'var(--bg-surf)',
+                background: copied === 'webcal' ? 'var(--blue-solid)' : 'var(--bg-surf)',
                 color: copied === 'webcal' ? '#fff' : 'var(--txt-2)',
                 border: '1px solid var(--brd)',
               }}
@@ -437,7 +437,7 @@ export default function ICalExportDrawer({
                   type="submit"
                   disabled={creating}
                   className="px-3 py-1.5 rounded text-xs font-medium disabled:opacity-50"
-                  style={{ background: 'var(--blue)', color: '#fff' }}
+                  style={{ background: 'var(--blue-solid)', color: '#fff' }}
                 >
                   {creating ? 'Création…' : 'Créer le lien'}
                 </button>
@@ -479,7 +479,7 @@ export default function ICalExportDrawer({
               type="button"
               onClick={() => setShowCreate(true)}
               className="w-full px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2"
-              style={{ background: 'var(--blue)', color: '#fff' }}
+              style={{ background: 'var(--blue-solid)', color: '#fff' }}
             >
               <Plus className="w-4 h-4" />
               Nouveau lien iCal

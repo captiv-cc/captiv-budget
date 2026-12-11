@@ -724,7 +724,7 @@ function SectionHeader({
                 disabled={linkLoading || !linkUrl.trim()}
                 style={{
                   padding: '3px 8px',
-                  background: 'var(--blue, #3B82F6)',
+                  background: 'var(--blue-solid, #1870e0)',
                   color: 'white',
                   border: 'none',
                   borderRadius: 4,

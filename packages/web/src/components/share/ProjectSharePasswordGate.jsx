@@ -126,7 +126,7 @@ export default function ProjectSharePasswordGate({
             disabled={!value || submitting}
             className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-md text-sm font-semibold transition-all"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: 'white',
               border: '1px solid var(--blue)',
               opacity: !value || submitting ? 0.55 : 1,

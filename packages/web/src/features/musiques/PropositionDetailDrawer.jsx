@@ -1137,7 +1137,7 @@ export default function PropositionDetailDrawer({
                   style={{
                     padding: '8px 12px',
                     background: newComment.trim()
-                      ? 'var(--blue, #3B82F6)'
+                      ? 'var(--blue-solid, #1870e0)'
                       : 'var(--brd)',
                     color: 'white',
                     border: 'none',
@@ -2296,7 +2296,7 @@ function CommentRow({ comment, isMine, onUpdate, onDelete }) {
               }}
               style={{
                 padding: '4px 8px',
-                background: 'var(--blue, #3B82F6)',
+                background: 'var(--blue-solid, #1870e0)',
                 color: 'white',
                 border: 'none',
                 borderRadius: 4,

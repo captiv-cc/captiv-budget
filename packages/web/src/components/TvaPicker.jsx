@@ -30,7 +30,7 @@ export default function TvaPicker({ value, onChange, label = 'TVA par défaut', 
               className="px-2.5 py-1 rounded-md text-xs font-medium transition-all"
               style={
                 active
-                  ? { background: 'var(--blue)', color: 'white' }
+                  ? { background: 'var(--blue-solid)', color: 'white' }
                   : {
                       background: 'var(--bg-elev)',
                       color: 'var(--txt-2)',

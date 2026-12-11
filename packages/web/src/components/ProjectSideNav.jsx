@@ -153,7 +153,7 @@ function NavItem({
                 className="text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0"
                 style={
                   isActive
-                    ? { background: 'var(--blue)', color: 'white' }
+                    ? { background: 'var(--blue-solid)', color: 'white' }
                     : { background: 'var(--bg-elev)', color: 'var(--txt-2)' }
                 }
               >
@@ -166,7 +166,7 @@ function NavItem({
         {collapsed && badge != null && (
           <span
             className="absolute -top-0.5 -right-0.5 text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center"
-            style={{ background: 'var(--blue)', color: 'white' }}
+            style={{ background: 'var(--blue-solid)', color: 'white' }}
           >
             {badge}
           </span>

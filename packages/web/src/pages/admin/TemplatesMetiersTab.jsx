@@ -208,7 +208,7 @@ export default function TemplatesMetiersTab() {
           type="button"
           onClick={startCreate}
           className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           <Plus className="w-4 h-4" /> Nouveau template
         </button>
@@ -720,7 +720,7 @@ function TemplateEditorModal({
             onClick={save}
             disabled={saving}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Enregistrer

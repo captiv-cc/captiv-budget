@@ -817,7 +817,7 @@ export default function MusiquesTab() {
                 onClick={() => setAddOpen(true)}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md transition-all shrink-0"
                 style={{
-                  background: 'var(--blue, #3B82F6)',
+                  background: 'var(--blue-solid, #1870e0)',
                   color: 'white',
                   border: '1px solid var(--blue, #3B82F6)',
                 }}
@@ -1672,7 +1672,7 @@ function ChipDropdown({
           <span
             className="text-[10px] px-1.5 rounded-full font-medium tabular-nums"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: '#fff',
             }}
           >

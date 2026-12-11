@@ -298,7 +298,7 @@ export default function MonthCalendar({
                         className="inline-flex items-center justify-center text-xs font-medium"
                         style={{
                           color: isToday ? '#fff' : inMonth ? 'var(--txt-2)' : 'var(--txt-3)',
-                          background: isToday ? 'var(--blue)' : 'transparent',
+                          background: isToday ? 'var(--blue-solid)' : 'transparent',
                           minWidth: '22px',
                           height: '22px',
                           borderRadius: '999px',

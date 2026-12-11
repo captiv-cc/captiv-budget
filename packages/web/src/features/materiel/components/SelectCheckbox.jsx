@@ -33,7 +33,7 @@ export default function SelectCheckbox({
       style={{
         width: `${size}px`,
         height: `${size}px`,
-        background: active ? 'var(--blue)' : 'var(--bg-elev)',
+        background: active ? 'var(--blue-solid)' : 'var(--bg-elev)',
         border: `1.5px solid ${active ? 'var(--blue)' : 'var(--brd)'}`,
         cursor: 'pointer',
         padding: 0,

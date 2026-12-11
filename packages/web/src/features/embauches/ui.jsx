@@ -160,7 +160,7 @@ export function Case({ actif, onChange, label, partiel = false }) {
       onClick={onChange}
       className="w-4 h-4 rounded-[5px] flex items-center justify-center shrink-0"
       style={{
-        background: actif ? 'var(--blue)' : 'var(--bg-elev)',
+        background: actif ? 'var(--blue-solid)' : 'var(--bg-elev)',
         border: `1px solid ${actif ? 'var(--blue)' : 'var(--brd)'}`,
       }}
     >

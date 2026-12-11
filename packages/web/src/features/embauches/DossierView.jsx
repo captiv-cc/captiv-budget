@@ -414,7 +414,7 @@ export default function DossierView({
                 type="button"
                 onClick={() => setFiche({ embauche: null })}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-                style={{ background: 'var(--blue)', color: '#fff' }}
+                style={{ background: 'var(--blue-solid)', color: '#fff' }}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Embauche

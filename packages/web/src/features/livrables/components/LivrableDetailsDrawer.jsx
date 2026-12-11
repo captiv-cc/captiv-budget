@@ -194,7 +194,7 @@ export default function LivrableDetailsDrawer({
                       left: 8,
                       right: 8,
                       height: 2,
-                      background: 'var(--blue)',
+                      background: 'var(--blue-solid)',
                       borderRadius: '2px 2px 0 0',
                     }}
                   />

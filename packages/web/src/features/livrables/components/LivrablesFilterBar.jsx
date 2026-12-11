@@ -244,7 +244,7 @@ function MultiSelectChip({
           <span
             className="text-[10px] px-1 rounded-full font-semibold tabular-nums"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: '#fff',
               minWidth: 16,
               textAlign: 'center',

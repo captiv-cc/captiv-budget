@@ -198,7 +198,7 @@ export default function HomePage() {
           <Link
             to="/projets"
             className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all"
-            style={{ background: 'var(--blue)', color: 'white' }}
+            style={{ background: 'var(--blue-solid)', color: 'white' }}
           >
             <Plus className="w-4 h-4" />
             Nouveau projet
@@ -330,7 +330,7 @@ export default function HomePage() {
                   background: 'var(--bg-surf)',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.color = 'var(--blue)'
+                  e.currentTarget.style.color = 'var(--blue-solid)'
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.color = 'var(--txt-3)'

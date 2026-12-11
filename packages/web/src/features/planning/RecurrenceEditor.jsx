@@ -124,7 +124,7 @@ export default function RecurrenceEditor({ value, onChange, startDate }) {
                       onClick={() => toggleDow(i)}
                       className="w-8 h-8 rounded-full text-xs font-medium transition"
                       style={{
-                        background: active ? 'var(--blue)' : 'var(--bg-surf)',
+                        background: active ? 'var(--blue-solid)' : 'var(--bg-surf)',
                         color:      active ? '#fff'        : 'var(--txt-2)',
                         border:     `1px solid ${active ? 'var(--blue)' : 'var(--brd)'}`,
                       }}

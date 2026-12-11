@@ -1376,7 +1376,7 @@ export default function DerouleTab() {
           }
           className="fixed bottom-6 right-6 flex items-center gap-1 px-3 py-2 text-sm rounded-full shadow-lg z-30"
           style={{
-            background: 'var(--blue)',
+            background: 'var(--blue-solid)',
             color: 'white',
           }}
         >
@@ -1576,7 +1576,7 @@ function DaySelector({ selectedDate, onSelectDate, deroules, canEdit: _canEdit }
                 onClick={() => onSelectDate(d.date_jour)}
                 className="px-2 py-0.5 text-[11px] rounded transition-colors"
                 style={{
-                  background: active ? 'var(--blue)' : 'var(--bg-elev)',
+                  background: active ? 'var(--blue-solid)' : 'var(--bg-elev)',
                   color: active ? 'white' : 'var(--txt-2)',
                   border: `1px solid ${active ? 'var(--blue)' : 'var(--brd-sub)'}`,
                   fontWeight: active ? 500 : 400,
@@ -1722,7 +1722,7 @@ function EmptyState({
             fontWeight: 500,
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'var(--blue, #3B82F6)'
+            e.currentTarget.style.background = 'var(--blue-solid, #1870e0)'
             e.currentTarget.style.color = 'white'
           }}
           onMouseLeave={(e) => {
@@ -1794,7 +1794,7 @@ function EmptyState({
             }
             className="mt-4 inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded transition-colors"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: 'white',
             }}
           >

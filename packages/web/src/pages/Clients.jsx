@@ -483,7 +483,7 @@ export default function Clients() {
                   {activeSection === key && (
                     <span
                       className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full"
-                      style={{ background: 'var(--blue)' }}
+                      style={{ background: 'var(--blue-solid)' }}
                     />
                   )}
                 </button>

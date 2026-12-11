@@ -88,7 +88,7 @@ export default function LogistiqueSyntheseView({ projectId, project = null, org 
           onClick={handleExportPdf}
           disabled={exporting || empty}
           className="ml-auto flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md disabled:opacity-40"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
           Exporter PDF

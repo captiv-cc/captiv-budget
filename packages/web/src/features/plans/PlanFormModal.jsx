@@ -458,7 +458,7 @@ export default function PlanFormModal({
             disabled={!canSubmit}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: 'white',
               opacity: canSubmit ? 1 : 0.5,
               cursor: canSubmit ? 'pointer' : 'not-allowed',

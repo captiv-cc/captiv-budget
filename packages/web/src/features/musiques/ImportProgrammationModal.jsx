@@ -441,7 +441,7 @@ export default function ImportProgrammationModal({
                   disabled={!file || busy}
                   style={{
                     padding: '8px 14px',
-                    background: !file ? 'var(--brd)' : 'var(--blue, #3B82F6)',
+                    background: !file ? 'var(--brd)' : 'var(--blue-solid, #1870e0)',
                     color: 'white',
                     border: 'none',
                     borderRadius: 4,
@@ -781,7 +781,7 @@ export default function ImportProgrammationModal({
                   disabled={selected.size === 0 || busy}
                   style={{
                     padding: '8px 14px',
-                    background: 'var(--blue, #3B82F6)',
+                    background: 'var(--blue-solid, #1870e0)',
                     color: 'white',
                     border: 'none',
                     borderRadius: 4,

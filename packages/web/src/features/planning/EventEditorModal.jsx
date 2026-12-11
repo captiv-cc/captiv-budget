@@ -512,7 +512,7 @@ export default function EventEditorModal({
                 onClick={onClose}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium shrink-0"
                 style={{
-                  background: 'var(--blue)',
+                  background: 'var(--blue-solid)',
                   color: '#fff',
                 }}
               >
@@ -875,7 +875,7 @@ export default function EventEditorModal({
                     type="button"
                     onClick={enterEditMode}
                     className="flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2"
-                    style={{ background: 'var(--blue)', color: '#fff' }}
+                    style={{ background: 'var(--blue-solid)', color: '#fff' }}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Modifier
@@ -901,7 +901,7 @@ export default function EventEditorModal({
                   onClick={save}
                   disabled={saving}
                   className="flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-medium"
-                  style={{ background: 'var(--blue)', color: '#fff' }}
+                  style={{ background: 'var(--blue-solid)', color: '#fff' }}
                 >
                   {saving ? 'Enregistrement…' : isNew ? 'Créer' : 'Enregistrer'}
                 </button>

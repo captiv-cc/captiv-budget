@@ -492,7 +492,7 @@ export default function LieuCarteView({ projectId, project, plans = [], canEdit 
             onClick={handleSave}
             disabled={saving || !selectedPlanId || !corners}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md"
-            style={{ background: 'var(--blue)', color: 'white', opacity: saving || !selectedPlanId || !corners ? 0.5 : 1 }}
+            style={{ background: 'var(--blue-solid)', color: 'white', opacity: saving || !selectedPlanId || !corners ? 0.5 : 1 }}
           >
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
             Enregistrer
@@ -666,7 +666,7 @@ function ModeBtn({ active, onClick, children }) {
       type="button"
       onClick={onClick}
       className="text-xs font-semibold px-3 py-1.5 rounded-md transition-colors"
-      style={{ background: active ? 'var(--blue)' : 'transparent', color: active ? '#fff' : 'var(--txt-2)' }}
+      style={{ background: active ? 'var(--blue-solid)' : 'transparent', color: active ? '#fff' : 'var(--txt-2)' }}
     >
       {children}
     </button>

@@ -72,7 +72,7 @@ export default function EventMoveScopeModal({
             onClick={onAll}
             className="px-3 py-2 rounded-lg text-sm font-medium text-left transition"
             style={{
-              background: 'var(--blue)',
+              background: 'var(--blue-solid)',
               color: '#fff',
               border: '1px solid var(--blue)',
             }}

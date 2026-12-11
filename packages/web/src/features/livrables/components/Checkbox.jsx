@@ -61,7 +61,7 @@ export default function Checkbox({
       style={{
         width: dim,
         height: dim,
-        background: active ? 'var(--blue)' : 'transparent',
+        background: active ? 'var(--blue-solid)' : 'transparent',
         border: active ? '1px solid var(--blue)' : '1px solid var(--brd)',
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity,

@@ -240,7 +240,7 @@ export default function MusiqueAutorShareModal({ open, onClose, projectId }) {
                   onClick={handleCreate}
                   disabled={creating}
                   className="text-xs px-3 py-1.5 rounded-md font-semibold"
-                  style={{ background: 'var(--blue)', color: '#fff', opacity: creating ? 0.6 : 1 }}
+                  style={{ background: 'var(--blue-solid)', color: '#fff', opacity: creating ? 0.6 : 1 }}
                 >
                   {creating ? 'Création…' : 'Créer le lien'}
                 </button>

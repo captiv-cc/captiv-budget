@@ -337,7 +337,7 @@ export default function DuplicateToProjectModal({
               disabled={!canSubmit}
               className="flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg"
               style={{
-                background: canSubmit ? 'var(--blue)' : 'var(--bg-2)',
+                background: canSubmit ? 'var(--blue-solid)' : 'var(--bg-2)',
                 color: canSubmit ? '#fff' : 'var(--txt-3)',
                 cursor: canSubmit ? 'pointer' : 'not-allowed',
               }}

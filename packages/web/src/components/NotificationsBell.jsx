@@ -148,7 +148,7 @@ export default function NotificationsBell() {
         {!n.lu && (
           <span
             className="w-1.5 h-1.5 rounded-full shrink-0 mt-1.5"
-            style={{ background: 'var(--blue)' }}
+            style={{ background: 'var(--blue-solid)' }}
           />
         )}
         <div className="flex flex-col gap-1.5 shrink-0 self-start mt-0.5 opacity-0 group-hover/item:opacity-100 transition-opacity">
@@ -198,7 +198,7 @@ export default function NotificationsBell() {
             background: open ? 'var(--bg-hov)' : 'transparent',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.color = 'var(--blue)'
+            e.currentTarget.style.color = 'var(--blue-solid)'
             e.currentTarget.style.background = 'var(--bg-hov)'
           }}
           onMouseLeave={(e) => {
@@ -212,7 +212,7 @@ export default function NotificationsBell() {
           {unread > 0 && (
             <span
               className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-0.5 inline-flex items-center justify-center rounded-full text-[9px] font-bold text-white"
-              style={{ background: 'var(--blue)' }}
+              style={{ background: 'var(--blue-solid)' }}
             >
               {unread > 9 ? '9+' : unread}
             </span>

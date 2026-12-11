@@ -598,7 +598,7 @@ export default function DevisEditor({ embedded = false }) {
               {unseenHistory > 0 && !showHistory && (
                 <span
                   className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 inline-flex items-center justify-center rounded-full text-[9px] font-bold"
-                  style={{ background: 'var(--blue)', color: '#fff' }}
+                  style={{ background: 'var(--blue-solid)', color: '#fff' }}
                 >
                   {unseenHistory > 9 ? '9+' : unseenHistory}
                 </span>

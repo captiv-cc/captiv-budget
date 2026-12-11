@@ -806,7 +806,7 @@ export default function PresenceCalendarModal({
                         }}
                         className="text-[11px] px-2 py-0.5 rounded transition-colors"
                         style={{
-                          background: 'var(--blue)',
+                          background: 'var(--blue-solid)',
                           color: '#fff',
                           fontWeight: 600,
                         }}
@@ -973,7 +973,7 @@ export default function PresenceCalendarModal({
                           disabled={!canSubmit}
                           className="text-xs px-1.5 py-0.5 rounded inline-flex items-center transition-opacity"
                           style={{
-                            background: 'var(--blue)',
+                            background: 'var(--blue-solid)',
                             color: '#fff',
                             opacity: canSubmit ? 1 : 0.4,
                             cursor: canSubmit ? 'pointer' : 'not-allowed',

@@ -372,7 +372,7 @@ export default function CustomTypesModal({
                     alignItems: 'center',
                     gap: 4,
                     padding: '4px 10px',
-                    background: 'var(--blue, #3B82F6)',
+                    background: 'var(--blue-solid, #1870e0)',
                     border: '1px solid var(--blue, #3B82F6)',
                     color: 'white',
                     borderRadius: 4,
@@ -478,7 +478,7 @@ export default function CustomTypesModal({
                   style={{
                     padding: '5px 10px',
                     background: copySrcId
-                      ? 'var(--blue, #3B82F6)'
+                      ? 'var(--blue-solid, #1870e0)'
                       : 'var(--brd)',
                     color: 'white',
                     border: 'none',

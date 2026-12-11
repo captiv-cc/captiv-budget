@@ -458,7 +458,7 @@ function EditPopover({ il, nom, onSave, onRemove, onClose }) {
           type="button"
           onClick={handleSave}
           className="flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-md"
-          style={{ color: 'white', background: 'var(--blue)' }}
+          style={{ color: 'white', background: 'var(--blue-solid)' }}
         >
           <Check className="w-3 h-3" />
           Enregistrer
@@ -674,7 +674,7 @@ function CreateLoueurForm({ onCancel, onSubmit }) {
         className="w-full mt-3 flex items-center justify-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-md transition-all"
         style={{
           color: 'white',
-          background: nom.trim() && !submitting ? 'var(--blue)' : 'var(--bg-hov)',
+          background: nom.trim() && !submitting ? 'var(--blue-solid)' : 'var(--bg-hov)',
           cursor: nom.trim() && !submitting ? 'pointer' : 'not-allowed',
         }}
       >

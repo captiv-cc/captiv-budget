@@ -873,7 +873,7 @@ function ClotureBanner({ version, lastZip }) {
           onClick={() => lastZip.download()}
           className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium"
           style={{
-            background: 'var(--blue)',
+            background: 'var(--blue-solid)',
             color: '#fff',
           }}
         >
@@ -1045,7 +1045,7 @@ function EmptyFilteredState({ onReset }) {
         onClick={onReset}
         className="mt-4 inline-flex items-center px-4 py-2 rounded-md text-sm font-medium"
         style={{
-          background: 'var(--blue)',
+          background: 'var(--blue-solid)',
           color: '#fff',
         }}
       >

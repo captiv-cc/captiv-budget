@@ -479,7 +479,7 @@ function CreateFormSection({
               disabled={creating}
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md transition-all"
               style={{
-                background: 'var(--blue)',
+                background: 'var(--blue-solid)',
                 color: 'white',
                 border: '1px solid var(--blue)',
                 opacity: creating ? 0.6 : 1,
@@ -627,7 +627,7 @@ function Toggle({ checked, onChange, label, hint }) {
     >
       <span
         className="mt-0.5 inline-block w-8 h-4 rounded-full relative transition-colors"
-        style={{ background: checked ? 'var(--blue)' : 'var(--brd)' }}
+        style={{ background: checked ? 'var(--blue-solid)' : 'var(--brd)' }}
       >
         <span
           className="absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all"

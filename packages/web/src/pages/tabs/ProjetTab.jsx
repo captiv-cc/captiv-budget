@@ -475,7 +475,7 @@ function ReadView({
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(135deg, var(--blue) 0%, var(--purple) 100%)',
+                'linear-gradient(135deg, var(--blue-solid) 0%, var(--purple) 100%)',
             }}
           />
         )}

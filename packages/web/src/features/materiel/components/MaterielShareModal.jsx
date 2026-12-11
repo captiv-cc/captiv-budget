@@ -630,7 +630,7 @@ function CreateFormSection({
               disabled={!canSubmit}
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md transition-all"
               style={{
-                background: 'var(--blue)',
+                background: 'var(--blue-solid)',
                 color: 'white',
                 border: '1px solid var(--blue)',
                 opacity: canSubmit ? 1 : 0.5,

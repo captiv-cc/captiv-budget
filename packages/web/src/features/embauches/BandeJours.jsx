@@ -175,7 +175,7 @@ export default function BandeJours({ lignes = [], bornes, feriesExtra = [], onOu
                         background: conflit
                           ? 'var(--red)'
                           : dossiers
-                            ? 'var(--blue)'
+                            ? 'var(--blue-solid)'
                             : repos
                               ? 'var(--bg-elev)'
                               : 'transparent',

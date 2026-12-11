@@ -469,7 +469,7 @@ export default function PlanningViewConfigDrawer({
                 type="button"
                 onClick={onDuplicate}
                 className="px-3 py-1.5 rounded text-xs font-medium flex items-center gap-1.5"
-                style={{ background: 'var(--blue)', color: '#fff' }}
+                style={{ background: 'var(--blue-solid)', color: '#fff' }}
               >
                 <Copy className="w-3.5 h-3.5" />
                 Dupliquer pour personnaliser
@@ -490,7 +490,7 @@ export default function PlanningViewConfigDrawer({
                 onClick={handleSave}
                 disabled={saving}
                 className="px-3 py-1.5 rounded text-xs font-medium flex items-center gap-1.5 disabled:opacity-50"
-                style={{ background: 'var(--blue)', color: '#fff' }}
+                style={{ background: 'var(--blue-solid)', color: '#fff' }}
               >
                 <Check className="w-3.5 h-3.5" />
                 {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -532,7 +532,7 @@ function Chip({ active, disabled, color, italic, onClick, children }) {
       onClick={onClick}
       className="px-2 py-1 rounded text-xs transition disabled:opacity-50 disabled:cursor-not-allowed"
       style={{
-        background: active ? (color || 'var(--blue)') : 'var(--bg-elev)',
+        background: active ? (color || 'var(--blue-solid)') : 'var(--bg-elev)',
         color: active ? '#fff' : 'var(--txt)',
         border: active ? '1px solid transparent' : '1px solid var(--brd)',
         fontStyle: italic ? 'italic' : 'normal',

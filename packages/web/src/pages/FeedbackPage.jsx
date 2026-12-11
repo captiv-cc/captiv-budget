@@ -183,7 +183,7 @@ export default function FeedbackPage() {
               alignItems: 'center',
               gap: 6,
               padding: '6px 12px',
-              background: 'var(--blue, #3B82F6)',
+              background: 'var(--blue-solid, #1870e0)',
               color: 'white',
               border: 'none',
               borderRadius: 4,
@@ -420,7 +420,7 @@ function FilterChip({ label, value, options, onSelect }) {
           <span
             style={{
               padding: '0 5px',
-              background: 'var(--blue, #3B82F6)',
+              background: 'var(--blue-solid, #1870e0)',
               color: 'white',
               borderRadius: 8,
               fontSize: 10,
@@ -660,7 +660,7 @@ function EmptyState({ isAdmin, totalTickets, onCreate }) {
             alignItems: 'center',
             gap: 6,
             padding: '6px 12px',
-            background: 'var(--blue, #3B82F6)',
+            background: 'var(--blue-solid, #1870e0)',
             color: 'white',
             border: 'none',
             borderRadius: 4,

@@ -1119,7 +1119,7 @@ export default function EmbaucheModal({
             onClick={enregistrer}
             disabled={saving}
             className="px-4 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2"
-            style={{ background: 'var(--blue)', color: '#fff', opacity: saving ? 0.6 : 1 }}
+            style={{ background: 'var(--blue-solid)', color: '#fff', opacity: saving ? 0.6 : 1 }}
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Enregistrer

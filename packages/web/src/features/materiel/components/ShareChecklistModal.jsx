@@ -444,7 +444,7 @@ export default function ShareChecklistModal({
                   background:
                     phase === 'rendu'
                       ? 'var(--orange, #b45309)'
-                      : 'var(--blue)',
+                      : 'var(--blue-solid)',
                   color: 'white',
                 }}
                 onMouseEnter={(e) => {

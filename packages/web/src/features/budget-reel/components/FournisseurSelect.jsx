@@ -184,7 +184,7 @@ export default function FournisseurSelect({
                   borderRadius: 3,
                   flexShrink: 0,
                   border: `1.5px solid ${bulk ? 'var(--blue)' : 'var(--txt-3)'}`,
-                  background: bulk ? 'var(--blue)' : 'transparent',
+                  background: bulk ? 'var(--blue-solid)' : 'transparent',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

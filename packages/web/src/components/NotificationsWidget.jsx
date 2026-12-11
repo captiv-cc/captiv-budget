@@ -76,7 +76,7 @@ export default function NotificationsWidget() {
           Notifications
           <span
             className="min-w-[16px] h-4 px-1 inline-flex items-center justify-center rounded-full text-[9px] font-bold text-white"
-            style={{ background: 'var(--blue)' }}
+            style={{ background: 'var(--blue-solid)' }}
           >
             {total > 99 ? '99+' : total}
           </span>

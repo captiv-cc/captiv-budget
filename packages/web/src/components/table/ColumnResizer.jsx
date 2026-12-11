@@ -65,7 +65,7 @@ export default function ColumnResizer({ width, onResize, onCommit, onReset }) {
         cursor: 'col-resize',
         // Trait fin centré dans la zone de préhension.
         background: dragging
-          ? 'linear-gradient(to right, transparent 3px, var(--blue) 3px 4px, transparent 4px)'
+          ? 'linear-gradient(to right, transparent 3px, var(--blue-solid) 3px 4px, transparent 4px)'
           : 'transparent',
       }}
       onMouseEnter={(e) => {

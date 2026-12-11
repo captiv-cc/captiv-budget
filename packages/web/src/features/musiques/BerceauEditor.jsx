@@ -298,7 +298,7 @@ export default function BerceauEditor({
             onClick={player.toggle}
             disabled={blocs.length === 0}
             className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-40"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             {player.playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {player.playing ? 'Pause' : 'Lire le berceau'}

@@ -951,7 +951,7 @@ export default function TechListView({
               onClick={() => setAddOpen(true)}
               className="text-xs px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-opacity"
               style={{
-                background: 'var(--blue)',
+                background: 'var(--blue-solid)',
                 color: '#fff',
                 border: '1px solid var(--blue)',
               }}
@@ -1147,7 +1147,7 @@ export default function TechListView({
                       type="button"
                       onClick={() => setAddOpen(true)}
                       className="text-xs px-3 py-1.5 rounded-md inline-flex items-center gap-1.5"
-                      style={{ background: 'var(--blue)', color: '#fff' }}
+                      style={{ background: 'var(--blue-solid)', color: '#fff' }}
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Ajouter le premier membre
@@ -2042,7 +2042,7 @@ function NewCategoryModal({ open, onClose, onCreate, existingCategories = [] }) 
             disabled={!canSubmit}
             className="px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5"
             style={{
-              background: canSubmit ? 'var(--blue)' : 'var(--bg-elev)',
+              background: canSubmit ? 'var(--blue-solid)' : 'var(--bg-elev)',
               color: canSubmit ? '#fff' : 'var(--txt-3)',
               border: '1px solid transparent',
               cursor: canSubmit ? 'pointer' : 'not-allowed',

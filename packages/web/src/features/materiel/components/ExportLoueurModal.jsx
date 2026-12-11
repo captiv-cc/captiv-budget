@@ -372,7 +372,7 @@ export default function ExportLoueurModal({
             onClick={handleConfirm}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md transition-all"
             style={{
-              background: noneChecked ? 'var(--bg-hov)' : 'var(--blue)',
+              background: noneChecked ? 'var(--bg-hov)' : 'var(--blue-solid)',
               color: noneChecked ? 'var(--txt-3)' : 'white',
               border: `1px solid ${noneChecked ? 'var(--brd)' : 'var(--blue)'}`,
               cursor: noneChecked ? 'not-allowed' : 'pointer',

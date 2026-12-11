@@ -119,7 +119,7 @@ export default function KpiBar({ global: g, refDevis }) {
                     : g.avancement >= 99
                       ? 'var(--green)'
                       : g.avancement >= 50
-                        ? 'var(--blue)'
+                        ? 'var(--blue-solid)'
                         : 'var(--amber)',
               }}
             />

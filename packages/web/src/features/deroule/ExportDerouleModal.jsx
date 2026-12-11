@@ -401,7 +401,7 @@ export default function ExportDerouleModal({
                   alignItems: 'center',
                   gap: 6,
                   padding: '6px 14px',
-                  background: 'var(--blue, #3B82F6)',
+                  background: 'var(--blue-solid, #1870e0)',
                   color: 'white',
                   border: 'none',
                   borderRadius: 5,
@@ -450,7 +450,7 @@ export default function ExportDerouleModal({
                     selectedDateJours.length === 0 ||
                     (exportType === 'png' && !selectedMembreId)
                       ? 'var(--brd)'
-                      : 'var(--blue, #3B82F6)',
+                      : 'var(--blue-solid, #1870e0)',
                   color: 'white',
                   border: 'none',
                   borderRadius: 5,
@@ -729,7 +729,7 @@ function ConfigView({
                       style={{
                         fontSize: 10,
                         padding: '1px 5px',
-                        background: 'var(--blue, #3B82F6)',
+                        background: 'var(--blue-solid, #1870e0)',
                         color: 'white',
                         borderRadius: 3,
                       }}

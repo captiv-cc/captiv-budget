@@ -680,7 +680,7 @@ function HebergementForm({ initial = null, busy, onSubmit, onCancel }) {
           type="submit"
           disabled={busy || !nom.trim()}
           className="flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-lg disabled:opacity-40"
-          style={{ background: 'var(--blue)', color: '#fff' }}
+          style={{ background: 'var(--blue-solid)', color: '#fff' }}
         >
           {busy && <Loader2 className="w-3 h-3 animate-spin" />}
           {initial ? 'Enregistrer' : 'Créer'}

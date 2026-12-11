@@ -416,7 +416,7 @@ export default function EmbauchesTable({
             type="button"
             onClick={onNouvelle}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
-            style={{ background: 'var(--blue)', color: '#fff' }}
+            style={{ background: 'var(--blue-solid)', color: '#fff' }}
           >
             <Plus className="w-3.5 h-3.5" />
             Ajouter une embauche

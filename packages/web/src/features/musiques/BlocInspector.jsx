@@ -161,7 +161,7 @@ export default function BlocInspector({ bloc, proposition, canEdit, onUpdate }) 
         {tetePct != null && (
           <span
             className="absolute top-0 bottom-0 pointer-events-none"
-            style={{ left: `${tetePct}%`, width: 2, background: 'var(--blue)' }}
+            style={{ left: `${tetePct}%`, width: 2, background: 'var(--blue-solid)' }}
           />
         )}
         {canEdit && (
