@@ -49,3 +49,20 @@ export function libelleProjet(facture) {
   if (!facture?.project_id) return 'Hors projet'
   return facture?.projects?.title || 'Projet sans nom'
 }
+
+/**
+ * Les factures d'une categorie, ou toutes.
+ *
+ * La tuile qui compte et le filtre qui affiche passent tous deux par ici :
+ * la tuile « En attente » comptait emise + retard quand le clic filtrait sur
+ * la seule emise, donc elle annonçait trois factures et en montrait une. Le
+ * retard a sa propre tuile, comme dans l'onglet Factures d'un projet.
+ *
+ * Un filtre inconnu rend une liste vide et non la liste entiere : un ancien
+ * mot de vocabulaire ne doit pas se lire comme « toutes ».
+ */
+export function facturesDuFiltre(factures, filtre) {
+  const liste = factures || []
+  if (filtre === 'all') return liste
+  return liste.filter((f) => categorieFacture(f) === filtre)
+}

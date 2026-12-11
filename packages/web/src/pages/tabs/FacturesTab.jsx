@@ -21,7 +21,7 @@ import LignesFacture from '../../features/factures/LignesFacture'
 import CopieQonto from '../../features/factures/CopieQonto'
 import ChampsFacture from '../../features/factures/ChampsFacture'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
-import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
+import { ecartLignes, baseEgalite, libelleBase, emissionBloquee } from '../../lib/factureLignes'
 import {
   TYPES,
   STATUTS,
@@ -770,7 +770,9 @@ function FactureModal({
   // Bloquer la copie vers Qonto sans bloquer l'emission laissait le
   // garde-fou a mi-chemin : on pouvait marquer emise une facture dont les
   // lignes se contredisent.
-  const emissionRefusee = emissionBloquee(form.statut, lignes, base)
+  // Le statut qu'avait la facture a l'ouverture : une facture deja emise
+  // n'est pas en train d'etre emise, donc son enregistrement ne se bloque pas.
+  const emissionRefusee = emissionBloquee(form.statut, lignes, base, facture?.statut)
 
   const quickPcts = [
     { label: `${acomptePctDevis}%`, val: acomptePctDevis, hint: 'acompte devis' },
@@ -1042,7 +1044,9 @@ function FactureModal({
             <CopieQonto
               lignes={lignes}
               ecart={ecart}
-              reference={form.type === 'globale' ? 'le devis' : 'la facture'}
+              reference={
+                libelleBase({ type: form.type }, refSynth) === 'au devis' ? 'le devis' : 'la facture'
+              }
               entete={{
                 objet: form.objet || '',
                 delai_paiement: form.delai_paiement,
@@ -1420,11 +1424,11 @@ export default function FacturesTab() {
     if (lignes === null) return "Les lignes n'ont pas pu être lues."
     const synthese = facture.lot_id ? refSynthByLot[facture.lot_id] : null
     const base = baseEgalite(facture, synthese)
-    if (!emissionBloquee(statut, lignes, base)) return ''
+    if (!emissionBloquee(statut, lignes, base, facture.statut)) return ''
     const ecart = ecartLignes(lignes, base)
     return `Les lignes totalisent ${fmtEur(Math.abs(ecart))} de ${
       ecart < 0 ? 'moins' : 'plus'
-    } que ${facture.type === 'globale' ? 'le devis' : 'la facture'}.`
+    } que ${libelleBase(facture, synthese) === 'au devis' ? 'le devis' : 'la facture'}.`
   }
 
   async function handleDelete(id) {

@@ -38,19 +38,25 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
     // Paginee, et triee sur id qui est unique : PostgREST tronque a 1 000
     // lignes sans le dire, et un tri sur nom_commercial, non unique, ferait
     // passer des lignes d'une page a l'autre. Le tri d'affichage est fait ici.
-    const lignes = await lireToutesLesPages((de, a) =>
-      supabase
-        .from('clients')
-        .select('id, nom_commercial')
-        .eq('org_id', org.id)
-        .order('id')
-        .range(de, a),
-    )
-    setClients(
-      [...lignes].sort((a, b) =>
-        String(a.nom_commercial ?? '').localeCompare(String(b.nom_commercial ?? ''), 'fr'),
-      ),
-    )
+    try {
+      const lignes = await lireToutesLesPages((de, a) =>
+        supabase
+          .from('clients')
+          .select('id, nom_commercial')
+          .eq('org_id', org.id)
+          .order('id')
+          .range(de, a),
+      )
+      setClients(
+        [...lignes].sort((a, b) =>
+          String(a.nom_commercial ?? '').localeCompare(String(b.nom_commercial ?? ''), 'fr'),
+        ),
+      )
+    } catch {
+      // lireToutesLesPages leve. Sans ce rattrapage, la liste n'affichait que
+      // « Aucun client » sans dire que la lecture avait echoue.
+      notify.error('Impossible de lire les clients')
+    }
   }, [org?.id])
 
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
     const { data, error } = await supabase.from('clients').insert(payload).select('id').single()
     setEnCours(false)
     if (error) {
-      notify.error('Impossible de creer le client')
+      notify.error('Impossible de créer le client')
       return
     }
     await charger()

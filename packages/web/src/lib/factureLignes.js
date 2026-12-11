@@ -232,8 +232,13 @@ export function libelleBase(facture, synthese) {
  * mi-chemin. Une facture SANS ligne n'est pas bloquee : toutes celles
  * d'avant cette etape en sont depourvues.
  */
-export function emissionBloquee(statut, lignes, base) {
+export function emissionBloquee(statut, lignes, base, statutInitial) {
   if (statut !== 'emise' && statut !== 'reglee') return false
+  // Une facture qui ne change pas de statut n'est pas en train d'etre emise.
+  // Bloquer son enregistrement rendait une globale deja emise aux lignes
+  // fausses entierement inmodifiable, dont les lignes qu'il fallait corriger,
+  // avec un message qui annonçait un passage qui n'avait pas lieu.
+  if (statut === statutInitial) return false
   if (!lignes?.length) return false
   if (base === null || base === undefined) return false
   return ecartLignes(lignes, base) !== 0

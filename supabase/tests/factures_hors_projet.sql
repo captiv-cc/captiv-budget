@@ -133,6 +133,14 @@ BEGIN
   PERFORM set_config('essai.ligne',   v_ligne::text,   true);
   PERFORM set_config('essai.org',     v_org::text,     true);
   PERFORM set_config('essai.autre_a', v_autre_a::text, true);
+  PERFORM set_config('essai.autre_o', v_autre_o::text, true);
+
+  -- Un projet de l'organisation du seed, pour le cas 6. L'admin peut editer
+  -- le budget de tous les projets de son organisation.
+  PERFORM set_config(
+    'essai.projet_admin',
+    (SELECT p.id::text FROM public.projects p WHERE p.org_id = v_org LIMIT 1),
+    true);
 END $$;
 
 -- ── Cas 2 : l'admin de l'organisation voit et ecrit ─────────────────────────
@@ -279,6 +287,56 @@ BEGIN
   END IF;
 
   RAISE NOTICE 'OK  cas 4 : etre admin ailleurs ne donne acces a rien ici';
+END $$;
+
+-- ── Cas 6 : org_id d'une facture de projet n'est pas reinscriptible ────────
+-- La branche « projet renseigne » ne controlait que can_edit_outil(project_id)
+-- et ne disait rien d'org_id : la colonne qui porte la multi-tenance quand il
+-- n'y a pas de projet etait librement reinscriptible par quiconque pouvait
+-- editer le budget d'un projet. Pas une fuite, la ligne gardant son projet,
+-- donc sa lecture repassant par la branche projet. Mais la colonne NOT NULL
+-- censee dire a qui appartient la facture pouvait mentir, et c'est elle que
+-- la branche hors projet interroge : un total par organisation, un export ou
+-- une policy future adossee a org_id compteraient une facture etrangere.
+--
+-- Trouve par la relecture du 11/12/2026, verifie en base avant correction.
+SELECT set_config(
+  'request.jwt.claims',
+  '{"sub":"22222222-2222-2222-2222-222222222221","role":"authenticated"}',
+  true);
+
+DO $$
+DECLARE
+  v_projet  uuid := current_setting('essai.projet_admin')::uuid;
+  v_autre_o uuid := current_setting('essai.autre_o')::uuid;
+  v_facture uuid;
+  n         integer;
+BEGIN
+  INSERT INTO public.factures (org_id, project_id, type, montant_ht)
+       VALUES (current_setting('essai.org')::uuid, v_projet, 'globale', 100)
+    RETURNING id INTO v_facture;
+
+  -- Deplacer une facture de projet vers une autre organisation.
+  BEGIN
+    UPDATE public.factures SET org_id = v_autre_o WHERE id = v_facture;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> 0 THEN
+      RAISE EXCEPTION 'Cas 6 : % facture(s) de projet ont change d''organisation par UPDATE.', n;
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL; -- attendu aussi
+  END;
+
+  -- Et creer directement une facture de projet dans une autre organisation.
+  BEGIN
+    INSERT INTO public.factures (org_id, project_id, type, montant_ht)
+         VALUES (v_autre_o, v_projet, 'globale', 100);
+    RAISE EXCEPTION 'Cas 6 : une facture de projet a pu etre creee dans une autre organisation.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL; -- attendu
+  END;
+
+  RAISE NOTICE 'OK  cas 6 : org_id d''une facture de projet ne peut pas pointer ailleurs';
 END $$;
 
 ROLLBACK;

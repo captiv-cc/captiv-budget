@@ -274,3 +274,31 @@ describe('libelleBase', () => {
     )
   })
 })
+
+describe('emissionBloquee ne bloque qu un changement de statut', () => {
+  const lignesFausses = [{ quantite: 1, prix_ht: 400 }]
+
+  it('refuse de FAIRE passer une facture en emise sur des lignes fausses', () => {
+    expect(emissionBloquee('emise', lignesFausses, 450, 'planifiee')).toBe(true)
+    expect(emissionBloquee('reglee', lignesFausses, 450, 'emise')).toBe(true)
+  })
+
+  it('laisse modifier une facture DEJA emise aux lignes fausses', () => {
+    // Sinon, ouvrir une facture emise pour corriger une date grise le bouton
+    // Enregistrer, avec un message qui dit qu'elle « ne peut pas passer en
+    // Emise » alors qu'elle l'est : plus rien n'est modifiable, dont les
+    // lignes qu'il faudrait corriger.
+    expect(emissionBloquee('emise', lignesFausses, 450, 'emise')).toBe(false)
+    expect(emissionBloquee('reglee', lignesFausses, 450, 'reglee')).toBe(false)
+  })
+
+  it('refuse une creation directement en emise sur des lignes fausses', () => {
+    // Pas de statut initial : c'est une creation, donc un passage.
+    expect(emissionBloquee('emise', lignesFausses, 450, null)).toBe(true)
+    expect(emissionBloquee('emise', lignesFausses, 450)).toBe(true)
+  })
+
+  it('ne bloque rien quand les lignes tombent juste', () => {
+    expect(emissionBloquee('emise', [{ quantite: 1, prix_ht: 450 }], 450, 'planifiee')).toBe(false)
+  })
+})

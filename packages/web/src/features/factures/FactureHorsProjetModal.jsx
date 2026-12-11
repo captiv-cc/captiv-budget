@@ -12,7 +12,7 @@
  *
  * Reservee aux admins (peutCreerHorsProjet), comme la RLS.
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
@@ -51,6 +51,10 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
   // remplacer par un tableau vide : null veut dire « pas lues ».
   const [lignesPretes, setLignesPretes] = useState(false)
   const [enCours, setEnCours] = useState(false)
+  // L'id de la facture que CETTE ouverture a creee. Sans lui, un second clic
+  // apres l'echec de l'ecriture des lignes refaisait un insert, puisque
+  // l'insert, lui, avait reussi : deux factures pour une prestation.
+  const idCree = useRef(null)
 
   const set = useCallback((champ, valeur) => {
     setForm((f) => ({ ...f, [champ]: valeur }))
@@ -59,6 +63,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
   useEffect(() => {
     if (!open) return
     setLignesPretes(false)
+    idCree.current = null
     if (facture) {
       setForm({
         ...VIDE,
@@ -92,7 +97,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
   // de la facture.
   const base = baseEgalite({ type: 'globale', montant_ht: montantHT }, null)
   const ecart = ecartLignes(lignes, base)
-  const emissionRefusee = emissionBloquee(form.statut, lignes, base)
+  const emissionRefusee = emissionBloquee(form.statut, lignes, base, facture?.statut)
 
   const enregistrer = async () => {
     if (!org?.id) {
@@ -127,7 +132,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
     }
 
     try {
-      let id = facture?.id
+      let id = facture?.id || idCree.current
       if (id) {
         const { error } = await supabase.from('factures').update(payload).eq('id', id)
         if (error) throw error
@@ -139,6 +144,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
           .single()
         if (error) throw error
         id = data.id
+        idCree.current = id
       }
       // Les lignes seulement si elles ont ete lues : sinon on effacerait
       // celles d'une facture dont le chargement n'a pas abouti.

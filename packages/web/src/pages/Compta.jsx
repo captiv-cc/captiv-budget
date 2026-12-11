@@ -16,11 +16,17 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { notify } from '../lib/notify'
 import { useAuth } from '../contexts/AuthContext'
 import { fmtEur } from '../lib/cotisations'
 import { lireToutesLesPages } from '../lib/pagination'
 import { statutMeta, typeMeta, fmtDate, isLate, sortKey } from '../lib/factureStatuts'
-import { CATEGORIES, categorieFacture, nomClient, libelleProjet } from '../lib/facturesListe'
+import {
+  CATEGORIES,
+  facturesDuFiltre,
+  nomClient,
+  libelleProjet,
+} from '../lib/facturesListe'
 import { peutCreerHorsProjet } from '../lib/facturesDroits'
 import FactureHorsProjetModal from '../features/factures/FactureHorsProjetModal'
 import {
@@ -230,33 +236,44 @@ export default function Compta() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    // Paginee : PostgREST tronque a 1 000 lignes sans le dire. Et triee sur
-    // id, qui est unique : date_echeance est nullable et non unique, donc
-    // des lignes passeraient d'une page a l'autre, avec doublons et trous.
-    //
-    // Les deux sources de client : une facture hors projet porte le sien,
-    // une facture de projet le tient du projet.
-    const facs = await lireToutesLesPages((de, a) =>
-      supabase
-        .from('factures')
-        .select(`*, projects ( id, title, clients ( nom_commercial ) ), clients ( nom_commercial )`)
-        .order('id')
-        .range(de, a),
-    )
+    try {
+      // Paginee : PostgREST tronque a 1 000 lignes sans le dire. Et triee sur
+      // id, qui est unique : date_echeance est nullable et non unique, donc
+      // des lignes passeraient d'une page a l'autre, avec doublons et trous.
+      //
+      // Les deux sources de client : une facture hors projet porte le sien,
+      // une facture de projet le tient du projet.
+      const facs = await lireToutesLesPages((de, a) =>
+        supabase
+          .from('factures')
+          .select(
+            `*, projects ( id, title, clients ( nom_commercial ) ), clients ( nom_commercial )`,
+          )
+          .order('id')
+          .range(de, a),
+      )
 
-    // Classement par urgence, puis par echeance. sortKey est celui de
-    // l'onglet Factures d'un projet : les deux ecrans classent pareil.
-    const mapped = [...facs].sort((a, b) => {
-      const pa = sortKey(a)
-      const pb = sortKey(b)
-      if (pa !== pb) return pa - pb
-      if (!a.date_echeance) return 1
-      if (!b.date_echeance) return -1
-      return a.date_echeance.localeCompare(b.date_echeance)
-    })
+      // Classement par urgence, puis par echeance. sortKey est celui de
+      // l'onglet Factures d'un projet : les deux ecrans classent pareil.
+      const mapped = [...facs].sort((a, b) => {
+        const pa = sortKey(a)
+        const pb = sortKey(b)
+        if (pa !== pb) return pa - pb
+        if (!a.date_echeance) return 1
+        if (!b.date_echeance) return -1
+        return a.date_echeance.localeCompare(b.date_echeance)
+      })
 
-    setFactures(mapped)
-    setLoading(false)
+      setFactures(mapped)
+    } catch (e) {
+      // lireToutesLesPages leve, la ou `const { data }` ne levait jamais :
+      // sans ce rattrapage, setLoading(false) n'etait pas atteint et la page
+      // restait sur « Chargement… » avec quatre tuiles a 0,00 €, sans rien
+      // dire que les chiffres etaient faux plutot qu'a zero.
+      notify.error(e?.message || "Les factures n'ont pas pu être lues")
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   useEffect(() => {
@@ -277,13 +294,17 @@ export default function Compta() {
 
   // ── KPIs globaux ──────────────────────────────────────────────────────────
   // Une facture annulee ne compte dans aucun total : elle n'est plus due.
-  const parCategorie = (cle) => factures.filter((f) => categorieFacture(f) === cle)
+  // La tuile qui compte et le filtre qui affiche passent par la meme
+  // fonction : « En attente » comptait emise + retard quand le clic filtrait
+  // sur la seule emise, donc elle annonçait trois factures et en montrait une.
+  const parCategorie = (cle) => facturesDuFiltre(factures, cle)
   const somme = (liste) => liste.reduce((s, f) => s + Number(f.montant_ttc || 0), 0)
 
   const actives = factures.filter((f) => f.statut !== 'annulee')
   const reglees = parCategorie('reglee')
-  // « En attente » : emise et pas encore encaissee, retard compris.
-  const enAttente = [...parCategorie('emise'), ...parCategorie('retard')]
+  // « En attente » : emise et pas encore echue. Le retard a sa propre tuile,
+  // comme dans l'onglet Factures d'un projet, qui compte le seul statut emise.
+  const enAttente = parCategorie('emise')
   const enRetard = parCategorie('retard')
 
   const totalTTC = somme(actives)
@@ -292,8 +313,7 @@ export default function Compta() {
   const totalRetard = somme(enRetard)
 
   // ── Filtrage ──────────────────────────────────────────────────────────────
-  const displayed =
-    filter === 'all' ? factures : factures.filter((f) => categorieFacture(f) === filter)
+  const displayed = facturesDuFiltre(factures, filter)
 
   // Grouper par section quand rien n'est filtre, dans l'ordre de CATEGORIES,
   // qui est celui de l'urgence.

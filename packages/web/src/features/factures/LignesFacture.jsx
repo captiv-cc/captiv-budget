@@ -183,7 +183,8 @@ export default function LignesFacture({
           style={{ background: 'var(--red-bg)', color: 'var(--red)' }}
         >
           Les lignes totalisent {fmtEur(Math.abs(ecart))} de{' '}
-          {ecart < 0 ? 'moins' : 'plus'} que {estGlobale ? 'le devis' : 'la facture'}.{' '}
+          {ecart < 0 ? 'moins' : 'plus'} que {reference === 'au devis' ? 'le devis' : 'la facture'}
+          .{' '}
           {"La copie vers Qonto reste bloquée tant que l'écart dure."}
         </div>
       )}
