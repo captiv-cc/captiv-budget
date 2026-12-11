@@ -17,7 +17,10 @@ import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { notify } from '../../lib/notify'
-import { dateEcheance, today } from '../../lib/factureStatuts'
+import { dateEcheance, today,
+  echeanceFacture,
+  delaiPaiement,
+} from '../../lib/factureStatuts'
 import { montantFactureValide } from './clientNouveau'
 import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
 import { chargerLignes, remplacerLignes } from './lignesFactureData'
@@ -129,9 +132,11 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
       statut: form.statut,
       date_emission: form.date_emission || null,
       date_envoi: form.date_envoi || null,
-      delai_paiement: Number(form.delai_paiement) || 30,
-      date_echeance:
-        form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || null,
+      delai_paiement: delaiPaiement(form.delai_paiement),
+      // Depuis la refonte, l'echeance part de la date d'emission : plus
+      // aucun ecran ne saisit date_envoi, donc la calculer dessus rendait
+      // null et eteignait le suivi des retards.
+      date_echeance: echeanceFacture({ ...form, delai_paiement: delaiPaiement(form.delai_paiement) }) || null,
       date_reglement: form.date_reglement || null,
       bon_commande: form.bon_commande || null,
       notes: form.notes || null,
@@ -247,8 +252,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
               entete={{
                 objet: form.objet || '',
                 delai_paiement: form.delai_paiement,
-                date_echeance:
-                  form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || '',
+                date_echeance: echeanceFacture(form) || '',
               }}
             />
           </ChampsFacture>

@@ -107,7 +107,7 @@ export const today = () => new Date().toISOString().split('T')[0]
  */
 export function isLate(facture) {
   if (facture?.statut !== 'emise') return false
-  const ech = facture.date_echeance || dateEcheance(facture.date_envoi, facture.delai_paiement)
+  const ech = echeanceFacture(facture)
   if (!ech) return false
   return new Date(ech) < new Date(today())
 }
@@ -122,4 +122,38 @@ export function sortKey(facture) {
   const diff = (new Date(ech) - new Date(today())) / (1000 * 60 * 60 * 24)
   if (diff <= 7) return 1
   return 2
+}
+
+/**
+ * Le delai de paiement, en distinguant « zero » de « rien ».
+ *
+ * `Number(v) || 30` traitait les deux pareil : un paiement comptant,
+ * negocie a zero jour, repartait a 30 en base pendant que l'ecran affichait
+ * une echeance au jour meme. Deux colonnes qui se contredisent.
+ */
+export function delaiPaiement(valeur) {
+  if (valeur === '' || valeur === null || valeur === undefined) return 30
+  const n = Number(valeur)
+  return Number.isFinite(n) ? n : 30
+}
+
+/**
+ * L'echeance d'une facture : la seule reponse, pour tous les ecrans.
+ *
+ * Elle partait de `date_emission` a l'affichage et de `date_envoi` au
+ * moment d'enregistrer. Or `date_envoi` ne se saisit plus nulle part depuis
+ * la refonte : une facture emise depuis l'ecran 2, ou une prevision passee
+ * en emise par la pastille, n'avait donc NI date_envoi NI date_echeance.
+ * `isLate` exigeant l'une des deux, ces factures ne pouvaient jamais etre
+ * comptees en retard, et la colonne Echeance restait vide. Le suivi des
+ * retards, raison d'etre de la page Comptabilite, s'eteignait en silence.
+ *
+ * Une facture est due N jours apres son EMISSION. `date_envoi` ne sert plus
+ * que de rattrapage pour les lignes que la production porte deja.
+ */
+export function echeanceFacture(facture) {
+  if (!facture) return null
+  if (facture.date_echeance) return facture.date_echeance
+  const depart = facture.date_emission || facture.date_envoi
+  return dateEcheance(depart, facture.delai_paiement)
 }

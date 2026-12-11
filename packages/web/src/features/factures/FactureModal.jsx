@@ -29,7 +29,10 @@ import {
   emissionBloquee,
   deriverLignes,
 } from '../../lib/factureLignes'
-import { TYPES, today, dateEcheance } from '../../lib/factureStatuts'
+import { TYPES, today, dateEcheance,
+  echeanceFacture,
+  delaiPaiement,
+} from '../../lib/factureStatuts'
 import {
   pctDepuisMontant,
   pctDepart,
@@ -284,24 +287,15 @@ export default function FactureModal({
         statut: form.statut,
         date_emission: form.date_emission || null,
         date_envoi: form.date_envoi || null,
-        delai_paiement: Number(form.delai_paiement) || 30,
-        date_echeance:
-          form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || null,
+        delai_paiement: delaiPaiement(form.delai_paiement),
+        // Depuis la refonte, l'echeance part de la date d'emission : plus
+        // aucun ecran ne saisit date_envoi, donc la calculer dessus rendait
+        // null et eteignait le suivi des retards.
+        date_echeance: echeanceFacture({ ...form, delai_paiement: delaiPaiement(form.delai_paiement) }) || null,
         date_reglement: form.date_reglement || null,
         bon_commande: form.bon_commande || null,
         notes: form.notes || null,
       }
-      // Le projet ne bouge que si la base le permet, et on le dit quand elle
-      // refuse : PostgREST rend zero ligne sans erreur dans ce cas.
-      const message = messageBonCommande(
-        await ecrireBonCommandeProjet(
-          supabase,
-          projectId,
-          form.bon_commande,
-          project?.bon_commande,
-        ),
-      )
-      if (message) notify.warn(message)
       await onSave(
         payload,
         facture?.id || idCree.current,
@@ -310,6 +304,23 @@ export default function FactureModal({
           idCree.current = nouvelId
         },
       )
+
+      // La facture D'ABORD : c'est elle qu'on vient enregistrer. Si son
+      // enregistrement echoue, on ne veut pas que le projet porte deja le
+      // nouveau bon de commande d'une facture qui n'existe pas.
+      //
+      // Le projet ne bouge ensuite que si la base le permet, et on le dit
+      // quand elle refuse : PostgREST rend zero ligne sans erreur dans ce cas.
+      const message = messageBonCommande(
+        await ecrireBonCommandeProjet(
+          supabase,
+          projectId,
+          form.bon_commande,
+          facture?.bon_commande,
+          project?.bon_commande,
+        ),
+      )
+      if (message) notify.warn(message)
     } catch (e) {
       // Sans ce catch, un echec laissait la modale ouverte et muette, et un
       // second clic sur une creation refaisait une facture : l'insert, lui,
@@ -479,8 +490,7 @@ export default function FactureModal({
                 delai_paiement: form.delai_paiement,
                 // Meme calcul qu'a l'enregistrement : l'echeance saisie, sinon
                 // celle qu'on deduit de la date d'envoi et du delai.
-                date_echeance:
-                  form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || '',
+                date_echeance: echeanceFacture(form) || '',
               }}
             />
           </ChampsFacture>

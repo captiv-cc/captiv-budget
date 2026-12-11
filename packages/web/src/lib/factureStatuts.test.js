@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { isLate, fmtDate, sortKey, statutMeta, typeMeta, dateEcheance, TYPES } from './factureStatuts'
+import {
+  isLate,
+  fmtDate,
+  sortKey,
+  statutMeta,
+  typeMeta,
+  dateEcheance,
+  TYPES,
+  echeanceFacture,
+  delaiPaiement,
+} from './factureStatuts'
 
 describe('isLate', () => {
   it('ignore une facture réglée ou annulée', () => {
@@ -97,5 +107,65 @@ describe('les libelles des types', () => {
   it('sont raccourcis', () => {
     expect(TYPES.find((t) => t.key === 'acompte').label).toBe('Acompte')
     expect(TYPES.find((t) => t.key === 'solde').label).toBe('Solde')
+  })
+})
+
+describe('echeanceFacture', () => {
+  it('part de la date d emission', () => {
+    expect(
+      echeanceFacture({ date_emission: '2026-12-12', delai_paiement: 30 }),
+    ).toBe('2027-01-11')
+  })
+
+  it('retombe sur date_envoi pour les anciennes lignes', () => {
+    // date_envoi n'est plus saisi nulle part, mais la production en porte.
+    expect(echeanceFacture({ date_envoi: '2026-12-12', delai_paiement: 30 })).toBe('2027-01-11')
+  })
+
+  it('respecte une echeance posee a la main', () => {
+    expect(
+      echeanceFacture({ date_emission: '2026-12-12', delai_paiement: 30, date_echeance: '2027-03-01' }),
+    ).toBe('2027-03-01')
+  })
+
+  it('rend null quand il n y a pas de point de depart', () => {
+    expect(echeanceFacture({ delai_paiement: 30 })).toBeNull()
+    expect(echeanceFacture(null)).toBeNull()
+  })
+
+  it('traite un delai de zero comme le jour meme', () => {
+    expect(echeanceFacture({ date_emission: '2026-12-12', delai_paiement: 0 })).toBe('2026-12-12')
+  })
+})
+
+describe('delaiPaiement', () => {
+  it('garde un zero saisi', () => {
+    // Un paiement comptant est un delai de zero, pas un champ vide. Le
+    // reecrire a 30 change un delai negocie sans le dire.
+    expect(delaiPaiement(0)).toBe(0)
+    expect(delaiPaiement('0')).toBe(0)
+  })
+
+  it('retombe sur 30 quand rien n est saisi', () => {
+    expect(delaiPaiement('')).toBe(30)
+    expect(delaiPaiement(null)).toBe(30)
+    expect(delaiPaiement(undefined)).toBe(30)
+    expect(delaiPaiement('abc')).toBe(30)
+  })
+
+  it('garde les valeurs ordinaires', () => {
+    expect(delaiPaiement(45)).toBe(45)
+    expect(delaiPaiement('45')).toBe(45)
+  })
+})
+
+describe('isLate avec les nouvelles factures', () => {
+  it('voit le retard d une facture qui n a que sa date d emission', () => {
+    // Le defaut trouve en relecture : une facture emise depuis l'ecran 2 ou
+    // une prevision passee en emise n'a ni date_envoi ni date_echeance. Elle
+    // ne serait jamais comptee en retard.
+    expect(
+      isLate({ statut: 'emise', date_emission: '2020-01-01', delai_paiement: 30 }),
+    ).toBe(true)
   })
 })

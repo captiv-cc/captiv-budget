@@ -18,10 +18,25 @@
  *   'ecrit'    le projet a ete mis a jour
  *   'refuse'   la base a refuse, en silence ou non
  */
-export async function ecrireBonCommandeProjet(client, projectId, bonCommande, ancien) {
+export async function ecrireBonCommandeProjet(
+  client,
+  projectId,
+  bonCommande,
+  bcFactureInitial,
+  bcProjet,
+) {
   const valeur = bonCommande || null
   if (!projectId) return 'inchange'
-  if ((ancien || null) === valeur) return 'inchange'
+
+  // L'utilisateur n'a pas touche au champ : rien a propager. Sans ce garde,
+  // ouvrir une facture juste pour coller son numero Qonto repoussait au
+  // projet le BC que cette facture portait depuis la reprise de migration,
+  // ecrasant en silence celui que le projet avait depuis.
+  if ((bcFactureInitial || null) === valeur) return 'inchange'
+
+  // Le projet porte deja la valeur : l'ecrire ne changerait rien, et un
+  // refus de la base ferait apparaitre un message pour une non-action.
+  if ((bcProjet || null) === valeur) return 'inchange'
 
   const { data, error } = await client
     .from('projects')

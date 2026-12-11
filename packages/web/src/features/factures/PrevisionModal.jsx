@@ -34,6 +34,7 @@ import {
   montantDepuisPct,
 } from '../../lib/planFacturation'
 import { montantFactureValide } from './clientNouveau'
+import { payloadPrevision } from './previsionPayload'
 import { ecrireBonCommandeProjet, messageBonCommande } from './bonCommandeProjet'
 import { supabase } from '../../lib/supabase'
 import { notify } from '../../lib/notify'
@@ -160,36 +161,39 @@ export default function PrevisionModal({
     setSaving(true)
     setErreur('')
     try {
-      // La facture d'abord : c'est elle qu'on vient enregistrer. Le projet
-      // ensuite, et seulement s'il a le droit de bouger.
-      const verdict = await ecrireBonCommandeProjet(
-        supabase,
-        projectId,
-        bonCommande,
-        project?.bon_commande,
-      )
-      // La modale se ferme sur un enregistrement reussi : un message pose
-      // dans son pied n'aurait pas le temps d'etre lu. Il passe donc par une
-      // notification, qui survit a la fermeture.
-      const message = messageBonCommande(verdict)
-      if (message) notify.warn(message)
       await onSave(
-        {
-          project_id: projectId,
-          lot_id: lotId || null,
-          devis_id: lotId ? refDevisByLot[lotId]?.id || null : null,
-          type,
-          montant_ht: Number(montantHT) || 0,
-          statut: 'planifiee',
-          date_emission: prevueLe || null,
-          bon_commande: bonCommande || null,
-          // Ni montres ni demandes : sans eux, deux autres ecrans mentent.
-          objet: objetFacture(project) || null,
-          tva_pct: Number(refDevis?.tva_rate) || 20,
-          delai_paiement: 30,
-        },
+        payloadPrevision(
+          {
+            projectId,
+            lotId,
+            devisId: refDevisByLot[lotId]?.id,
+            type,
+            montantHT,
+            prevueLe,
+            bonCommande,
+          },
+          { objet: objetFacture(project), tvaPct: refDevis?.tva_rate },
+          facture,
+        ),
         facture?.id || null,
       )
+
+      // La facture D'ABORD : si son enregistrement echoue, le projet ne doit
+      // pas porter le bon de commande d'une facture qui n'existe pas.
+      //
+      // Le refus passe par une notification et non par le pied de la modale :
+      // elle se ferme sur un enregistrement reussi, et le message n'aurait
+      // pas le temps d'etre lu.
+      const message = messageBonCommande(
+        await ecrireBonCommandeProjet(
+          supabase,
+          projectId,
+          bonCommande,
+          facture?.bon_commande,
+          project?.bon_commande,
+        ),
+      )
+      if (message) notify.warn(message)
     } catch (e) {
       console.error('[prevision:enregistrer]', e)
       setErreur(e?.message || "L'enregistrement a échoué. Rien n'a été modifié.")

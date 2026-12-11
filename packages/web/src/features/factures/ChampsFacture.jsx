@@ -22,7 +22,9 @@
  *   children     ce qui s'intercale avant les notes (lignes, copie Qonto)
  */
 import { fmtEur } from '../../lib/cotisations'
-import { dateEcheance, fmtDate, today } from '../../lib/factureStatuts'
+import { dateEcheance, fmtDate, today,
+  echeanceFacture,
+} from '../../lib/factureStatuts'
 
 const CHAMP = {
   minHeight: 44,
@@ -44,10 +46,14 @@ export default function ChampsFacture({
 }) {
   const set = (champ) => (e) => onChange?.(champ, e.target.value)
 
-  // L'echeance part du jour de l'emission : celui du clic pour une facture
-  // qui n'est pas encore partie, sa date d'emission pour une qui l'est.
-  const depart = form.date_emission || today()
-  const echeance = dateEcheance(depart, form.delai_paiement)
+  // Une seule source pour l'echeance, celle que la base enregistrera. Les
+  // deux divergeaient : l'ecran partait de date_emission, le payload de
+  // date_envoi, qui ne se saisit plus nulle part.
+  const echeance = echeanceFacture({
+    date_emission: form.date_emission || today(),
+    date_echeance: form.date_echeance,
+    delai_paiement: form.delai_paiement,
+  })
 
   return (
     <>
