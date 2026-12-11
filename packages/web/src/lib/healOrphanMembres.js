@@ -54,7 +54,7 @@ export async function healOrphanMembres(projectId) {
   const devisByLot = groupDevisByLot(lots, devisList)
   const refDevisByLot = {} // lotId → devis
   for (const lot of lots) {
-    const ref = pickRefDevis(devisByLot[lot.id])
+    const ref = pickRefDevis(devisByLot[lot.id], lot)
     if (ref) refDevisByLot[lot.id] = ref
   }
   const refDevisIds = Object.values(refDevisByLot).map((d) => d.id)

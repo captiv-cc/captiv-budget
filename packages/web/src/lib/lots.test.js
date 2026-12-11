@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { formatNumeroDevis } from './lots'
+import { formatNumeroDevis, pickRefDevis, devisAccepteApresFigeage } from './lots'
+
+const v1 = { id: 'a', version_number: 1, status: 'accepte' }
+const v2 = { id: 'b', version_number: 2, status: 'accepte' }
 
 describe('formatNumeroDevis', () => {
   it('suffixe le numéro du lot par la version du devis, sur deux chiffres', () => {
@@ -14,5 +17,42 @@ describe('formatNumeroDevis', () => {
 
   it('traite une version absente comme la version 1', () => {
     expect(formatNumeroDevis({ numero: 'DE202601-012' }, {})).toBe('DE202601-012-V01')
+  })
+})
+
+describe('pickRefDevis avec figeage', () => {
+  it('rend le devis figé quand le lot en porte un', () => {
+    expect(pickRefDevis([v1, v2], { budget_fige_devis_id: 'a' })).toBe(v1)
+  })
+
+  it("garde le comportement actuel quand le lot n'est pas figé", () => {
+    expect(pickRefDevis([v1, v2], { budget_fige_devis_id: null })).toBe(v2)
+  })
+
+  it('garde le comportement actuel sans second argument', () => {
+    expect(pickRefDevis([v1, v2])).toBe(v2)
+  })
+
+  it('retombe sur le comportement actuel si le devis figé a disparu', () => {
+    expect(pickRefDevis([v1, v2], { budget_fige_devis_id: 'zzz' })).toBe(v2)
+  })
+})
+
+describe('devisAccepteApresFigeage', () => {
+  it('signale une version acceptée plus récente que celle figée', () => {
+    expect(devisAccepteApresFigeage([v1, v2], { budget_fige_devis_id: 'a' })).toBe(v2)
+  })
+
+  it('rend null quand la version figée est la plus récente acceptée', () => {
+    expect(devisAccepteApresFigeage([v1, v2], { budget_fige_devis_id: 'b' })).toBe(null)
+  })
+
+  it("rend null quand le lot n'est pas figé", () => {
+    expect(devisAccepteApresFigeage([v1, v2], { budget_fige_devis_id: null })).toBe(null)
+  })
+
+  it('ignore une version plus récente qui n\'est pas acceptée', () => {
+    const brouillon = { id: 'c', version_number: 3, status: 'brouillon' }
+    expect(devisAccepteApresFigeage([v1, v2, brouillon], { budget_fige_devis_id: 'b' })).toBe(null)
   })
 })

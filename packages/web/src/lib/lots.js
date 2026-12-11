@@ -60,13 +60,39 @@ export function computeLotStatus(lot, lotDevis = []) {
 
 // ─── Sélection du devis de référence d'un lot ────────────────────────────────
 // Le refDevis = celui qui sert de base pour budget/factures/équipe.
-// Règle : dernier devis accepté (version la plus haute parmi ceux acceptés),
-//         sinon version la plus haute toutes statuts confondus.
-export function pickRefDevis(lotDevis = []) {
+// Règle : le devis sur lequel le budget du lot est figé s'il y en a un, sinon
+//         le dernier devis accepté (version la plus haute parmi les acceptés),
+//         sinon la version la plus haute toutes statuts confondus.
+// Le figeage l'emporte : sans lui, accepter une V3 déplacerait le budget sous
+// les pieds du suivi, et tant que rien n'est accepté le prévisionnel suivrait
+// un brouillon en cours d'écriture.
+export function pickRefDevis(lotDevis = [], lot = null) {
   if (!lotDevis.length) return null
+  const fige = lot?.budget_fige_devis_id
+    ? lotDevis.find((d) => d.id === lot.budget_fige_devis_id)
+    : null
+  if (fige) return fige
   const acceptes = lotDevis.filter((d) => d.status === 'accepte')
   const pool = acceptes.length ? acceptes : lotDevis
   return pool.reduce((a, b) => ((b.version_number || 0) > (a.version_number || 0) ? b : a))
+}
+
+// Le devis accepté plus récent que celui sur lequel le budget est figé, s'il
+// existe. C'est ce qui déclenche la bannière proposant de déplacer le budget :
+// le client accepte depuis la page publique, donc le déplacement se confirme
+// après coup, dans le Desk.
+export function devisAccepteApresFigeage(lotDevis = [], lot = null) {
+  const figeId = lot?.budget_fige_devis_id
+  if (!figeId) return null
+  const fige = lotDevis.find((d) => d.id === figeId)
+  if (!fige) return null
+  const plusRecents = lotDevis.filter(
+    (d) => d.status === 'accepte' && (d.version_number || 0) > (fige.version_number || 0),
+  )
+  if (!plusRecents.length) return null
+  return plusRecents.reduce((a, b) =>
+    (b.version_number || 0) > (a.version_number || 0) ? b : a,
+  )
 }
 
 // ─── Groupage des devis par lot ──────────────────────────────────────────────

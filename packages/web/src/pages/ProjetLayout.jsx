@@ -394,7 +394,7 @@ export default function ProjetLayout() {
   const refDevisByLot = useMemo(() => {
     const map = {}
     for (const lot of lots) {
-      const ref = pickRefDevis(devisByLot[lot.id])
+      const ref = pickRefDevis(devisByLot[lot.id], lot)
       if (ref) map[lot.id] = ref
     }
     return map
