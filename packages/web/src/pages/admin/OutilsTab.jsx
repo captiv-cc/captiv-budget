@@ -26,7 +26,7 @@ import { Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { notify } from '../../lib/notify'
-import { SOCLE, basculer } from '../../lib/outils'
+import { SOCLE, basculer, actionPrereglage } from '../../lib/outils'
 import { TYPES_PROJET } from '../../lib/typesProjet'
 import { ALL_TABS } from '../ProjetLayout'
 import { GROUPS } from '../../components/ProjectSideNav'
@@ -83,8 +83,9 @@ export default function OutilsTab() {
     const apres = basculer(cle, avant, toutesLesCles).filter((c) => !SOCLE.includes(c))
     setEnCours(type)
     try {
-      if (apres.length === 0) {
-        // Liste vide : on supprime la ligne.
+      if (actionPrereglage(apres, toutesLesCles) === 'supprimer') {
+        // Liste vide ou complète : on supprime la ligne (pas de préréglage =
+        // tout afficher), jamais de liste complète figée.
         if (avant != null) {
           const { data, error } = await supabase
             .from('org_outils_prereglages')

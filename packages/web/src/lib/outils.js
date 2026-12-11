@@ -69,7 +69,8 @@ export function unionPrereglages(typesProjet, prereglages) {
     const p = (prereglages || []).find((x) => x.type_projet === type)
     if (!p) continue
     trouve = true
-    for (const c of p.outils || []) union.add(c)
+    // Le socle n'est jamais stocké : une ligne héritée qui le contient est filtrée.
+    for (const c of p.outils || []) if (!SOCLE.includes(c)) union.add(c)
   }
   return trouve ? [...union] : null
 }
@@ -107,6 +108,21 @@ export function basculer(cle, outilsActifs, toutesLesCles) {
 export function estComplet(liste, toutesLesCles) {
   if (liste == null) return false
   return toutesLesCles.filter((c) => !SOCLE.includes(c)).every((c) => liste.includes(c))
+}
+
+/**
+ * Que faire d'une liste de préréglage qu'on s'apprête à écrire ?
+ * - 'supprimer' : liste vide ou complète. Pas de ligne = « tout afficher » ;
+ *   écrire une liste complète figerait le catalogue pour tous les projets
+ *   futurs du type.
+ * - 'ecrire'    : sélection partielle, à enregistrer.
+ * @param {string[]} liste
+ * @param {string[]} toutesLesCles
+ * @returns {'supprimer' | 'ecrire'}
+ */
+export function actionPrereglage(liste, toutesLesCles) {
+  if (liste.length === 0 || estComplet(liste, toutesLesCles)) return 'supprimer'
+  return 'ecrire'
 }
 
 /**

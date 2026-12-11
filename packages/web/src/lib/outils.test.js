@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { estAffiche, filtrerOnglets, unionPrereglages, basculer, estComplet, appliquerPrereglage } from './outils'
+import { estAffiche, filtrerOnglets, unionPrereglages, basculer, estComplet, actionPrereglage, appliquerPrereglage } from './outils'
 
 describe('estAffiche', () => {
   it('null affiche tout', () => {
@@ -35,12 +35,12 @@ describe('filtrerOnglets', () => {
 
 describe('unionPrereglages', () => {
   const pre = [
-    { type_projet: 'Événement', outils: ['projet', 'deroule'] },
-    { type_projet: 'Captation', outils: ['projet', 'musiques'] },
+    { type_projet: 'Événement', outils: ['devis', 'deroule'] },
+    { type_projet: 'Captation', outils: ['devis', 'musiques'] },
   ]
   it('réunit les listes de plusieurs types, sans doublon', () => {
     expect(unionPrereglages(['Événement', 'Captation'], pre).sort())
-      .toEqual(['deroule', 'musiques', 'projet'])
+      .toEqual(['deroule', 'devis', 'musiques'].sort())
   })
   it('sans type, pas de préréglage', () => {
     expect(unionPrereglages(null, pre)).toBeNull()
@@ -51,7 +51,7 @@ describe('unionPrereglages', () => {
   })
   it('un type connu et un type sans réglage donnent la liste du premier', () => {
     expect(unionPrereglages(['Événement', 'Fiction'], pre).sort())
-      .toEqual(['deroule', 'projet'])
+      .toEqual(['deroule', 'devis'].sort())
   })
 })
 
@@ -100,6 +100,24 @@ describe('estComplet', () => {
   })
 })
 
+describe('actionPrereglage', () => {
+  const toutes = ['projet', 'devis', 'musiques', 'access']
+  it('décocher puis recocher depuis « aucun préréglage » supprime la ligne', () => {
+    const decoche = basculer('musiques', null, toutes)
+    expect(actionPrereglage(decoche, toutes)).toBe('ecrire')
+    expect(actionPrereglage(basculer('musiques', decoche, toutes), toutes)).toBe('supprimer')
+  })
+  it('une liste vide supprime la ligne', () => {
+    expect(actionPrereglage([], toutes)).toBe('supprimer')
+  })
+})
+
+describe('unionPrereglages et socle', () => {
+  it('filtre le socle d’une ligne héritée', () => {
+    expect(unionPrereglages(['A'], [{ type_projet: 'A', outils: ['projet', 'devis', 'access'] }])).toEqual(['devis'])
+  })
+})
+
 // Client simulé : lecture des préréglages puis update().eq().select().
 function faux({ lecture, ecriture, leve } = {}) {
   const update = vi.fn()
@@ -121,7 +139,7 @@ function faux({ lecture, ecriture, leve } = {}) {
 }
 
 describe('appliquerPrereglage', () => {
-  const prereglages = [{ type_projet: 'Événement', outils: ['projet', 'access', 'devis'] }]
+  const prereglages = [{ type_projet: 'Événement', outils: ['devis'] }]
 
   it('écrit l’union et renvoie ok', async () => {
     const { client, update } = faux({
@@ -129,7 +147,7 @@ describe('appliquerPrereglage', () => {
       ecriture: { data: [{ id: 'p1' }], error: null },
     })
     expect(await appliquerPrereglage(client, 'o1', 'p1', ['Événement'])).toBe('ok')
-    expect(update).toHaveBeenCalledWith({ outils_actifs: ['projet', 'access', 'devis'] })
+    expect(update).toHaveBeenCalledWith({ outils_actifs: ['devis'] })
   })
   it('aucun préréglage correspondant : rien n’est écrit', async () => {
     const { client, update } = faux({ lecture: { data: prereglages, error: null } })
