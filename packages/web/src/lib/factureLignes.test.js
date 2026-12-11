@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { lignesDepuisDevis, ecartLignes, ligneAcompte, exigeEgaliteDevis, baseEgalite } from './factureLignes'
+import { lignesDepuisDevis, ecartLignes, ligneAcompte, exigeEgaliteDevis, baseEgalite, emissionBloquee } from './factureLignes'
 import { titreTropLong } from './qontoFormat'
 import { calcSynthese, TAUX_DEFAUT } from './cotisations'
 import { applyCategoryDansMarge } from './devisLines'
@@ -171,5 +171,53 @@ describe('corrections de la relecture de branche', () => {
     ]
     const out = lignesDepuisDevis(cats, lines, { tva_rate: 20 }, { totalHTFinal: 300 })
     expect(out[0].description).toBe('Realisateur\nIngenieur du son\nCadreur')
+  })
+})
+
+describe('ameliorations demandees par Hugo le 11/12/2026', () => {
+  it('regroupe les postes de meme libelle dans la description', () => {
+    // Deux cadreurs sont deux personnes, mais « Cadreur / Cadreur » se lit
+    // comme une faute de frappe sur la facture du client.
+    const cats = [{ id: 'c1', name: 'Production', sort_order: 0 }]
+    const l = (id, produit, sort) => ({
+      id, category_id: 'c1', use_line: true, sort_order: sort,
+      produit, quantite: 1, unit_price: 500,
+    })
+    const out = lignesDepuisDevis(
+      cats,
+      [l('a', 'Cadreur', 0), l('b', 'Cadreur', 1), l('c', 'Réalisateur', 2)],
+      { tva_rate: 20 },
+      { totalHTFinal: 1500 },
+    )
+    expect(out[0].description).toBe('Cadreur ×2\nRéalisateur')
+  })
+
+  it('ne touche pas une description sans doublon', () => {
+    const cats = [{ id: 'c1', name: 'Production', sort_order: 0 }]
+    const out = lignesDepuisDevis(
+      cats,
+      [{ id: 'a', category_id: 'c1', use_line: true, sort_order: 0, produit: 'Cadreur', quantite: 1, unit_price: 500 }],
+      { tva_rate: 20 },
+      { totalHTFinal: 500 },
+    )
+    expect(out[0].description).toBe('Cadreur')
+  })
+
+  it('refuse l emission quand les lignes ne tombent pas juste', () => {
+    expect(emissionBloquee('emise', [{ prix_ht: 90 }], 100)).toBe(true)
+    expect(emissionBloquee('reglee', [{ prix_ht: 90 }], 100)).toBe(true)
+  })
+
+  it('laisse emettre une facture juste, ou sans ligne du tout', () => {
+    expect(emissionBloquee('emise', [{ prix_ht: 100 }], 100)).toBe(false)
+    // Les factures d'avant cette etape n'ont aucune ligne : les bloquer
+    // rendrait leur statut inchangeable.
+    expect(emissionBloquee('emise', [], 100)).toBe(false)
+    expect(emissionBloquee('emise', [{ prix_ht: 90 }], null)).toBe(false)
+  })
+
+  it('ne bloque ni une facture planifiee ni une annulee', () => {
+    expect(emissionBloquee('planifiee', [{ prix_ht: 90 }], 100)).toBe(false)
+    expect(emissionBloquee('annulee', [{ prix_ht: 90 }], 100)).toBe(false)
   })
 })

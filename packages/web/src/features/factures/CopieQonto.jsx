@@ -20,7 +20,7 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { fmtEur } from '../../lib/cotisations'
-import { champsQonto, titreTropLong, TITRE_MAX } from '../../lib/qontoFormat'
+import { champsQonto, champsEnteteQonto, titreTropLong, TITRE_MAX } from '../../lib/qontoFormat'
 
 // Dans l'ordre de l'ecran Qonto.
 const CHAMPS = [
@@ -60,7 +60,14 @@ function Champ({ label, valeur, contexte = '', inerte = false, copiee = false, o
   )
 }
 
-export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le devis', objet = '' }) {
+// L'en-tete, dans l'ordre ou Qonto le demande.
+const ENTETE = [
+  { cle: 'objet', label: 'Objet' },
+  { cle: 'delai', label: 'Délai (j)' },
+  { cle: 'echeance', label: 'Échéance' },
+]
+
+export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le devis', entete = null }) {
   const [copie, setCopie] = useState('')
   const bloque = ecart !== 0
 
@@ -77,6 +84,8 @@ export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le dev
   }
 
   if (!lignes.length) return null
+
+  const champsEntete = entete ? champsEnteteQonto(entete) : null
 
 
   return (
@@ -100,17 +109,20 @@ export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le dev
       </div>
 
       <div className="px-4 pb-3 space-y-3">
-        {objet && (
+        {champsEntete && ENTETE.some(({ cle }) => champsEntete[cle]) && (
           <div className="rounded-lg p-2 space-y-1" style={{ border: '1px solid var(--brd-sub)' }}>
             <p className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--txt-3)' }}>
               En-tête de la facture
             </p>
-            <Champ
-              label="Objet"
-              valeur={objet}
-              copiee={copie === 'facture-objet'}
-              onCopier={() => copier('facture-objet', objet)}
-            />
+            {ENTETE.filter(({ cle }) => champsEntete[cle]).map(({ cle, label }) => (
+              <Champ
+                key={cle}
+                label={label}
+                valeur={champsEntete[cle]}
+                copiee={copie === `entete-${cle}`}
+                onCopier={() => copier(`entete-${cle}`, champsEntete[cle])}
+              />
+            ))}
           </div>
         )}
         {lignes.map((ligne, i) => {

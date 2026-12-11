@@ -20,7 +20,7 @@ import LotScopeSelector from '../../components/LotScopeSelector'
 import LignesFacture from '../../features/factures/LignesFacture'
 import CopieQonto from '../../features/factures/CopieQonto'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
-import { ecartLignes, baseEgalite } from '../../lib/factureLignes'
+import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
 import {
   pctFacture,
   resteARepartir,
@@ -848,6 +848,10 @@ function FactureModal({
   // rien a l'ecran.
   const base = baseEgalite({ type: form.type, montant_ht: montantHT }, refSynth)
   const ecart = base === null ? 0 : ecartLignes(lignes, base)
+  // Bloquer la copie vers Qonto sans bloquer l'emission laissait le
+  // garde-fou a mi-chemin : on pouvait marquer emise une facture dont les
+  // lignes se contredisent.
+  const emissionRefusee = emissionBloquee(form.statut, lignes, base)
 
   const quickPcts = [
     { label: `${acomptePctDevis}%`, val: acomptePctDevis, hint: 'acompte devis' },
@@ -1340,7 +1344,14 @@ function FactureModal({
             lignes={lignes}
             ecart={ecart}
             reference={form.type === 'globale' ? 'le devis' : 'la facture'}
-            objet={form.objet || ''}
+            entete={{
+              objet: form.objet || '',
+              delai_paiement: form.delai_paiement,
+              // Meme calcul qu'a l'enregistrement : l'echeance saisie, sinon
+              // celle qu'on deduit de la date d'envoi et du delai.
+              date_echeance:
+                form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || '',
+            }}
           />
 
           <label className="block">
@@ -1380,20 +1391,26 @@ function FactureModal({
               {erreur}
             </p>
           )}
-          {!erreur && plan.depasse && (
+          {!erreur && emissionRefusee && (
+            <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
+              Les lignes ne tombent pas juste : cette facture ne peut pas passer en
+              « {form.statut === 'reglee' ? 'Réglée' : 'Émise'} ».
+            </p>
+          )}
+          {!erreur && !emissionRefusee && plan.depasse && (
             <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
               Les factures de ce lot totaliseraient {plan.pctTotal} % du devis.
               {!bloque && ' Celle-ci n\u2019y change rien.'}
             </p>
           )}
-          {!erreur && !plan.depasse && devisHT > 0 && (
+          {!erreur && !emissionRefusee && !plan.depasse && devisHT > 0 && (
             <p className="text-xs mr-auto" style={{ color: 'var(--txt-3)' }}>
               Reste à répartir sur ce lot : {plan.pctReste} %
             </p>
           )}
           <button
             onClick={handleSave}
-            disabled={saving || !form.montant_ht || bloque}
+            disabled={saving || !form.montant_ht || bloque || emissionRefusee}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-50"
             style={{ background: 'var(--blue-solid)' }}
           >
@@ -1514,6 +1531,8 @@ export default function FacturesTab() {
   const [modal, setModal] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
+  // Refus de changement de statut depuis la pastille de la liste : { id, message }.
+  const [blocageStatut, setBlocageStatut] = useState(null)
   const [statutFilter, setStatutFilter] = useState(null)
   // Scope unifié (identique au Dashboard / Budget Réel) :
   //   '__all__' = Agrégé (tous lots + orphelins)
@@ -1675,12 +1694,42 @@ export default function FacturesTab() {
   }
 
   async function handleChangeStatut(id, statut) {
+    // La pastille de la liste change le statut sans passer par la modale :
+    // sans ce controle, elle offrait le contournement exact du garde-fou que
+    // la modale pose. Les lignes ne sont pas en memoire ici, on va les lire.
+    if (statut === 'emise' || statut === 'reglee') {
+      const f = factures.find((x) => x.id === id)
+      const refus = await verifierLignes(f, statut)
+      if (refus) {
+        setBlocageStatut({ id, message: refus })
+        return
+      }
+    }
+    setBlocageStatut(null)
     const extra = statut === 'reglee' ? { date_reglement: today() } : {}
-    await supabase
+    const { error } = await supabase
       .from('factures')
       .update({ statut, ...extra })
       .eq('id', id)
+    if (error) {
+      setBlocageStatut({ id, message: error.message })
+      return
+    }
     setFactures((prev) => prev.map((f) => (f.id === id ? { ...f, statut, ...extra } : f)))
+  }
+
+  /** Rend un message si les lignes de la facture interdisent ce statut. */
+  async function verifierLignes(facture, statut) {
+    if (!facture) return ''
+    const lignes = await chargerLignes(facture.id).catch(() => null)
+    if (lignes === null) return "Les lignes n'ont pas pu être lues."
+    const synthese = facture.lot_id ? refSynthByLot[facture.lot_id] : null
+    const base = baseEgalite(facture, synthese)
+    if (!emissionBloquee(statut, lignes, base)) return ''
+    const ecart = ecartLignes(lignes, base)
+    return `Les lignes totalisent ${fmtEur(Math.abs(ecart))} de ${
+      ecart < 0 ? 'moins' : 'plus'
+    } que ${facture.type === 'globale' ? 'le devis' : 'la facture'}.`
   }
 
   async function handleDelete(id) {
@@ -1979,6 +2028,24 @@ export default function FacturesTab() {
           <span />
         </div>
 
+        {blocageStatut && (
+          <div
+            className="mx-4 mt-3 rounded-lg px-3 py-2 text-xs flex items-start gap-2"
+            style={{ background: 'var(--red-bg)', color: 'var(--red)' }}
+          >
+            <span className="flex-1">
+              Statut inchangé. {blocageStatut.message} Ouvre la facture pour corriger ses lignes.
+            </span>
+            <button
+              type="button"
+              onClick={() => setBlocageStatut(null)}
+              className="shrink-0 underline"
+              style={{ color: 'var(--red)' }}
+            >
+              Fermer
+            </button>
+          </div>
+        )}
         {loading ? (
           <div
             className="flex items-center justify-center py-16 gap-2"

@@ -12,7 +12,7 @@
  *     montant est celui de la facture. Pas de bandeau : la somme des lignes
  *     n'a aucune raison d'egaler le devis.
  */
-import { useState } from 'react'
+import { useState, useRef, useLayoutEffect } from 'react'
 import { Plus, Trash2, Wand2 } from 'lucide-react'
 import EtatVide from '../../components/ui/EtatVide'
 import { fmtEur } from '../../lib/cotisations'
@@ -30,6 +30,35 @@ const CHAMP = {
   background: 'var(--bg-elev)',
   border: '1px solid var(--brd)',
   color: 'var(--txt)',
+}
+
+/**
+ * Description qui epouse son contenu.
+ *
+ * `rows` compte les retours a la ligne, pas les lignes repliees par la
+ * largeur : un bloc « Moyens techniques » de cinq postes aux libelles longs
+ * tenait sur cinq rows mais en occupait dix a l'ecran, donc un ascenseur
+ * dans une zone de deux lignes. On mesure le contenu rendu.
+ */
+function ChampDescription({ valeur, onChange, lectureSeule }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(220, el.scrollHeight)}px`
+  }, [valeur])
+  return (
+    <textarea
+      ref={ref}
+      value={valeur || ''}
+      onChange={onChange}
+      disabled={lectureSeule}
+      rows={1}
+      className="w-full rounded-lg px-2 py-1.5 text-xs outline-none resize-y overflow-y-auto"
+      style={CHAMP}
+    />
+  )
 }
 
 const LIGNE_VIDE = {
@@ -201,13 +230,10 @@ export default function LignesFacture({
                       </span>
                     </td>
                     <td className="px-2 py-1 align-top">
-                      <textarea
-                        value={l.description || ''}
+                      <ChampDescription
+                        valeur={l.description}
                         onChange={(e) => majLigne(i, 'description', e.target.value)}
-                        disabled={lectureSeule}
-                        rows={Math.min(6, String(l.description || '').split('\n').length || 1)}
-                        className="w-full rounded-lg px-2 py-1.5 text-xs outline-none resize-y"
-                        style={CHAMP}
+                        lectureSeule={lectureSeule}
                       />
                     </td>
                     <td className="px-2 py-1 align-top">

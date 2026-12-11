@@ -50,3 +50,30 @@ export function champsQonto(ligne) {
     tva: sansZerosInutiles(tvaPct / 100, 6),
   }
 }
+
+/**
+ * Date au format francais, pour un champ qu'on recopie dans Qonto dont
+ * l'interface est en francais. Une date deja ecrite ainsi passe telle quelle,
+ * les dates de `factures` etant tantot ISO, tantot deja converties.
+ *
+ * ⚠️ Non verifie contre Qonto : la spec fixe le point decimal des montants,
+ * pas le format des dates.
+ */
+function dateFr(v) {
+  const brut = String(v ?? '').trim()
+  if (!brut) return ''
+  const iso = brut.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : brut
+}
+
+/**
+ * Les champs de l'en-tete d'une facture, ceux qu'on saisit dans Qonto avant
+ * d'ouvrir la premiere ligne.
+ */
+export function champsEnteteQonto(facture) {
+  return {
+    objet: String(facture?.objet ?? ''),
+    delai: facture?.delai_paiement ? String(Number(facture.delai_paiement) || '') : '',
+    echeance: dateFr(facture?.date_echeance),
+  }
+}

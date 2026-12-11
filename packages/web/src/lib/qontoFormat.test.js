@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { champsQonto, titreTropLong, TITRE_MAX } from './qontoFormat'
+import { champsQonto, titreTropLong, TITRE_MAX, champsEnteteQonto } from './qontoFormat'
 
 describe('champsQonto', () => {
   it('rend les montants en decimal a point, deux decimales', () => {
@@ -39,5 +39,30 @@ describe('titreTropLong', () => {
 
   it('compte les caracteres accentues pour un', () => {
     expect(titreTropLong('É'.repeat(40))).toBe(false)
+  })
+})
+
+describe('champsEnteteQonto', () => {
+  it('rend l objet, le delai et l echeance au format francais', () => {
+    expect(
+      champsEnteteQonto({
+        objet: 'PROJET TEST-001 : Festival de test',
+        delai_paiement: 30,
+        date_echeance: '2026-12-31',
+      }),
+    ).toEqual({
+      objet: 'PROJET TEST-001 : Festival de test',
+      delai: '30',
+      echeance: '31/12/2026',
+    })
+  })
+
+  it('ne fabrique rien quand les champs manquent', () => {
+    expect(champsEnteteQonto({})).toEqual({ objet: '', delai: '', echeance: '' })
+    expect(champsEnteteQonto(null)).toEqual({ objet: '', delai: '', echeance: '' })
+  })
+
+  it('laisse passer une date deja au format francais sans la retourner', () => {
+    expect(champsEnteteQonto({ date_echeance: '31/12/2026' }).echeance).toBe('31/12/2026')
   })
 })

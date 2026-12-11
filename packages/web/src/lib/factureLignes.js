@@ -35,6 +35,22 @@ const montantLigne = (l) => {
 const eur = (n) =>
   `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
 
+/**
+ * Replie les libelles identiques en « Libelle xN », dans l'ordre de leur
+ * premiere apparition. Deux cadreurs sont bien deux personnes, mais
+ * « Cadreur / Cadreur » dans la description d'une facture se lit comme une
+ * faute de frappe cote client.
+ */
+function grouperLibelles(libelles) {
+  const compte = new Map()
+  for (const brut of libelles) {
+    const l = String(brut || '').trim()
+    if (!l) continue
+    compte.set(l, (compte.get(l) || 0) + 1)
+  }
+  return [...compte].map(([l, n]) => (n > 1 ? `${l} \u00d7${n}` : l))
+}
+
 /** Libelle de la ligne unique, par type de facture. */
 const LIBELLE_TYPE = {
   acompte: 'Acompte',
@@ -76,10 +92,9 @@ export function lignesDepuisDevis(categories, lines, devis, synthese) {
       if (!siennes.length) return null
       return {
         titre: getBlocInfo(cat.name).label || cat.name,
-        description: siennes
-          .map((l) => l.produit || l.description || l.ref || '')
-          .filter(Boolean)
-          .join('\n'),
+        description: grouperLibelles(
+          siennes.map((l) => l.produit || l.description || l.ref || ''),
+        ).join('\n'),
         quantite: 1,
         unite: 'F',
         prix_ht: round2(
@@ -176,4 +191,20 @@ export function baseEgalite(facture, synthese) {
     return Number.isFinite(total) ? total : null
   }
   return Number(facture.montant_ht) || 0
+}
+
+/**
+ * Faut-il refuser de passer la facture en « emise » ou « reglee » ?
+ *
+ * Oui des que ses lignes existent et ne tombent pas juste : l'ecart bloquait
+ * deja la copie vers Qonto, mais rien n'empechait de marquer emise une
+ * facture dont les lignes se contredisent, ce qui laissait le garde-fou a
+ * mi-chemin. Une facture SANS ligne n'est pas bloquee : toutes celles
+ * d'avant cette etape en sont depourvues.
+ */
+export function emissionBloquee(statut, lignes, base) {
+  if (statut !== 'emise' && statut !== 'reglee') return false
+  if (!lignes?.length) return false
+  if (base === null || base === undefined) return false
+  return ecartLignes(lignes, base) !== 0
 }
