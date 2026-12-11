@@ -1026,8 +1026,10 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
     display: none;
   }
 }
-/* Tablette tactile : cibles de 44 px, le rail s'affiche dès 640 px. */
-@media (pointer: coarse) {
+/* Cibles de 44 px sur téléphone, comme la règle de la maison. Sans plafond,
+   une tablette tactile en paysage (768 px de haut) pousserait le pied du rail
+   hors de l'écran. Le rail s'affiche dès 640 px. */
+@media (pointer: coarse) and (max-width: 768px) {
   .rail-item {
     min-height: 44px;
   }

@@ -17,7 +17,7 @@ import toast from 'react-hot-toast'
 import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { confirm } from '../../lib/confirm'
-import { SOCLE, basculer } from '../../lib/outils'
+import { SOCLE, basculer, estComplet } from '../../lib/outils'
 import { ALL_TABS } from '../../pages/ProjetLayout'
 import { GROUPS } from '../../components/ProjectSideNav'
 
@@ -27,6 +27,9 @@ function memeEnsemble(a, b) {
   return a.length === b.length && a.every((c) => b.includes(c))
 }
 
+// ALL_TABS et GROUPS ne se lisent que pendant le rendu, jamais au niveau du
+// module : le cycle d'imports ProjetLayout -> ProjectSideNav -> OutilsProjet
+// -> ProjetLayout les rendrait `undefined`.
 export default function OutilsProjet({ projectId, outilsActifs, onChange, onClose }) {
   const toutesLesCles = useMemo(() => ALL_TABS.map((t) => t.key), [])
   // Copie de travail : écrite en base à la fermeture seulement.
@@ -68,10 +71,15 @@ export default function OutilsProjet({ projectId, outilsActifs, onChange, onClos
     fermeture.current = true
     // Tout coché = « tout afficher » : on revient à null pour que les outils
     // ajoutés plus tard au Desk apparaissent sur ce projet.
-    const aEcrire = liste != null && toutesLesCles.every((c) => liste.includes(c)) ? null : liste
+    // Le socle est ignoré dans la comparaison : jamais stocké, toujours affiché.
+    const aEcrire = estComplet(liste, toutesLesCles) ? null : liste
     if (!memeEnsemble(aEcrire, depart.current)) {
       // .select('id') : un update refusé par la RLS renvoie error null et zéro
       // ligne ; une liste vide vaut donc échec.
+      // Si outils_actifs entre un jour dans projects_guard_admin_cols, ce
+      // trigger réécrit NEW := OLD et l'update renvoie quand même une ligne :
+      // la détection d'échec ci-dessous ne le verrait pas, le panneau
+      // annoncerait un enregistrement qui n'a pas eu lieu.
       const { data, error } = await supabase
         .from('projects')
         .update({ outils_actifs: aEcrire })

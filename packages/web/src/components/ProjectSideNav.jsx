@@ -11,12 +11,8 @@
  *   └─────────┴──────────────┴──────────────────────┘
  *
  * Les onglets sont rangés en groupes thématiques, séparés par un espace de
- * 16 px et sans intertitre (un filet en mode replié) :
- *   - APERÇU        (Projet)
- *   - COMMERCIAL    (Devis, Factures)
- *   - PRODUCTION    (Équipe, Planning, Production, Livrables, Matériel)
- *   - ANALYSE       (Budget réel, Dashboard)
- *   - ADMIN         (Accès)
+ * 16 px et sans intertitre (un filet en mode replié). Les groupes et leurs
+ * clés sont dans `GROUPS`, plus bas : c'est la seule liste qui fait foi.
  *
  * Un groupe dont tous les items sont filtrés (permissions) n'est pas rendu.
  *

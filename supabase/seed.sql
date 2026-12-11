@@ -435,4 +435,4 @@ UPDATE projects
 -- NULL (tout afficher), pour que la base locale montre les deux cas.
 INSERT INTO public.org_outils_prereglages (org_id, type_projet, outils)
 VALUES ('11111111-1111-1111-1111-111111111111', 'Événement',
-        ARRAY['projet', 'access', 'devis', 'equipe', 'logistique', 'deroule']);
+        ARRAY['devis', 'equipe', 'logistique', 'deroule']);

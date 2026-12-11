@@ -79,7 +79,7 @@ export function unionPrereglages(typesProjet, prereglages) {
  * du socle : la valeur reçue revient telle quelle.
  * - Le socle ne se décoche pas : `outilsActifs` revient INCHANGÉ (surtout pas
  *   null, qui voudrait dire « tout afficher » et viderait la liste du projet).
- * - Depuis null, décocher matérialise `toutesLesCles` moins la clé.
+ * - Depuis null, décocher matérialise `toutesLesCles` hors socle, moins la clé.
  * @param {string} cle
  * @param {string[] | null} outilsActifs
  * @param {string[]} toutesLesCles
@@ -87,9 +87,26 @@ export function unionPrereglages(typesProjet, prereglages) {
  */
 export function basculer(cle, outilsActifs, toutesLesCles) {
   if (SOCLE.includes(cle)) return outilsActifs
-  if (outilsActifs == null) return toutesLesCles.filter((c) => c !== cle)
+  // Le socle n'est jamais stocké : depuis null, on matérialise les clés hors
+  // socle moins celle qu'on décoche.
+  if (outilsActifs == null) return toutesLesCles.filter((c) => c !== cle && !SOCLE.includes(c))
   if (outilsActifs.includes(cle)) return outilsActifs.filter((c) => c !== cle)
   return [...outilsActifs, cle]
+}
+
+/**
+ * Une liste vaut-elle « tout coché » ? Le socle est ignoré : il est toujours
+ * affiché, donc une liste est complète quand chaque clé HORS socle y figure,
+ * qu'elle contienne ou non le socle (listes écrites avant la règle « le socle
+ * n'est jamais stocké »). Une telle liste doit revenir à null, sinon les outils
+ * ajoutés plus tard au Desk resteraient invisibles sur le projet.
+ * @param {string[] | null} liste
+ * @param {string[]} toutesLesCles
+ * @returns {boolean}
+ */
+export function estComplet(liste, toutesLesCles) {
+  if (liste == null) return false
+  return toutesLesCles.filter((c) => !SOCLE.includes(c)).every((c) => liste.includes(c))
 }
 
 /**

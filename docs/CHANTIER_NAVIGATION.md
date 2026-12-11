@@ -7,38 +7,65 @@ qu'il utilise, et prérégler cette liste par type de projet.
 
 ## 0. Où on en est
 
-**État : conception validée le 11/12/2026, rien n'est codé.** Ce document est
-la conception, pas un compte rendu.
+**État : livré, code sur `main`.** Les huit tâches sont écrites et relues. La
+migration `20261211180000_outils_par_projet` est appliquée en production
+depuis le 11/12/2026. Vérifié dans l'app qui tourne : le masquage par projet,
+accès par URL compris, le mode replié, le tiroir mobile, le rail qui s'ouvre
+sans décaler la page, la grille des préréglages dans Paramètres (échec de
+chargement forcé compris) et toute la chaîne de création d'un projet.
 
-**Ce qui reste : tout.** Trois morceaux qui se tiennent et se livrent ensemble,
-parce que le premier sans le deuxième ne règle rien : un panneau de projet
-dégraissé qui affiche quand même 18 lignes reste un panneau de 18 lignes.
+**Ce qui reste :**
 
-1. Le dégraissage visuel des deux menus (§ 6.1)
-2. Les outils affichés par projet (§ 6.2)
-3. Les préréglages par type, dans Paramètres (§ 6.3)
+- Les mineurs reportés :
+  - le cycle d'imports `ProjetLayout → ProjectSideNav → OutilsProjet → ProjetLayout`
+  - une passe de contraste sur `--txt-3` à 10 et 11 px
+  - le rail qui reste ouvert après une entrée au clavier
+  - le panneau de notifications ancré à `left: 72px`, qui recouvre les
+    libellés du rail ouvert
+  - dernier écrit gagnant entre deux admins sur la grille des préréglages
+  - `GlobalNavDrawer.jsx:149` sans le plancher de 44 px, cinquième fois qu'on
+    oublie ce point
+- Une question visuelle, à Hugo : le panneau Outils garde-t-il ses cinq
+  intertitres en capitales ? La branche les a retirés du menu mais laissés
+  dans le panneau.
 
 **Ce que Hugo a écarté**, à ne pas reproposer :
 
-- **Fusionner les deux panneaux** (direction A : le rail global disparaît dans
-  un projet, un seul panneau qui change de contenu). Écartée parce qu'elle
-  n'a de sens qu'avec un `Cmd+K` réel, et que c'est aujourd'hui un bouton
-  sans fonction dans `Layout.jsx`.
-- **Passer les outils du projet en barre horizontale** (direction B). Écartée
-  pour maintenant : 18 onglets ne tiennent pas sur une ligne, donc elle
-  suppose que le point 2 soit déjà livré. Elle reste la suite possible, une
-  fois les projets dégraissés. La refaire avant, c'est la faire dans le
-  mauvais ordre.
-- **Déduire les outils du contenu** pour les projets existants (un outil
-  s'affiche s'il contient déjà quelque chose). Hugo : « laisse tout affiché
-  sur les anciens projets ».
-- **Le rail de gauche dans son principe.** Hugo l'avait mis hors sujet lors
-  de la passe précédente sur l'accueil ; il l'a rouvert le 11/12 pour le
+- **Déduire les outils du contenu** pour les projets existants. Ils gardent
+  tout affiché.
+- **Fusionner les deux panneaux** (direction A, un seul panneau) et **passer
+  les outils en barre horizontale** (direction B), pour le moment. Raisons en
+  fin de section.
+- **Le rail de gauche dans son principe** : rouvert le 11/12 pour le
   dégraissage visuel seulement, pas pour sa structure.
 - **Appeler ça « template de projet ».** Voir § 5.3.
 
-**Les pièges**, détaillés en § 7 : la clé d'onglet n'est pas la clé d'outil,
-un onglet masqué doit rester atteignable, et le socle ne se masque pas.
+(Direction A : n'a de sens qu'avec un `Cmd+K` réel, aujourd'hui un bouton sans
+fonction dans `Layout.jsx`. Direction B : 18 onglets ne tiennent pas sur une
+ligne, elle reste la suite possible maintenant que les projets se dégraissent.)
+
+**Les pièges** (détail en § 7) :
+
+- **Afficher n'est pas autoriser.** Les filtres de permission passent avant
+  le masquage ; le masquage ne ferme jamais une route, et un onglet masqué
+  qu'on a ouvert reste dans le menu tant qu'il est ouvert.
+- **`outils_actifs` est nullable et `NULL` veut dire « tout afficher ».
+  Le socle (`projet`, `access`) n'est jamais stocké.** Écrire une liste
+  complète à la place de `NULL` gèle le catalogue : un outil ajouté plus tard
+  est invisible sur ce projet, sans rien qui le dise, alors que les 18 cases
+  paraissent cochées. Ce défaut est arrivé dans la branche et c'est la
+  relecture finale qui l'a vu, parce que le seed n'était pas produit par la
+  même règle que l'application. `estComplet()` dans `lib/outils.js` ignore le
+  socle ; une liste stockée avec le socle revient donc aussi à `NULL`.
+- **La clé d'affichage est `tab.key`, jamais `tab.outil`** : trois des 18
+  entrées partagent `outil: 'budget'` et une n'a pas d'`outil`.
+- **La migration omet volontairement `outils_actifs` de
+  `projects_guard_admin_cols`**, parce que Hugo a décidé que quiconque peut
+  modifier la fiche d'un projet peut régler ses outils. Ce garde est une liste
+  noire qui réécrit `NEW := OLD` sans erreur : y ajouter la colonne ferait
+  annoncer au panneau des enregistrements qui n'ont pas eu lieu.
+- **Un onglet demande trois branchements** (route, `ALL_TABS`,
+  `ProjectSideNav.GROUPS`) ; le masquage n'en ajoute pas un quatrième.
 
 ---
 

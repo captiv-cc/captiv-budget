@@ -29,10 +29,18 @@ import { notify } from '../../lib/notify'
 import { SOCLE, basculer } from '../../lib/outils'
 import { TYPES_PROJET } from '../../lib/typesProjet'
 import { ALL_TABS } from '../ProjetLayout'
+import { GROUPS } from '../../components/ProjectSideNav'
 
 export default function OutilsTab() {
   const { org } = useAuth()
   const toutesLesCles = useMemo(() => ALL_TABS.map((t) => t.key), [])
+  // Mêmes lignes, même ordre que le panneau Outils d'un projet (ordre de GROUPS).
+  const onglets = useMemo(() => {
+    const parCle = new Map(ALL_TABS.map((t) => [t.key, t]))
+    const ordonnes = GROUPS.flatMap((g) => g.keys.map((k) => parCle.get(k)).filter(Boolean))
+    const vus = new Set(ordonnes.map((t) => t.key))
+    return [...ordonnes, ...ALL_TABS.filter((t) => !vus.has(t.key))]
+  }, [])
   // type_projet -> liste de clés ; un type absent n'a pas de préréglage.
   const [prereglages, setPrereglages] = useState({})
   const [chargement, setChargement] = useState(true)
@@ -167,7 +175,7 @@ export default function OutilsTab() {
             </tr>
           </thead>
           <tbody>
-            {ALL_TABS.map((tab) => {
+            {onglets.map((tab) => {
               const socle = SOCLE.includes(tab.key)
               return (
                 <tr key={tab.key} style={{ borderBottom: '1px solid var(--brd-sub)' }}>

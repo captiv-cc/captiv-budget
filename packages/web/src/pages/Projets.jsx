@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { notify } from '../lib/notify'
+import { TYPES_PROJET } from '../lib/typesProjet'
 import { useAuth } from '../contexts/AuthContext'
 import {
   LayoutGrid,
@@ -60,11 +61,6 @@ export default function Projets() {
       // Ignore localStorage errors
     }
   }, [viewMode])
-  const PROJECT_TYPES = [
-    'Corporate', 'Fiction', 'Publicité', 'Clip', 'Documentaire',
-    'Événement', 'Captation', 'Autre',
-  ]
-
   const [form, setForm] = useState({
     title: '',
     client_id: '',
@@ -580,7 +576,7 @@ export default function Projets() {
             <div>
               <label className="label">Type de projet</label>
               <div className="flex flex-wrap gap-2 mt-1">
-                {PROJECT_TYPES.map((type) => {
+                {TYPES_PROJET.map((type) => {
                   const selected = form.types_projet.includes(type)
                   return (
                     <button

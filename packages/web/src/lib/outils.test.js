@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { estAffiche, filtrerOnglets, unionPrereglages, basculer, appliquerPrereglage } from './outils'
+import { estAffiche, filtrerOnglets, unionPrereglages, basculer, estComplet, appliquerPrereglage } from './outils'
 
 describe('estAffiche', () => {
   it('null affiche tout', () => {
@@ -57,8 +57,13 @@ describe('unionPrereglages', () => {
 
 describe('basculer', () => {
   const toutes = ['projet', 'devis', 'musiques', 'access']
-  it('décocher depuis null matérialise la liste complète moins la clé', () => {
-    expect(basculer('musiques', null, toutes).sort()).toEqual(['access', 'devis', 'projet'])
+  it('décocher depuis null matérialise les clés hors socle moins la clé', () => {
+    expect(basculer('musiques', null, toutes)).toEqual(['devis'])
+  })
+  it('depuis null, aucune clé du socle n’est produite', () => {
+    const res = basculer('devis', null, toutes)
+    expect(res).not.toContain('projet')
+    expect(res).not.toContain('access')
   })
   it('le socle ne se décoche pas : la liste revient inchangée', () => {
     expect(basculer('projet', null, toutes)).toBeNull()
@@ -71,6 +76,27 @@ describe('basculer', () => {
   it('cocher une clé absente l’ajoute, sans doublon', () => {
     expect(basculer('musiques', ['projet'], toutes).sort())
       .toEqual(['musiques', 'projet'])
+  })
+})
+
+describe('estComplet', () => {
+  const toutes = ['projet', 'devis', 'musiques', 'access']
+  it('null n’est pas une liste', () => {
+    expect(estComplet(null, toutes)).toBe(false)
+  })
+  it('une liste sans socle mais avec tous les autres outils revient à null', () => {
+    expect(estComplet(['devis', 'musiques'], toutes)).toBe(true)
+  })
+  it('une liste stockée avec le socle revient aussi à null', () => {
+    expect(estComplet(['projet', 'devis', 'musiques', 'access'], toutes)).toBe(true)
+  })
+  it('un outil manquant empêche le retour à null', () => {
+    expect(estComplet(['projet', 'devis', 'access'], toutes)).toBe(false)
+    expect(estComplet([], toutes)).toBe(false)
+  })
+  it('cocher tout après un décochage depuis null redonne un ensemble complet', () => {
+    const decoche = basculer('musiques', null, toutes)
+    expect(estComplet(basculer('musiques', decoche, toutes), toutes)).toBe(true)
   })
 })
 

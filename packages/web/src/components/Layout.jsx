@@ -254,35 +254,29 @@ export default function Layout() {
 
           {/* Base de données — interne uniquement */}
           {showBddSection && (
-            <>
-              <div className="space-y-2">
-                {NAV_BDD.map((item) => (
-                  <SidebarLink key={item.to} {...item} />
-                ))}
-              </div>
-            </>
+            <div className="space-y-2">
+              {NAV_BDD.map((item) => (
+                <SidebarLink key={item.to} {...item} />
+              ))}
+            </div>
           )}
 
           {/* Finance — admin & charge_prod uniquement */}
           {canSeeFinance && (
-            <>
-              <div className="space-y-2">
-                {NAV_FINANCE.map((item) => (
-                  <SidebarLink key={item.to} {...item} />
-                ))}
-              </div>
-            </>
+            <div className="space-y-2">
+              {NAV_FINANCE.map((item) => (
+                <SidebarLink key={item.to} {...item} />
+              ))}
+            </div>
           )}
 
           {/* Embauches — admin uniquement (coût réel et marge) */}
           {isAdmin && (
-            <>
-              <div className="space-y-2">
-                {NAV_SOCIAL.map((item) => (
-                  <SidebarLink key={item.to} {...item} />
-                ))}
-              </div>
-            </>
+            <div className="space-y-2">
+              {NAV_SOCIAL.map((item) => (
+                <SidebarLink key={item.to} {...item} />
+              ))}
+            </div>
           )}
 
           {/* Paramètres — admin uniquement */}
