@@ -141,15 +141,12 @@ export default function OutilsProjet({ projectId, outilsActifs, onChange, onClos
           </button>
         </div>
 
-        <div className="overflow-y-auto px-2 pb-2">
-          {groupes.map((g) => (
+        <div className="overflow-y-auto px-2 py-2">
+          {groupes.map((g, i) => (
             <div key={g.label}>
-              <p
-                className="px-2 pt-3 pb-1 text-[10px] font-semibold uppercase select-none"
-                style={{ color: 'var(--txt-3)', letterSpacing: '0.12em' }}
-              >
-                {g.label}
-              </p>
+              {/* Pas d'intertitre : les groupes se lisent à l'espacement, comme
+                  le menu du projet. 16 px entre groupes, rien avant le premier. */}
+              {i > 0 && <div className="h-4" />}
               {g.tabs.map((tab) => {
                 const Icon = tab.icon
                 const socle = SOCLE.includes(tab.key)
