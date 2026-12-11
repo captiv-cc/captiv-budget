@@ -16,6 +16,8 @@ export default function BlocFooter({
   beneficePrevis,
   beneficeReel,
   resteBloc,
+  interneBloc = 0,
+  structureBloc = 0,
 }) {
   const ecartCout = reelBloc - prevuBloc // signed
   const ecartPct = prevuBloc > 0 ? (ecartCout / prevuBloc) * 100 : 0
@@ -32,7 +34,7 @@ export default function BlocFooter({
   const Lbl = ({ children }) => (
     <span
       className="uppercase tracking-widest font-semibold"
-      style={{ color: 'var(--txt-3)', fontSize: 9 }}
+      style={{ color: 'var(--txt-3)', fontSize: 10 }}
     >
       {children}
     </span>
@@ -74,9 +76,10 @@ export default function BlocFooter({
 
       <Sep />
 
-      {/* Marge prévue → réelle + % CA */}
+      {/* Marge brute prévue → réelle, et ses DEUX parts quand il y a de
+          l'interne. L'ancien benefice retranchait l'interne comme un cout. */}
       <span className="flex items-baseline gap-1.5">
-        <Lbl>Marge</Lbl>
+        <Lbl>Marge brute</Lbl>
         <span className="tabular-nums" style={{ color: 'var(--purple)' }}>
           {fmtEur(beneficePrevis)}
         </span>
@@ -89,6 +92,11 @@ export default function BlocFooter({
             ({margePct.toFixed(0)} %)
           </span>
         )}
+        {interneBloc > 0 && (
+          <span className="tabular-nums" style={{ color: 'var(--txt-3)', fontSize: 10 }}>
+            dont {fmtEur(interneBloc)} interne et {fmtEur(structureBloc)} structure
+          </span>
+        )}
       </span>
 
       {/* Pastille statut paiement à droite */}
@@ -97,7 +105,7 @@ export default function BlocFooter({
           className="ml-auto px-2 py-0.5 rounded-md font-semibold whitespace-nowrap"
           style={{ background: 'var(--red-bg)', color: 'var(--red)', fontSize: 10 }}
         >
-          Reste {fmtEur(resteBloc)}
+          À régler {fmtEur(resteBloc)}
         </span>
       )}
       {resteBloc === 0 && reelBloc > 0 && (

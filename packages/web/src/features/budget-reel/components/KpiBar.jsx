@@ -37,7 +37,7 @@ export default function KpiBar({ global: g, refDevis }) {
       {/* Ligne principale : Vente · Coût · Marge */}
       <div className="flex items-stretch py-3">
         <Block label="Vente HT">
-          <p className="font-bold tabular-nums text-lg" style={{ color: 'var(--blue)' }}>
+          <p className="font-bold tabular-nums text-base" style={{ color: 'var(--blue)' }}>
             {fmtEur(g.venteHT)}
           </p>
           <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
@@ -55,7 +55,7 @@ export default function KpiBar({ global: g, refDevis }) {
             </span>
             <span style={{ color: 'var(--txt-3)', fontSize: 11 }}>→</span>
             <span
-              className="font-bold tabular-nums text-lg"
+              className="font-bold tabular-nums text-base"
               style={{ color: g.ecartCout > 0.01 ? 'var(--red)' : 'var(--green)' }}
             >
               {fmtEur(g.coutReelProjete)}
@@ -82,7 +82,7 @@ export default function KpiBar({ global: g, refDevis }) {
               {fmtEur(g.margePrevue)}
             </span>
             <span style={{ color: 'var(--txt-3)', fontSize: 11 }}>→</span>
-            <span className="font-bold tabular-nums text-lg" style={{ color: margeColor }}>
+            <span className="font-bold tabular-nums text-base" style={{ color: margeColor }}>
               {fmtEur(g.margeBrute)}
             </span>
           </div>
@@ -108,7 +108,7 @@ export default function KpiBar({ global: g, refDevis }) {
         <div className="flex items-center gap-2 flex-1">
           <span
             className="uppercase tracking-wide font-semibold"
-            style={{ color: 'var(--txt-3)', fontSize: 9 }}
+            style={{ color: 'var(--txt-3)', fontSize: 10 }}
           >
             Budget engagé
           </span>
@@ -196,7 +196,7 @@ export default function KpiBar({ global: g, refDevis }) {
       >
         <span
           className="uppercase tracking-wide font-semibold"
-          style={{ color: 'var(--txt-3)', fontSize: 9 }}
+          style={{ color: 'var(--txt-3)', fontSize: 10 }}
         >
           TVA
         </span>

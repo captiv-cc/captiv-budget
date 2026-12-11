@@ -109,7 +109,7 @@ export default function LineRow({
               <span
                 style={{
                   display: 'inline-block',
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: 600,
                   padding: '1px 5px',
                   borderRadius: 4,
@@ -216,12 +216,12 @@ export default function LineRow({
               </span>
             </span>
             {ecart != null && Math.abs(ecart) > 0.005 ? (
-              <span style={{ fontSize: 9, color: ecartColor, display: 'block' }}>
+              <span style={{ fontSize: 10, color: ecartColor, display: 'block' }}>
                 {ecart > 0 ? '+' : ''}
                 {fmtEur(ecart)} ({((ecart / (coutPrevu || 1)) * 100).toFixed(0)} %)
               </span>
             ) : hasConvenu && isIntermittent ? (
-              <span style={{ color: 'var(--txt-3)', fontSize: 9, display: 'block' }}>
+              <span style={{ color: 'var(--txt-3)', fontSize: 10, display: 'block' }}>
                 brut + charges
               </span>
             ) : null}
@@ -264,7 +264,7 @@ export default function LineRow({
               </span>
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   color: 'var(--txt-3)',
                   opacity: 0.55,
                   display: 'block',

@@ -17,6 +17,7 @@ import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
 import { notify } from '../../lib/notify'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
+import { Link } from 'react-router-dom'
 import { useProjet } from '../ProjetLayout'
 import { supabase } from '../../lib/supabase'
 import { useProjectPermissions } from '../../hooks/useProjectPermissions'
@@ -244,7 +245,6 @@ export default function BudgetReelTab() {
     for (const lot of lotsWithRef) map[refDevisByLot[lot.id].id] = lot.id
     return map
   }, [lotsWithRef, refDevisByLot])
-
 
   // cats/lines regroupées par lot (pour le rendu par accordéon)
   const catsByLot = useMemo(() => {
@@ -479,12 +479,6 @@ export default function BudgetReelTab() {
     await supabase.from('budget_reel').delete().eq('id', id)
     setReel((p) => p.filter((r) => r.id !== id))
   }
-
-
-
-
-
-
 
   async function applyFournisseurToBloc(currentLineId, fournisseurId, nomNouveau) {
     if (!canEdit) return
@@ -962,13 +956,30 @@ export default function BudgetReelTab() {
 
   if (lotsWithRef.length === 0) {
     return (
-      <div className="p-12 text-center">
-        <p className="text-sm" style={{ color: 'var(--txt-3)' }}>
-          Aucun devis de référence disponible sur ce projet.
-          <br />
-          Sélectionne un devis « envoyé » ou « accepté » dans l&apos;onglet Devis pour activer le
-          suivi budget.
+      /* Le vide d'un module entier est son contenu principal : il explique et
+         il offre d'agir. Sans le lien, il fallait deviner ou aller. */
+      <div className="p-8">
+        <p className="text-sm" style={{ color: 'var(--txt)' }}>
+          Le suivi des dépenses démarre avec un devis de référence.
         </p>
+        <p className="text-xs mt-1" style={{ color: 'var(--txt-3)' }}>
+          Ce projet n&apos;en a pas encore. Un devis « envoyé » ou « accepté » suffit.
+        </p>
+        <Link
+          to={`/projets/${projectId}/devis`}
+          className="mt-3 px-3 text-xs rounded-lg font-medium"
+          // Un <Link> ne reçoit pas le plancher tactile de index.css, qui ne
+          // vise que button, .ui-btn, .rail-item et les rôles ARIA.
+          style={{
+            background: 'var(--blue)',
+            color: 'var(--bg)',
+            minHeight: 44,
+            display: 'inline-flex',
+            alignItems: 'center',
+          }}
+        >
+          Ouvrir les devis
+        </Link>
       </div>
     )
   }
@@ -1017,7 +1028,7 @@ export default function BudgetReelTab() {
             <Activity className="w-5 h-5" style={{ color: 'var(--amber)' }} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg font-bold" style={{ color: 'var(--txt)' }}>
+            <h1 className="text-base font-bold" style={{ color: 'var(--txt)' }}>
               Budget réel
             </h1>
             <p className="text-xs truncate" style={{ color: 'var(--txt-3)' }}>
@@ -1193,6 +1204,11 @@ function LotBlocsSection({
         let prevuBloc = 0
         let reelBloc = 0
         let resteBloc = 0
+        // Le bloc avait le meme defaut que l'en-tete : son benefice retranchait
+        // l'interne comme un cout, donc un bloc qui ne porte que du travail de
+        // Hugo affichait « marge 0 % » sur 800 € de benefice.
+        const lignesBloc = []
+        const lignesBlocPrevu = []
         for (const line of allCatLines) {
           const calc = calcLine(line)
           const cp = refCout(line, membreByLine[line.id])
@@ -1202,13 +1218,19 @@ function LotBlocsSection({
           const lineReel = e?.montant_ht != null ? e.montant_ht : cp
           reelBloc += lineReel
           if (!e?.paye && lineReel > 0) resteBloc += lineReel
+          lignesBloc.push({ regime: line.regime, montant_ht: lineReel })
+          lignesBlocPrevu.push({ regime: line.regime, montant_ht: cp })
         }
         for (const a of allCatAdditifs) {
           reelBloc += a.montant_ht || 0
           if (!a.paye) resteBloc += a.montant_ht || 0
+          lignesBloc.push({ regime: a.regime, montant_ht: a.montant_ht })
+          lignesBlocPrevu.push({ regime: a.regime, montant_ht: a.montant_ht })
         }
-        const beneficePrevis = venteBloc - prevuBloc
-        const beneficeReel = venteBloc - reelBloc
+        const cascPrevu = cascade(lignesBlocPrevu, venteBloc)
+        const cascReel = cascade(lignesBloc, venteBloc)
+        const beneficePrevis = cascPrevu.margeBrute
+        const beneficeReel = cascReel.margeBrute
         const nbEstimes = allCatLines.filter((l) => {
           const e = reelByLine[l.id]
           return !e || e.montant_ht == null
@@ -1442,6 +1464,8 @@ function LotBlocsSection({
               beneficePrevis={beneficePrevis}
               beneficeReel={beneficeReel}
               resteBloc={resteBloc}
+              interneBloc={cascReel.interne}
+              structureBloc={cascReel.reste}
             />
           </div>
         )
