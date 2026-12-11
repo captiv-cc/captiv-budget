@@ -63,6 +63,7 @@ describe('basculer', () => {
   it('le socle ne se décoche pas : la liste revient inchangée', () => {
     expect(basculer('projet', null, toutes)).toBeNull()
     expect(basculer('access', ['devis'], toutes)).toEqual(['devis'])
+    expect(basculer('projet', [], toutes)).toEqual([])
   })
   it('décocher une clé présente la retire', () => {
     expect(basculer('musiques', ['projet', 'musiques'], toutes)).toEqual(['projet'])

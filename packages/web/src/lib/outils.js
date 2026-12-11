@@ -75,7 +75,8 @@ export function unionPrereglages(typesProjet, prereglages) {
 }
 
 /**
- * Coche ou décoche un onglet. Renvoie une nouvelle liste.
+ * Coche ou décoche un onglet. Renvoie une nouvelle liste, sauf pour une clé
+ * du socle : la valeur reçue revient telle quelle.
  * - Le socle ne se décoche pas : `outilsActifs` revient INCHANGÉ (surtout pas
  *   null, qui voudrait dire « tout afficher » et viderait la liste du projet).
  * - Depuis null, décocher matérialise `toutesLesCles` moins la clé.
