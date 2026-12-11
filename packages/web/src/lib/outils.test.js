@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { estAffiche, filtrerOnglets, unionPrereglages, basculer } from './outils'
+import { describe, it, expect, vi } from 'vitest'
+import { estAffiche, filtrerOnglets, unionPrereglages, basculer, appliquerPrereglage } from './outils'
 
 describe('estAffiche', () => {
   it('null affiche tout', () => {
@@ -71,5 +71,71 @@ describe('basculer', () => {
   it('cocher une clé absente l’ajoute, sans doublon', () => {
     expect(basculer('musiques', ['projet'], toutes).sort())
       .toEqual(['musiques', 'projet'])
+  })
+})
+
+// Client simulé : lecture des préréglages puis update().eq().select().
+function faux({ lecture, ecriture, leve } = {}) {
+  const update = vi.fn()
+  const client = {
+    from: (table) => {
+      if (leve) throw new Error('boum')
+      if (table === 'org_outils_prereglages') {
+        return { select: () => ({ eq: async () => lecture }) }
+      }
+      return {
+        update: (v) => {
+          update(v)
+          return { eq: () => ({ select: async () => ecriture }) }
+        },
+      }
+    },
+  }
+  return { client, update }
+}
+
+describe('appliquerPrereglage', () => {
+  const prereglages = [{ type_projet: 'Événement', outils: ['projet', 'access', 'devis'] }]
+
+  it('écrit l’union et renvoie ok', async () => {
+    const { client, update } = faux({
+      lecture: { data: prereglages, error: null },
+      ecriture: { data: [{ id: 'p1' }], error: null },
+    })
+    expect(await appliquerPrereglage(client, 'o1', 'p1', ['Événement'])).toBe('ok')
+    expect(update).toHaveBeenCalledWith({ outils_actifs: ['projet', 'access', 'devis'] })
+  })
+  it('aucun préréglage correspondant : rien n’est écrit', async () => {
+    const { client, update } = faux({ lecture: { data: prereglages, error: null } })
+    expect(await appliquerPrereglage(client, 'o1', 'p1', ['Clip'])).toBe('aucun')
+    expect(update).not.toHaveBeenCalled()
+  })
+  it('sans organisation ou sans type : aucun, sans requête', async () => {
+    const { client } = faux({ leve: true })
+    expect(await appliquerPrereglage(client, undefined, 'p1', ['Événement'])).toBe('aucun')
+    expect(await appliquerPrereglage(client, 'o1', 'p1', [])).toBe('aucun')
+  })
+  it('lecture en erreur : echec, ne lève pas', async () => {
+    const { client, update } = faux({ lecture: { data: null, error: { message: 'x' } } })
+    expect(await appliquerPrereglage(client, 'o1', 'p1', ['Événement'])).toBe('echec')
+    expect(update).not.toHaveBeenCalled()
+  })
+  it('écriture en erreur : echec', async () => {
+    const { client } = faux({
+      lecture: { data: prereglages, error: null },
+      ecriture: { data: null, error: { message: 'x' } },
+    })
+    expect(await appliquerPrereglage(client, 'o1', 'p1', ['Événement'])).toBe('echec')
+  })
+  it('zéro ligne modifiée : echec', async () => {
+    const { client } = faux({
+      lecture: { data: prereglages, error: null },
+      ecriture: { data: [], error: null },
+    })
+    expect(await appliquerPrereglage(client, 'o1', 'p1', ['Événement'])).toBe('echec')
+  })
+  it('le client qui lève : echec, ne lève pas', async () => {
+    const { client } = faux({ leve: true })
+    expect(await appliquerPrereglage(client, 'o1', 'p1', ['Événement'])).toBe('echec')
   })
 })

@@ -91,3 +91,45 @@ export function basculer(cle, outilsActifs, toutesLesCles) {
   if (outilsActifs.includes(cle)) return outilsActifs.filter((c) => c !== cle)
   return [...outilsActifs, cle]
 }
+
+/**
+ * Applique au projet neuf les outils préréglés pour ses types. Client injecté
+ * pour pouvoir le tester. Ne lève jamais. Renvoie :
+ * - 'aucun'  : rien à appliquer (pas d'org, pas de type, pas de préréglage
+ *              correspondant). Normal : outils_actifs reste NULL (tout afficher).
+ * - 'ok'     : outils_actifs écrit.
+ * - 'echec'  : lecture en erreur, écriture en erreur ou zéro ligne modifiée
+ *              (une RLS qui refuse renvoie error null et zéro ligne).
+ * @param {object} client
+ * @param {string | undefined} orgId
+ * @param {string} projectId
+ * @param {string[]} types
+ * @returns {Promise<'aucun' | 'ok' | 'echec'>}
+ */
+export async function appliquerPrereglage(client, orgId, projectId, types) {
+  // Sans organisation, rien n'est borné : on n'applique rien.
+  if (!orgId || !types || types.length === 0) return 'aucun'
+  try {
+    const { data: prereglages, error: errLecture } = await client
+      .from('org_outils_prereglages')
+      .select('type_projet, outils')
+      .eq('org_id', orgId)
+    if (errLecture) throw errLecture
+    const outils = unionPrereglages(types, prereglages)
+    if (outils === null) return 'aucun'
+    const { data: lignes, error: errEcriture } = await client
+      .from('projects')
+      .update({ outils_actifs: outils })
+      .eq('id', projectId)
+      .select('id')
+    if (errEcriture) throw errEcriture
+    if (!lignes || lignes.length === 0) {
+      console.warn('[outils] préréglage non appliqué : aucune ligne modifiée (RLS ?)')
+      return 'echec'
+    }
+    return 'ok'
+  } catch (err) {
+    console.warn('[outils] préréglage non appliqué :', err)
+    return 'echec'
+  }
+}

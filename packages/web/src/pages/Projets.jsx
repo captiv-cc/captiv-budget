@@ -15,7 +15,7 @@ import {
   ArrowRight,
   FolderOpen,
 } from 'lucide-react'
-import { unionPrereglages } from '../lib/outils'
+import { appliquerPrereglage } from '../lib/outils'
 import { projectSchema } from '../lib/schemas'
 import { normalizeSearch } from '../lib/searchUtils'
 import { useFormValidation } from '../hooks/useFormValidation'
@@ -50,6 +50,7 @@ export default function Projets() {
     return window.localStorage.getItem(VIEW_KEY) || 'list'
   })
   const [showModal, setShowModal] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [archivedExpanded, setArchivedExpanded] = useState(false)
 
   useEffect(() => {
@@ -131,37 +132,20 @@ export default function Projets() {
     }))
   }
 
-  // Applique au projet neuf les outils préréglés pour ses types. Sans
-  // préréglage correspondant, n'écrit rien : outils_actifs reste NULL (tout
-  // afficher). Ne lève jamais.
-  async function appliquerPrereglage(projectId, types) {
-    if (!types || types.length === 0) return
+  async function handleCreate(e) {
+    e.preventDefault()
+    if (creating) return
+    const validated = validate(form)
+    if (!validated) return
+    setCreating(true)
     try {
-      let q = supabase.from('org_outils_prereglages').select('type_projet, outils')
-      if (org?.id) q = q.eq('org_id', org.id)
-      const { data: prereglages, error: errLecture } = await q
-      if (errLecture) throw errLecture
-      const outils = unionPrereglages(types, prereglages)
-      if (outils === null) return
-      // .select() : une RLS qui refuse renvoie error null et zéro ligne.
-      const { data: lignes, error: errEcriture } = await supabase
-        .from('projects')
-        .update({ outils_actifs: outils })
-        .eq('id', projectId)
-        .select('id')
-      if (errEcriture) throw errEcriture
-      if (!lignes || lignes.length === 0) {
-        console.warn('[Projets] préréglage non appliqué (aucune ligne modifiée)')
-      }
-    } catch (err) {
-      console.warn('[Projets] préréglage non appliqué :', err)
+      await creer()
+    } finally {
+      setCreating(false)
     }
   }
 
-  async function handleCreate(e) {
-    e.preventDefault()
-    const validated = validate(form)
-    if (!validated) return
+  async function creer() {
     // Création via RPC SECURITY DEFINER (workaround RLS — cf. migration
     // 20260508_create_project_rpc.sql). L'INSERT direct sur la table
     // projects échouait en 403 pour les comptes utilisant les nouveaux
@@ -185,7 +169,10 @@ export default function Projets() {
       // Préréglage par type : écriture séparée, après la RPC (qu'on ne touche
       // pas, elle est ouverte à anon). Un échec ne défait rien et ne bloque
       // pas la navigation : le projet montre alors tous ses outils.
-      await appliquerPrereglage(data.id, form.types_projet)
+      const statut = await appliquerPrereglage(supabase, org?.id, data.id, form.types_projet)
+      if (statut === 'echec') {
+        notify.warn("Projet créé. Les outils du type n'ont pas pu être appliqués.")
+      }
       setShowModal(false)
       setForm({ title: '', client_id: '', types_projet: [], status: 'prospect' })
       setClientSearch('')
@@ -634,8 +621,8 @@ export default function Projets() {
               <button type="button" onClick={() => { setShowModal(false); clearErrors() }} className="btn-secondary">
                 Annuler
               </button>
-              <button type="submit" className="btn-primary">
-                Créer le projet
+              <button type="submit" className="btn-primary" disabled={creating}>
+                {creating ? 'Création…' : 'Créer le projet'}
               </button>
             </div>
           </form>
