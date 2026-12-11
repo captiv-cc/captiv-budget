@@ -88,11 +88,21 @@ export function resolveTiers(ligne, contexte) {
   // ferait fusionner avec les lignes qui n'ont vraiment personne en face.
   if (ligne.fournisseur_id) {
     const f = fournisseurs[ligne.fournisseur_id]
-    return { type: 'fournisseur', id: ligne.fournisseur_id, nom: f?.nom || 'Fournisseur inconnu', nature }
+    return {
+      type: 'fournisseur',
+      id: ligne.fournisseur_id,
+      nom: f?.nom || 'Fournisseur inconnu',
+      nature,
+    }
   }
   if (ligne.contact_id) {
     const c = contacts[ligne.contact_id]
-    return { type: 'contact', id: ligne.contact_id, nom: c ? nomContact(c) : 'Personne inconnue', nature }
+    return {
+      type: 'contact',
+      id: ligne.contact_id,
+      nom: c ? nomContact(c) : 'Personne inconnue',
+      nature,
+    }
   }
 
   const membre = contexte?.membreByLine?.[ligne.id]

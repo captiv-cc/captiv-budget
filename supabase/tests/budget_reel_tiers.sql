@@ -254,4 +254,36 @@ BEGIN
   RAISE NOTICE 'OK  cas 6 : les policies de budget_reel ne visent que authenticated';
 END $$;
 
+-- ── Cas 7 : un compte authentifie peut creer une ligne ────────────────────
+-- Le trigger appelle nature_du_regime, fermee a authenticated. Sans
+-- SECURITY DEFINER il s'executerait avec les droits de l'appelant, et toute
+-- creation depuis l'app echouait en 403 « permission denied for function
+-- nature_du_regime ».
+--
+-- AU NIVEAU SUPERIEUR, pas dans un bloc DO : dans un DO appartenant au
+-- superutilisateur, l'insertion passait malgre le refus, et le cas ne voyait
+-- rien. Les six cas precedents tournent en superutilisateur, qui a tous les
+-- droits ; celui-ci est le seul a emprunter le chemin de l'app.
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', '22222222-2222-2222-2222-222222222221',
+                    'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+CREATE TEMP TABLE essai_cas7 AS
+  WITH ins AS (
+    INSERT INTO public.budget_reel (project_id, description, montant_ht, regime)
+         VALUES ('33333333-3333-3333-3333-333333333333', 'Cree par authenticated', 42, 'Technique')
+      RETURNING tiers_nature
+  ) SELECT * FROM ins;
+RESET ROLE;
+
+DO $$
+DECLARE v_trouve text;
+BEGIN
+  SELECT tiers_nature INTO v_trouve FROM essai_cas7;
+  IF v_trouve IS DISTINCT FROM 'societe' THEN
+    RAISE EXCEPTION 'Cas 7 : la nature vaut % au lieu de societe.', coalesce(v_trouve, 'NULL');
+  END IF;
+  RAISE NOTICE 'OK  cas 7 : un compte authentifie cree une ligne, et le trigger la prerempli';
+END $$;
+
 ROLLBACK;

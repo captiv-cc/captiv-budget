@@ -14,6 +14,8 @@
 import { useState, useEffect, useCallback, useMemo, Fragment } from 'react'
 import { cascade, compterSaisies, resteOuEconomie } from '../../lib/budgetReelTotaux'
 import { resolveTiers } from '../../lib/tiers'
+import { lireToutesLesPages } from '../../lib/pagination'
+import { notify } from '../../lib/notify'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
 import { useProjet } from '../ProjetLayout'
 import { supabase } from '../../lib/supabase'
@@ -30,12 +32,18 @@ import FiltersBar from '../../features/budget-reel/components/FiltersBar'
 import BlocFooter from '../../features/budget-reel/components/BlocFooter'
 import LineRow from '../../features/budget-reel/components/LineRow'
 import AdditifRow from '../../features/budget-reel/components/AdditifRow'
-import RecapPaiements from '../../features/budget-reel/components/RecapPaiements'
+import VueParTiers from '../../features/budget-reel/components/VueParTiers'
 
 // ── Palette déterministe alignée avec FacturesTab/DevisTab ─────────────────
 const LOT_PALETTE = [
-  '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
-  '#06b6d4', '#ec4899', '#f97316', '#14b8a6',
+  '#3b82f6',
+  '#10b981',
+  '#f59e0b',
+  '#8b5cf6',
+  '#06b6d4',
+  '#ec4899',
+  '#f97316',
+  '#14b8a6',
 ]
 function lotColor(lotId, orderedLots) {
   if (!lotId) return 'var(--txt-3)'
@@ -56,10 +64,7 @@ export default function BudgetReelTab() {
   const canEdit = canDo(OUTILS.BUDGET, ACTIONS.EDIT)
 
   // Lots actifs triés (non archivés) — base de l'affichage multi-lot
-  const activeLots = useMemo(
-    () => (lots || []).filter((l) => !l.archived),
-    [lots],
-  )
+  const activeLots = useMemo(() => (lots || []).filter((l) => !l.archived), [lots])
   // Lots avec un refDevis (ceux où on peut charger cats/lines)
   const lotsWithRef = useMemo(
     () => activeLots.filter((l) => refDevisByLot?.[l.id]),
@@ -119,8 +124,7 @@ export default function BudgetReelTab() {
       /* ignore */
     }
   }, [lotCollapsed, lotCollapseStorageKey])
-  const toggleLotCollapsed = (lotId) =>
-    setLotCollapsed((p) => ({ ...p, [lotId]: !p[lotId] }))
+  const toggleLotCollapsed = (lotId) => setLotCollapsed((p) => ({ ...p, [lotId]: !p[lotId] }))
 
   // ── Scope KpiBar ('__all__' = somme de tous les lots, lotId = lot unique) ──
   const [kpiScope, setKpiScope] = useState('__all__')
@@ -153,30 +157,48 @@ export default function BudgetReelTab() {
       return
     }
     setLoading(true)
-    const [cR, lR, mR, rR, fR] = await Promise.all([
-      supabase
-        .from('devis_categories')
-        .select('*')
-        .in('devis_id', refDevisIds)
-        .order('sort_order'),
-      supabase
-        .from('devis_lines')
-        .select('*')
-        .in('devis_id', refDevisIds)
-        .order('sort_order'),
-      supabase
-        .from('projet_membres')
-        .select('*, contact:contacts(nom, prenom, default_tva)')
-        .eq('project_id', projectId),
-      supabase.from('budget_reel').select('*').eq('project_id', projectId),
-      supabase.from('fournisseurs').select('*').eq('org_id', project.org_id).order('nom'),
-    ])
-    setCats(cR.data || [])
-    setLines(lR.data || [])
-    setMembres(mR.data || [])
-    setReel(rR.data || [])
-    setFournisseurs(fR.data || [])
-    setLoading(false)
+    // lireToutesLesPages LEVE, la ou `const { data }` ne levait jamais : sans
+    // ce try/catch, une erreur de lecture laisserait le spinner tourner sans
+    // fin, et l'ecran n'en dirait rien.
+    try {
+      const [cR, lR, mR, rR, fR] = await Promise.all([
+        supabase
+          .from('devis_categories')
+          .select('*')
+          .in('devis_id', refDevisIds)
+          .order('sort_order'),
+        lireToutesLesPages(() =>
+          supabase
+            .from('devis_lines')
+            .select('*')
+            .in('devis_id', refDevisIds)
+            .order('sort_order')
+            .order('id'),
+        ).then((data) => ({ data })),
+        supabase
+          .from('projet_membres')
+          .select('*, contact:contacts(nom, prenom, default_tva)')
+          .eq('project_id', projectId),
+        // Pagine : PostgREST tronque a 1 000 lignes sans le dire, et un projet
+        // fourni les depasse. Tri sur id, une cle unique : trier sur une
+        // colonne a ex aequo laisse une ligne passer d'une page a l'autre, et
+        // elle n'est alors jamais servie.
+        lireToutesLesPages(() =>
+          supabase.from('budget_reel').select('*').eq('project_id', projectId).order('id'),
+        ).then((data) => ({ data })),
+        supabase.from('fournisseurs').select('*').eq('org_id', project.org_id).order('nom'),
+      ])
+      setCats(cR.data || [])
+      setLines(lR.data || [])
+      setMembres(mR.data || [])
+      setReel(rR.data || [])
+      setFournisseurs(fR.data || [])
+    } catch (e) {
+      console.error('[BudgetRéel] load:', e?.message || e)
+      notify.error(e?.message || "Le budget réel n'a pas pu être lu")
+    } finally {
+      setLoading(false)
+    }
   }, [projectId, refDevisIds, project?.org_id])
 
   useEffect(() => {
@@ -194,9 +216,7 @@ export default function BudgetReelTab() {
   )
   const membreByLine = useMemo(
     () =>
-      Object.fromEntries(
-        membres.filter((m) => m.devis_line_id).map((m) => [m.devis_line_id, m]),
-      ),
+      Object.fromEntries(membres.filter((m) => m.devis_line_id).map((m) => [m.devis_line_id, m])),
     [membres],
   )
   // Le contexte que resolveTiers consomme. Les PERSONNES viennent des membres
@@ -225,15 +245,6 @@ export default function BudgetReelTab() {
     return map
   }, [lotsWithRef, refDevisByLot])
 
-  // lotId → { title, color } pour les badges de lot (RecapPaiements, etc.)
-  const lotInfoMap = useMemo(() => {
-    const map = {}
-    for (const lot of lotsWithRef) {
-      map[lot.id] = { title: lot.title, color: lotColor(lot.id, lotsWithRef) }
-    }
-    map.__orphan__ = { title: 'Hors lot', color: '#94a3b8' }
-    return map
-  }, [lotsWithRef])
 
   // cats/lines regroupées par lot (pour le rendu par accordéon)
   const catsByLot = useMemo(() => {
@@ -350,6 +361,11 @@ export default function BudgetReelTab() {
         devis_line_id: lineId,
         lot_id: lotId, // ← nouveau : synchronise avec le lot du devis parent
         bloc_name: cat?.name ?? '',
+        // Le regime de la ligne de devis voyage avec elle. Sans lui, la ligne
+        // de budget reel naissait sans regime, le trigger lui donnait la
+        // nature « sans_tiers » faute de mieux, et un fournisseur bien
+        // identifie s'affichait « Sans tiers » dans la vue par tiers.
+        regime: line?.regime ?? null,
         montant_ht: 0,
         tva_rate: defaultTvaForLine(line),
         valide: false,
@@ -464,84 +480,11 @@ export default function BudgetReelTab() {
     setReel((p) => p.filter((r) => r.id !== id))
   }
 
-  async function saveGroupTotal(lineIds, coutPrevus, totalReel) {
-    const totalPrevu = coutPrevus.reduce((s, c) => s + c, 0)
-    for (let i = 0; i < lineIds.length; i++) {
-      const prop = totalPrevu > 0 ? coutPrevus[i] / totalPrevu : 1 / lineIds.length
-      const amount = Math.round(totalReel * prop * 100) / 100
-      await saveLineReel(lineIds[i], { montant_ht: amount })
-    }
-  }
 
-  async function saveGroupPaid(lineIds, paid) {
-    for (const id of lineIds) {
-      const e = reelByLine[id]
-      if (e) {
-        await saveLineReel(id, { paye: paid })
-      } else if (paid) {
-        const line = lines.find((l) => l.id === id)
-        const m = membreByLine[id]
-        const cp = line ? refCout(line, m) : 0
-        await saveLineReel(id, { paye: true, montant_ht: cp })
-      }
-    }
-  }
 
-  async function saveFournisseurGroupPaid(items, paid) {
-    for (const item of items) {
-      if (item.isAdditif) {
-        await updateAdditif(item.id, { paye: paid })
-      } else {
-        const e = reelByLine[item.id]
-        if (e) await saveLineReel(item.id, { paye: paid })
-      }
-    }
-  }
 
-  async function saveGroupTva(lineIds, tva) {
-    for (const id of lineIds) {
-      const e = reelByLine[id]
-      if (e) {
-        await saveLineReel(id, { tva_rate: tva })
-      } else {
-        const line = lines.find((l) => l.id === id)
-        const m = membreByLine[id]
-        const cp = line ? refCout(line, m) : 0
-        await saveLineReel(id, { tva_rate: tva, montant_ht: cp })
-      }
-    }
-  }
 
-  async function saveFournisseurGroupTva(items, tva) {
-    for (const item of items) {
-      if (item.isAdditif) {
-        await updateAdditif(item.id, { tva_rate: tva })
-      } else {
-        const e = reelByLine[item.id]
-        if (e) {
-          await saveLineReel(item.id, { tva_rate: tva })
-        } else {
-          await saveLineReel(item.id, { tva_rate: tva, montant_ht: item.coutPrevu || 0 })
-        }
-      }
-    }
-  }
 
-  async function saveFournisseurGroupTotal(items, totalReel) {
-    const weights = items.map(
-      (item) => (item.isAdditif ? item.entry?.montant_ht || 1 : item.coutPrevu || 1),
-    )
-    const totalW = weights.reduce((s, w) => s + w, 0)
-    for (let i = 0; i < items.length; i++) {
-      const prop = totalW > 0 ? weights[i] / totalW : 1 / items.length
-      const amount = Math.round(totalReel * prop * 100) / 100
-      if (items[i].isAdditif) {
-        await updateAdditif(items[i].id, { montant_ht: amount })
-      } else {
-        await saveLineReel(items[i].id, { montant_ht: amount })
-      }
-    }
-  }
 
   async function applyFournisseurToBloc(currentLineId, fournisseurId, nomNouveau) {
     if (!canEdit) return
@@ -670,15 +613,11 @@ export default function BudgetReelTab() {
   // Passer un scope { lotId } filtre lines/additifs pour ce lot uniquement.
   // Passer null retourne les KPIs globaux (toutes lignes, tous additifs).
   function computeKpis(scope) {
-    const scopedLines = scope?.lotId
-      ? (linesByLot[scope.lotId] || [])
-      : lines
+    const scopedLines = scope?.lotId ? linesByLot[scope.lotId] || [] : lines
     const scopedAdditifs = scope?.lotId
-      ? (additifsByLot[scope.lotId] || [])
+      ? additifsByLot[scope.lotId] || []
       : reel.filter((r) => r.is_additif)
-    const scopedRefDevis = scope?.lotId
-      ? refDevisByLot[scope.lotId]
-      : null // résolu plus bas pour le mode global
+    const scopedRefDevis = scope?.lotId ? refDevisByLot[scope.lotId] : null // résolu plus bas pour le mode global
 
     let coutPrevu = 0
     let coutReelConfirme = 0
@@ -835,14 +774,36 @@ export default function BudgetReelTab() {
   const globalKpis = useMemo(
     () => computeKpis(null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lines, reel, reelByLine, membreByLine, lotsWithRef, refDevisByLot, catsByLot, linesByLot, additifsByLot],
+    [
+      lines,
+      reel,
+      reelByLine,
+      membreByLine,
+      lotsWithRef,
+      refDevisByLot,
+      catsByLot,
+      linesByLot,
+      additifsByLot,
+    ],
   )
 
   // KPIs affichés dans la barre principale — dépendent du scope choisi par l'utilisateur
   const displayedKpis = useMemo(
     () => (kpiScope === '__all__' ? globalKpis : computeKpis({ lotId: kpiScope })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [kpiScope, globalKpis, lines, reel, reelByLine, membreByLine, lotsWithRef, refDevisByLot, catsByLot, linesByLot, additifsByLot],
+    [
+      kpiScope,
+      globalKpis,
+      lines,
+      reel,
+      reelByLine,
+      membreByLine,
+      lotsWithRef,
+      refDevisByLot,
+      catsByLot,
+      linesByLot,
+      additifsByLot,
+    ],
   )
 
   // refDevis pour le header de la KpiBar :
@@ -873,10 +834,72 @@ export default function BudgetReelTab() {
       lines: lines.filter((l) => scopedLineIds.has(l.id)),
       reel: reel.filter((r) => {
         if (r.is_additif) return r.lot_id === kpiScope
-        return scopedLineIds.has(r.line_id)
+        // devis_line_id, PAS line_id : la colonne line_id n'existe pas dans
+        // budget_reel, donc ce filtre ecartait TOUTE ligne non-additive des
+        // qu'on regardait un lot, et le recap ne montrait que les additifs.
+        return scopedLineIds.has(r.devis_line_id)
       }),
     }
   }, [kpiScope, lines, reel, linesByLot])
+
+  /**
+   * Ce que la vue par tiers consomme : une ligne par ligne de devis, plus les
+   * additifs. Les lignes sans saisie y figurent a leur cout prevu, marquees
+   * « estime » : ce qu'on devra reste de l'argent qu'on devra, et les cacher
+   * ferait mentir le total de la vue.
+   */
+  const lignesParTiers = useMemo(() => {
+    const dessus = recapData.lines.map((line) => {
+      const e = reelByLine[line.id]
+      return {
+        id: line.id,
+        isAdditif: false,
+        devis_line_id: line.id,
+        regime: line.regime,
+        description: line.produit,
+        bloc_name: cats.find((c) => c.id === line.category_id)?.name || '',
+        fournisseur_id: e?.fournisseur_id,
+        contact_id: e?.contact_id,
+        tiers_nature: e?.tiers_nature,
+        montant_ht: e?.montant_ht ?? refCout(line, membreByLine[line.id]),
+        paye: Boolean(e?.paye),
+        estime: !e,
+      }
+    })
+    const additifs = recapData.reel
+      .filter((r) => r.is_additif)
+      .map((r) => ({ ...r, isAdditif: true, estime: false }))
+    return [...dessus, ...additifs]
+  }, [recapData, reelByLine, membreByLine, cats])
+
+  /**
+   * Poser les memes champs sur toutes les lignes d'un tiers.
+   *
+   * Une seule fonction la ou il y en avait six : chaque ligne porte deja son
+   * identite (isAdditif), donc la distinction personne/fournisseur qui
+   * doublait chaque handler n'a plus lieu d'etre.
+   */
+  async function setGroupe(lignesDuGroupe, fields) {
+    if (!canEdit) return
+    for (const l of lignesDuGroupe) {
+      if (l.isAdditif) await updateAdditif(l.id, fields)
+      else await saveLineReel(l.id, { montant_ht: l.montant_ht, ...fields })
+    }
+  }
+
+  /** Repartir un total sur les lignes d'un tiers, au prorata de l'existant. */
+  async function setTotalGroupe(lignesDuGroupe, total) {
+    if (!canEdit) return
+    const poids = lignesDuGroupe.map((l) => Number(l.montant_ht) || 1)
+    const somme = poids.reduce((s, w) => s + w, 0)
+    for (let i = 0; i < lignesDuGroupe.length; i++) {
+      const part = somme > 0 ? poids[i] / somme : 1 / lignesDuGroupe.length
+      const montant = Math.round(total * part * 100) / 100
+      const l = lignesDuGroupe[i]
+      if (l.isAdditif) await updateAdditif(l.id, { montant_ht: montant })
+      else await saveLineReel(l.id, { montant_ht: montant })
+    }
+  }
 
   // ── Compteurs filtres (globaux) ───────────────────────────────────────────
   const filterCounts = useMemo(() => {
@@ -943,7 +966,8 @@ export default function BudgetReelTab() {
         <p className="text-sm" style={{ color: 'var(--txt-3)' }}>
           Aucun devis de référence disponible sur ce projet.
           <br />
-          Sélectionne un devis « envoyé » ou « accepté » dans l&apos;onglet Devis pour activer le suivi budget.
+          Sélectionne un devis « envoyé » ou « accepté » dans l&apos;onglet Devis pour activer le
+          suivi budget.
         </p>
       </div>
     )
@@ -973,9 +997,10 @@ export default function BudgetReelTab() {
     Object.keys(reelByLine).map((id) => ({ id })),
     reelByLine,
   ).saisies
-  const headerSubtitle = lotsWithRef.length > 0
-    ? `${lotsWithRef.length} lot${lotsWithRef.length > 1 ? 's' : ''}${totalLignesReelles > 0 ? ` · ${totalLignesReelles} ligne${totalLignesReelles > 1 ? 's' : ''} saisie${totalLignesReelles > 1 ? 's' : ''}` : ''} · suivi des dépenses réelles`
-    : 'Aucun devis de référence'
+  const headerSubtitle =
+    lotsWithRef.length > 0
+      ? `${lotsWithRef.length} lot${lotsWithRef.length > 1 ? 's' : ''}${totalLignesReelles > 0 ? ` · ${totalLignesReelles} ligne${totalLignesReelles > 1 ? 's' : ''} saisie${totalLignesReelles > 1 ? 's' : ''}` : ''} · suivi des dépenses réelles`
+      : 'Aucun devis de référence'
 
   return (
     <div className="flex flex-col min-h-full">
@@ -1004,120 +1029,109 @@ export default function BudgetReelTab() {
 
       {/* ── Body : padding cohérent avec MaterielTab/LivrablesTab ─────────── */}
       <div className="p-4 sm:p-6 space-y-5 flex-1">
+        {/* ── Notice lecture seule (BUDGET-PERM) ─────────────────────────── */}
+        {!canEdit && (
+          <div
+            className="rounded-lg px-3 py-2 text-xs"
+            style={{
+              background: 'var(--bg-elev)',
+              color: 'var(--txt-3)',
+              border: '1px solid var(--brd-sub)',
+            }}
+          >
+            Vous avez accès en lecture seule, demandez un accès édition pour saisir le budget réel.
+          </div>
+        )}
 
-      {/* ── Notice lecture seule (BUDGET-PERM) ─────────────────────────── */}
-      {!canEdit && (
-        <div
-          className="rounded-lg px-3 py-2 text-xs"
-          style={{
-            background: 'var(--bg-elev)',
-            color: 'var(--txt-3)',
-            border: '1px solid var(--brd-sub)',
-          }}
-        >
-          Vous avez accès en lecture seule, demandez un accès édition pour saisir le budget réel.
-        </div>
-      )}
+        {/* ── Sélecteur de scope (masqué en mono-lot) ─────────────────────── */}
+        {isMultiLot && (
+          <LotScopeSelector
+            lotsWithRef={lotsWithRef}
+            scope={kpiScope}
+            onChange={setKpiScope}
+            lotColor={lotColor}
+          />
+        )}
 
-      {/* ── Sélecteur de scope (masqué en mono-lot) ─────────────────────── */}
-      {isMultiLot && (
-        <LotScopeSelector
-          lotsWithRef={lotsWithRef}
-          scope={kpiScope}
-          onChange={setKpiScope}
-          lotColor={lotColor}
-        />
-      )}
+        {/* ── KpiBar — réactive au scope (agrégé par défaut) ────────────── */}
+        <KpiBar global={displayedKpis} refDevis={displayedHeaderRefDevis} />
 
-      {/* ── KpiBar — réactive au scope (agrégé par défaut) ────────────── */}
-      <KpiBar global={displayedKpis} refDevis={displayedHeaderRefDevis} />
-
-      {/* ── Filtres rapides ─────────────────────────────────────────────── */}
-      <FiltersBar
-        filters={filters}
-        counts={filterCounts}
-        onToggle={toggleFilter}
-        onClear={clearFilters}
-        anyFilter={anyFilter}
-        onCollapseAll={() => {
-          const next = {}
-          for (const c of cats) next[c.id] = true
-          setBlocCollapsed(next)
-          // En multi-lot, on plie aussi les lots
-          if (isMultiLot) {
-            const nextLots = {}
-            for (const lot of lotsWithRef) nextLots[lot.id] = true
-            setLotCollapsed(nextLots)
-          }
-        }}
-        onExpandAll={() => {
-          setBlocCollapsed({})
-          setLotCollapsed({})
-        }}
-        anyCollapsed={
-          Object.values(blocCollapsed).some(Boolean) ||
-          Object.values(lotCollapsed).some(Boolean)
-        }
-      />
-
-      {/* ── Sections par lot (filtrées selon le scope) ──────────────────── */}
-      {visibleLots.map((lot) => (
-        <LotBlocsSection
-          key={lot.id}
-          lot={lot}
-          orderedLots={lotsWithRef}
-          refDevis={refDevisByLot[lot.id]}
-          cats={catsByLot[lot.id] || []}
-          lines={linesByLot[lot.id] || []}
-          additifs={additifsByLot[lot.id] || []}
-          reelByLine={reelByLine}
-          membreByLine={membreByLine}
-          fournisseurs={fournisseurs}
-          membresProjet={membres}
-          contexteTiers={contexteTiers}
+        {/* ── Filtres rapides ─────────────────────────────────────────────── */}
+        <FiltersBar
+          filters={filters}
+          counts={filterCounts}
+          onToggle={toggleFilter}
+          onClear={clearFilters}
           anyFilter={anyFilter}
-          lineMatchesFilters={lineMatchesFilters}
-          additifMatchesFilters={additifMatchesFilters}
-          blocCollapsed={blocCollapsed}
-          blocTermine={blocTermine}
-          setBlocTermine={setBlocTermine}
-          isMultiLot={isMultiLot}
-          isCollapsed={isMultiLot ? Boolean(lotCollapsed[lot.id]) : false}
-          onToggleCollapse={() => toggleLotCollapsed(lot.id)}
-          lotKpis={computeKpis({ lotId: lot.id })}
-          handlers={handlers}
+          onCollapseAll={() => {
+            const next = {}
+            for (const c of cats) next[c.id] = true
+            setBlocCollapsed(next)
+            // En multi-lot, on plie aussi les lots
+            if (isMultiLot) {
+              const nextLots = {}
+              for (const lot of lotsWithRef) nextLots[lot.id] = true
+              setLotCollapsed(nextLots)
+            }
+          }}
+          onExpandAll={() => {
+            setBlocCollapsed({})
+            setLotCollapsed({})
+          }}
+          anyCollapsed={
+            Object.values(blocCollapsed).some(Boolean) || Object.values(lotCollapsed).some(Boolean)
+          }
         />
-      ))}
 
-      {/* ── Additifs orphelins (legacy, lot_id IS NULL) — masqués en scope lot ── */}
-      {kpiScope === '__all__' && orphanAdditifs.length > 0 && (
-        <OrphanAdditifsSection
-          additifs={orphanAdditifs.filter(additifMatchesFilters)}
-          totalOrphans={orphanAdditifs.length}
-          updateAdditif={updateAdditif}
-          deleteAdditif={deleteAdditif}
+        {/* ── Sections par lot (filtrées selon le scope) ──────────────────── */}
+        {visibleLots.map((lot) => (
+          <LotBlocsSection
+            key={lot.id}
+            lot={lot}
+            orderedLots={lotsWithRef}
+            refDevis={refDevisByLot[lot.id]}
+            cats={catsByLot[lot.id] || []}
+            lines={linesByLot[lot.id] || []}
+            additifs={additifsByLot[lot.id] || []}
+            reelByLine={reelByLine}
+            membreByLine={membreByLine}
+            fournisseurs={fournisseurs}
+            membresProjet={membres}
+            contexteTiers={contexteTiers}
+            anyFilter={anyFilter}
+            lineMatchesFilters={lineMatchesFilters}
+            additifMatchesFilters={additifMatchesFilters}
+            blocCollapsed={blocCollapsed}
+            blocTermine={blocTermine}
+            setBlocTermine={setBlocTermine}
+            isMultiLot={isMultiLot}
+            isCollapsed={isMultiLot ? Boolean(lotCollapsed[lot.id]) : false}
+            onToggleCollapse={() => toggleLotCollapsed(lot.id)}
+            lotKpis={computeKpis({ lotId: lot.id })}
+            handlers={handlers}
+          />
+        ))}
+
+        {/* ── Additifs orphelins (legacy, lot_id IS NULL) — masqués en scope lot ── */}
+        {kpiScope === '__all__' && orphanAdditifs.length > 0 && (
+          <OrphanAdditifsSection
+            additifs={orphanAdditifs.filter(additifMatchesFilters)}
+            totalOrphans={orphanAdditifs.length}
+            updateAdditif={updateAdditif}
+            deleteAdditif={deleteAdditif}
+          />
+        )}
+
+        {/* ── Récap Paiements (groupé par personne × lot / fournisseur × lot) — scope ── */}
+        <VueParTiers
+          lignes={lignesParTiers}
+          contexteTiers={contexteTiers}
+          canEdit={canEdit}
+          onSetGroupe={setGroupe}
+          onSetTotalGroupe={setTotalGroupe}
         />
-      )}
-
-      {/* ── Récap Paiements (groupé par personne × lot / fournisseur × lot) — scope ── */}
-      <RecapPaiements
-        lines={recapData.lines}
-        membres={membres}
-        reel={recapData.reel}
-        reelByLine={reelByLine}
-        membreByLine={membreByLine}
-        fournisseurs={fournisseurs}
-        lotIdByDevisId={lotIdByDevisId}
-        lotInfoMap={lotInfoMap}
-        isMultiLot={isMultiLot}
-        onSaveGroupTotal={saveGroupTotal}
-        onSaveGroupPaid={saveGroupPaid}
-        onSaveGroupTva={saveGroupTva}
-        onSaveFournisseurGroupTotal={saveFournisseurGroupTotal}
-        onSaveFournisseurGroupPaid={saveFournisseurGroupPaid}
-        onSaveFournisseurGroupTva={saveFournisseurGroupTva}
-      />
-      </div>{/* /body */}
+      </div>
+      {/* /body */}
     </div>
   )
 }
@@ -1475,16 +1489,10 @@ function LotBlocsSection({
         ) : (
           <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'var(--txt-3)' }} />
         )}
-        <span
-          className="w-3 h-3 rounded-full shrink-0"
-          style={{ background: color }}
-        />
+        <span className="w-3 h-3 rounded-full shrink-0" style={{ background: color }} />
         <Package className="w-3.5 h-3.5 shrink-0" style={{ color }} />
         <div className="flex-1 min-w-0">
-          <p
-            className="text-xs font-bold tracking-wide truncate"
-            style={{ color: 'var(--txt)' }}
-          >
+          <p className="text-xs font-bold tracking-wide truncate" style={{ color: 'var(--txt)' }}>
             {lot.title}
           </p>
           <p className="text-[10px] mt-0.5" style={{ color: 'var(--txt-3)' }}>
@@ -1511,11 +1519,7 @@ function LotBlocsSection({
               </span>
             }
           />
-          <KpiChip
-            label="Marge"
-            value={fmtEur(lotKpis.margeReelle)}
-            color={margeColor}
-          />
+          <KpiChip label="Marge" value={fmtEur(lotKpis.margeReelle)} color={margeColor} />
         </div>
       </div>
 
@@ -1575,7 +1579,10 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
         ) : (
           <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--txt-3)' }} />
         )}
-        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: 'var(--txt-3)' }} />
+        <span
+          className="w-2.5 h-2.5 rounded-full shrink-0"
+          style={{ background: 'var(--txt-3)' }}
+        />
         <span
           className="text-[11px] font-bold uppercase tracking-widest flex-1"
           style={{ color: 'var(--txt-3)' }}

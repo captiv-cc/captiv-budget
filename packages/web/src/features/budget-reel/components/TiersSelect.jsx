@@ -145,9 +145,7 @@ export default function TiersSelect({
           {tiers?.id ? (
             tiers.nom
           ) : (
-            <span style={{ opacity: 0.45 }}>
-              {peutChoisirPersonne ? 'Tiers…' : 'Fournisseur…'}
-            </span>
+            <span style={{ opacity: 0.45 }}>{peutChoisirPersonne ? 'Tiers…' : 'Fournisseur…'}</span>
           )}
         </span>
         {tiers?.id && (

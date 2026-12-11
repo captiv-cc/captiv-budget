@@ -106,9 +106,17 @@ ALTER TABLE public.budget_reel
 -- l'anti-objectif nomme par la spec. La nature reste modifiable : le trigger
 -- ne touche que les lignes qui n'en portent pas, ou qui portent le defaut
 -- alors que le regime dit autre chose.
+-- SECURITY DEFINER, et pas par confort : le trigger s'execute sinon avec les
+-- droits de l'appelant, donc d'un compte authenticated, a qui nous venons de
+-- retirer EXECUTE sur nature_du_regime. Toute creation de ligne depuis l'app
+-- echouait alors en 403, « permission denied for function nature_du_regime ».
+-- search_path fige, parce qu'une fonction DEFINER qui resout ses noms dans le
+-- schema de l'appelant execute ce que l'appelant y a mis.
 CREATE OR REPLACE FUNCTION public.budget_reel_nature_defaut()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF NEW.tiers_nature IS NULL
