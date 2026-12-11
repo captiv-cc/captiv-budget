@@ -238,7 +238,135 @@ chantier.
 
 ---
 
-## 7. Le piège à retenir
+## 7. La boîte à outils, en détail
+
+### 7.1 Le principe : peu d'outils, et gros
+
+Le Desk a 130 tables. **Il ne faut surtout pas les exposer.** Un agent à qui on
+donne soixante outils CRUD fait trois appels, se perd et devine le reste.
+
+Un agent à qui on donne quinze verbes qui correspondent au métier répond juste.
+Donc chaque outil fait le travail de jointure et rend une réponse complète.
+
+Quatre règles :
+
+- **Un outil répond à une question**, pas à une table.
+- **Chaque lecture renvoie les identifiants**, pour que l'écriture puisse s'y
+  référer ensuite.
+- **Chaque écriture renvoie le lien vers l'écran du Desk**, pour aller relire
+  en un clic.
+- **Aucun outil n'expose les colonnes sensibles de `contacts`** tant qu'elles
+  y sont.
+
+### 7.2 Ce que le schéma permet déjà, et qu'on sous-exploite
+
+Trois découvertes en relisant les tables, qui changent ce qui est possible :
+
+- **`budget_reel.devis_line_id` existe.** La dépense réelle est rattachée à la
+  ligne vendue. L'écart est donc calculable **poste par poste**, pas seulement
+  en global. C'est la donnée la plus précieuse du Desk et aucun écran ne la
+  montre sous cette forme.
+- **`projects.lat`, `lon`, `date_debut`, `date_fin` sont renseignés.**
+- **`projects.drive_url` et `cloture_notes` existent déjà**, vides.
+
+### 7.3 Lire
+
+| Outil | Ce qu'il répond |
+|---|---|
+| `chercher_projet` | « le festival de l'été dernier », par nom, date ou statut |
+| `lire_projet` | tout l'essentiel en un appel : dates, lieu, devis, marge, factures, effectif, matériel |
+| `lire_devis` | entête, catégories, lignes, totaux calculés par le moteur |
+| `ecart_devis_reel` | **poste par poste** : vendu, dépensé, écart, via `devis_line_id` |
+| `lister_factures` | avec échéance et retard calculés |
+| `lire_equipe` | qui, poste, régime, tarif, contrat signé, présence, hébergement |
+| `lire_materiel` | une liste et sa version, à plat |
+| `lire_deroule` | les créneaux par lane et par jour |
+| `historique_tarifs` | ce qu'un poste a coûté sur tous les projets : mini, médiane, maxi |
+| `projets_similaires` | les projets comparables, pour partir d'une base |
+
+Les deux derniers n'existent nulle part dans l'interface. Ce sont des
+questions que la base sait répondre et que personne ne lui pose.
+
+### 7.4 Écrire, en brouillon
+
+| Outil | Ce qu'il produit |
+|---|---|
+| `creer_devis_brouillon` | un devis en `brouillon`, catégories et lignes, à partir d'un projet similaire ou d'un brief |
+| `ajouter_lignes_devis` | des lignes dans un devis existant |
+| `ajouter_lignes_budget_reel` | depuis une facture fournisseur lue |
+| `marquer_facture_reglee` | le rapprochement bancaire |
+| `creer_membres_depuis_devis` | les lignes `is_crew` deviennent des postes d'équipe |
+| `rediger_bilan_cloture` | remplit `cloture_notes`, resté vide depuis le début |
+
+**L'agent n'écrit jamais un total.** Il pose des lignes, `calcLine` et
+`calcSynthese` calculent avec les taux de l'organisation.
+
+### 7.5 Comparer et lire des documents
+
+| Outil | Ce qu'il fait |
+|---|---|
+| `lire_document` | PDF ou image vers données structurées. Le patron existe déjà deux fois |
+| `comparer_liste_materiel` | un devis de loueur contre une version de liste : manquant, en trop, prix changé |
+| `comparer_devis_versions` | ce qui a bougé entre deux versions d'un devis |
+
+---
+
+## 8. Les connexions
+
+### 8.1 Ce qui est déjà branché
+
+À ne pas refaire : **Universign** pour la signature des devis, **Deezer** et
+**YouTube** pour les musiques, **Expo** pour les notifications, et un flux
+**iCal sortant** pour les plannings.
+
+### 8.2 Par ordre de valeur
+
+**1. Qonto.** Facturation et rapprochement. Crochet `factures.qonto_url` déjà
+présent. Détail en section 4, étape 5.
+
+**2. Google Drive.** `projects.drive_url` existe déjà, vide. Rushs, exports,
+documents loueur. L'onglet Production le promet depuis longtemps. Google
+publie ses serveurs MCP Workspace.
+
+**3. La météo. C'est l'idée que je n'avais pas eue avant de relire le schéma.**
+
+`projects` porte `lat`, `lon`, `date_debut` et `date_fin`. Tout est là, il n'y
+a rien à saisir.
+
+Pour une captation en extérieur, la météo n'est pas une curiosité, c'est une
+donnée de production : du vent sur une grue, de la pluie sur un plan de
+tournage, du soleil rasant sur une heure de direct. À J-3, l'agent peut
+annoncer le risque sur le déroulé et sur les postes concernés.
+
+Open-Meteo est gratuit et sans authentification. Coût quasi nul, et je n'ai vu
+aucun concurrent le faire.
+
+**4. Gmail.** Étroit : retrouver le fil d'un devis, classer une facture
+fournisseur reçue. Pas d'envoi automatique.
+
+**5. Movinmotion.** Remplacerait `movinmotion_contrat_ok`, une case à cocher,
+par un état réel. **Un agrégateur mentionne une API ouverte, information non
+vérifiée auprès de l'éditeur.** À confirmer avant d'y compter.
+
+**6. Un outil comptable** (Pennylane, Sage). Export en fin de mois, pas de
+temps réel. À regarder seulement quand la facturation Qonto tourne.
+
+**7. SACEM et SACD.** Le module musiques a déjà 24 colonnes d'autorisations.
+L'existence d'une API publique est à vérifier, je n'en sais rien.
+
+### 8.3 Ce que je ne brancherais pas
+
+**WhatsApp**, pour les raisons de la section 6.
+
+**Frame.io, Vimeo Review.** Le module Livrables fait déjà la validation par
+lien. Ce serait remplacer quelque chose qui marche.
+
+**Les plateformes d'hébergement.** Pas d'API réaliste, et le rooming dérivé
+des nuits fonctionne.
+
+---
+
+## 9. Le piège à retenir
 
 Un agent qui lit une facture, un mail ou un PDF de loueur lit du texte écrit
 par quelqu'un d'autre. Ce texte peut contenir des instructions. Un devis
