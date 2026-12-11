@@ -12,6 +12,7 @@
  *   Additifs orphelins (lot_id IS NULL, legacy) regroupés dans « Hors lot ».
  */
 import { useState, useEffect, useCallback, useMemo, Fragment } from 'react'
+import { cascade } from '../../lib/budgetReelTotaux'
 import { useProjet } from '../ProjetLayout'
 import { supabase } from '../../lib/supabase'
 import { useProjectPermissions } from '../../hooks/useProjectPermissions'
@@ -604,6 +605,12 @@ export default function BudgetReelTab() {
     let resteRegler = 0
     let tvaRecuperable = 0
 
+    // Ce que la cascade consomme : le montant projete de chaque ligne, avec son
+    // regime. L'interne n'est pas un cout, c'est du benefice : cascade() les
+    // separe, et coutReelProjete ci-dessus continue de tout additionner pour
+    // les ecrans qui n'ont pas encore ete reprise.
+    const lignesCascade = []
+
     for (const line of scopedLines) {
       const cp = refCout(line, membreByLine[line.id])
       coutPrevu += cp
@@ -619,12 +626,18 @@ export default function BudgetReelTab() {
       } else {
         coutReelProjete += cp
       }
+      // Le regime vit sur la ligne de devis, pas sur la saisie du reel.
+      lignesCascade.push({
+        regime: line.regime,
+        montant_ht: isSaisie ? e.montant_ht : cp,
+      })
     }
     for (const a of scopedAdditifs) {
       coutReelConfirme += a.montant_ht || 0
       coutReelProjete += a.montant_ht || 0
       if (!a.paye) resteRegler += a.montant_ht || 0
       tvaRecuperable += ((a.montant_ht || 0) * (Number(a.tva_rate) || 0)) / 100
+      lignesCascade.push({ regime: a.regime, montant_ht: a.montant_ht })
     }
 
     // Vente HT :
@@ -694,6 +707,9 @@ export default function BudgetReelTab() {
       tvaRate = Number(refDevisByLot[lotsWithRef[0]?.id]?.tva_rate) || 20
     }
 
+    // La cascade : Vente - Couts externes = Marge brute, dont Interne et Reste.
+    const casc = cascade(lignesCascade, venteHT)
+
     const tvaCollectee = (venteHT * tvaRate) / 100
     const tvaAReverser = Math.max(0, tvaCollectee - tvaRecuperable)
     const ecartCout = coutReelProjete - coutPrevu
@@ -705,6 +721,11 @@ export default function BudgetReelTab() {
 
     return {
       venteHT,
+      coutsExternes: casc.coutsExternes,
+      margeBrute: casc.margeBrute,
+      interne: casc.interne,
+      resteMarge: casc.reste,
+      pctMargeBrute: casc.pctMargeBrute,
       coutPrevu,
       coutReelConfirme,
       coutReelProjete,

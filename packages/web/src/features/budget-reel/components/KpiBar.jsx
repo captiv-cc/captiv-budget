@@ -12,8 +12,8 @@ export default function KpiBar({ global: g, refDevis }) {
   const ecartColor =
     g.ecartCout > 0.01 ? 'var(--red)' : g.ecartCout < -0.01 ? 'var(--green)' : 'var(--txt-3)'
   const margeColor =
-    g.margeReelle < 0 ? 'var(--red)' : g.deltaMarge < -0.01 ? 'var(--amber)' : 'var(--green)'
-  const margePct = g.venteHT ? (g.margeReelle / g.venteHT) * 100 : 0
+    g.margeBrute < 0 ? 'var(--red)' : g.deltaMarge < -0.01 ? 'var(--amber)' : 'var(--green)'
+  const pctBrute = (g.pctMargeBrute || 0) * 100
   const ecartPct = g.coutPrevu ? (g.ecartCout / g.coutPrevu) * 100 : 0
 
   const Block = ({ label, children, flex = 1 }) => (
@@ -71,19 +71,31 @@ export default function KpiBar({ global: g, refDevis }) {
 
         <Sep />
 
-        <Block label="Marge  prévue → réelle" flex={1.4}>
+        {/* La marge brute, et ses DEUX parts, toujours ensemble.
+            L'interne n'est pas un cout : c'est du benefice. L'additionner aux
+            couts externes faisait disparaitre 800 € de travail de Hugo dans une
+            ligne de depense, et affichait « marge 0 % » sur un bloc qui ne
+            porte que son travail. */}
+        <Block label="Marge brute  prévue → réelle" flex={1.8}>
           <div className="flex items-baseline gap-1.5">
             <span className="font-semibold tabular-nums text-sm" style={{ color: 'var(--purple)' }}>
               {fmtEur(g.margePrevue)}
             </span>
             <span style={{ color: 'var(--txt-3)', fontSize: 11 }}>→</span>
             <span className="font-bold tabular-nums text-lg" style={{ color: margeColor }}>
-              {fmtEur(g.margeReelle)}
+              {fmtEur(g.margeBrute)}
             </span>
           </div>
-          <p className="text-[10px]" style={{ color: margeColor }}>
-            {margePct.toFixed(1)} % du CA · {g.deltaMarge > 0 ? '+' : ''}
-            {fmtEur(g.deltaMarge)} vs prévu
+          <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
+            {/* null, et non 0 ou 100 : une marge de 100 % sur un cout nul est
+                une donnee manquante qui se lit comme une victoire. */}
+            <span style={{ color: margeColor }}>
+              {g.pctMargeBrute === null ? 'pas de vente posée' : `${pctBrute.toFixed(1)} % du CA`}
+            </span>
+            {' · dont '}
+            <span style={{ color: 'var(--txt-2)' }}>{fmtEur(g.interne)} interne</span>
+            {' et '}
+            <span style={{ color: 'var(--txt-2)' }}>{fmtEur(g.resteMarge)} structure</span>
           </p>
         </Block>
       </div>
