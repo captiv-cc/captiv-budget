@@ -20,7 +20,6 @@ const TABS = [
   { key: 'metiers', label: 'Templates métiers', icon: Shield, component: TemplatesMetiersTab },
   { key: 'event_types', label: "Types d'événements", icon: CalendarClock, component: EventTypesTab },
   { key: 'plan_categories', label: 'Catégories de plans', icon: MapIcon, component: PlanCategoriesTab },
-  // placeholders pour plus tard
   {
     key: 'outils',
     label: 'Outils',

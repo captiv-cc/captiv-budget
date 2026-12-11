@@ -12,9 +12,12 @@
  *     liste vide : sinon un projet neuf de ce type n'aurait que le socle.
  *   - Le socle (Projet, Accès) est toujours affiché : case cochée, désactivée,
  *     jamais enregistrée.
- *   - Chaque clic s'enregistre seul. Une écriture que la RLS refuse renvoie
- *     error null et zéro ligne : on la compte comme un échec et on revient en
- *     arrière.
+ *   - Chaque clic s'enregistre seul, et l'écran ne change qu'après la réponse
+ *     de la base. Une écriture que la RLS refuse renvoie error null et zéro
+ *     ligne : on la compte comme un échec, rien ne change à l'écran.
+ *   - Si le chargement échoue, la grille n'est pas affichée : une grille qui
+ *     ne sait pas ce qu'elle montre afficherait « tout coché » et un clic
+ *     écraserait le préréglage réellement enregistré.
  *
  * Accessible uniquement aux admins (route gardée via Settings).
  */
@@ -33,11 +36,19 @@ export default function OutilsTab() {
   // type_projet -> liste de clés ; un type absent n'a pas de préréglage.
   const [prereglages, setPrereglages] = useState({})
   const [chargement, setChargement] = useState(true)
+  const [echec, setEchec] = useState(false)
+  const [essai, setEssai] = useState(0)
   const [enCours, setEnCours] = useState(null) // type en cours d'écriture
 
   useEffect(() => {
-    if (!org?.id) return
+    if (!org?.id) {
+      setChargement(false)
+      setEchec(true)
+      return
+    }
     let annule = false
+    setChargement(true)
+    setEchec(false)
     ;(async () => {
       // Au plus huit lignes par organisation (une par type) : très loin des
       // 1 000 lignes où PostgREST tronque.
@@ -46,12 +57,12 @@ export default function OutilsTab() {
         .select('type_projet, outils')
         .eq('org_id', org.id)
       if (annule) return
-      if (error) notify.error('Les préréglages n\'ont pas pu être chargés.')
+      if (error) setEchec(true)
       else setPrereglages(Object.fromEntries((data || []).map((r) => [r.type_projet, r.outils || []])))
       setChargement(false)
     })()
     return () => { annule = true }
-  }, [org?.id])
+  }, [org?.id, essai])
 
   // Liste affichée pour un type : null (aucun préréglage) = tout coché.
   const liste = (type) => prereglages[type] ?? null
@@ -104,6 +115,27 @@ export default function OutilsTab() {
     )
   }
 
+  if (echec) {
+    return (
+      <div>
+        <h2 className="text-base font-semibold" style={{ color: 'var(--txt)' }}>
+          Préréglages par type
+        </h2>
+        <p className="text-xs mt-2" style={{ color: 'var(--txt-3)' }}>
+          Les préréglages n&apos;ont pas pu être chargés.
+        </p>
+        <button
+          type="button"
+          onClick={() => setEssai((n) => n + 1)}
+          className="ui-btn text-xs font-medium rounded-md px-3 mt-3"
+          style={{ minHeight: 44, border: '1px solid var(--brd)', color: 'var(--txt)' }}
+        >
+          Réessayer
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div>
       <h2 className="text-base font-semibold" style={{ color: 'var(--txt)' }}>
@@ -122,8 +154,14 @@ export default function OutilsTab() {
                 Outil
               </th>
               {TYPES_PROJET.map((type) => (
-                <th key={type} className="font-medium px-2" style={{ color: 'var(--txt-2)', minWidth: 96 }}>
+                <th key={type} className="font-medium px-2" style={{ color: 'var(--txt-2)', minWidth: 96, paddingTop: 6, paddingBottom: 6 }}>
                   {type}
+                  <span
+                    className="block text-[10px] font-normal"
+                    style={{ color: 'var(--txt-3)' }}
+                  >
+                    {liste(type) == null ? 'Tous les outils' : 'Préréglage'}
+                  </span>
                 </th>
               ))}
             </tr>
