@@ -7,10 +7,16 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : conçu, validé par Hugo le 11/12/2026, pas commencé.**
-Aucune ligne de code écrite. Une seule migration existe,
-`20261211210000_fusion_fournisseur_cinecom.sql`, testée en local, **non
-poussée**.
+**État : étape 1 livrée le 11/12/2026, étapes 2 à 6 non commencées.**
+
+Les lots portent un numéro, l'acceptation fige le budget, le budget réel suit
+le devis figé, et le numéro s'imprime sur le PDF et les pages clientes. Les
+migrations `20261212090000_devis_lots_numero.sql` et
+`20261212091000_devis_lots_figeage.sql` sont passées en production, et la
+fonction Edge `devis-public` est déployée.
+
+Reste non poussée : `20261211210000_fusion_fournisseur_cinecom.sql`, testée en
+local seulement, qui relève de l'étape 4.
 
 ### Ce qui est déjà là et qu'on garde
 
@@ -30,7 +36,7 @@ Hugo sont donc déjà couverts côté données.
 
 Dans l'ordre, chaque étape rendant la suivante possible :
 
-1. Numérotation des lots, figeage du budget à l'acceptation.
+1. ~~Numérotation des lots, figeage du budget à l'acceptation.~~ **Fait.**
 2. Lignes de facture et préparation Qonto.
 3. Factures hors projet, avec leur migration de sécurité.
 4. Budget réel refait : nature du tiers, deux vues, densité.
