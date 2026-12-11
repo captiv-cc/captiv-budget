@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { joursARisque, jourLong } from '../../lib/meteo'
 import { infosManquantes } from '../../lib/embauches'
+import { joursAVenir } from './tournage'
 
 /**
  * Les règles qui alimentent le bloc « Aujourd'hui » de l'accueil.
@@ -32,18 +33,34 @@ function aujourdhui() {
   return new Date().toISOString().slice(0, 10)
 }
 
-/** Les projets en cours dont le tournage approche, avec leur lieu. */
+/**
+ * Les projets en cours qui tournent dans les trois semaines, avec leur lieu.
+ *
+ * Les jours viennent de `projects.metadata.periodes.tournage`, que la fiche
+ * projet possède. `projects.date_debut`, que cette fonction lisait, est vide
+ * sur la plupart des projets : aucun de ceux de Hugo n'était retenu, donc ni
+ * la météo ni l'hébergement n'avaient quoi que ce soit à dire.
+ *
+ * `debut` et `fin` sont les bornes des jours de tournage À VENIR, et non la
+ * période entière : une météo sur un jour déjà passé n'intéresse personne.
+ */
 async function projetsProches(orgId) {
   const { data } = await supabase
     .from('projects')
-    .select('id, title, status, date_debut, date_fin, lat, lon, lieu_text')
+    .select('id, title, status, metadata, lat, lon, lieu_text')
     .eq('org_id', orgId)
     .eq('status', 'en_cours')
-    .not('date_debut', 'is', null)
-    .lte('date_debut', dansNJours(JOURS_PROCHES))
-    .order('date_debut', { ascending: true })
-    .limit(10)
-  return data || []
+    .limit(200)
+
+  const limite = dansNJours(JOURS_PROCHES)
+  return (data || [])
+    .map((p) => {
+      const jours = joursAVenir(p)
+      return { ...p, jours, date_debut: jours[0] || null, date_fin: jours[jours.length - 1] || null }
+    })
+    .filter((p) => p.date_debut && p.date_debut <= limite)
+    .sort((a, b) => a.date_debut.localeCompare(b.date_debut))
+    .slice(0, 10)
 }
 
 /** Pluie ou rafales sur les jours de tournage. */

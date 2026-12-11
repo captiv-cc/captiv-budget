@@ -415,3 +415,17 @@ SELECT '66666666-6666-6666-6666-666666666666', m.contact_id, m.nom, m.prenom, m.
   ) AS v(rang, infos, fait, signe) ON v.rang = m.rang
  WHERE NOT EXISTS (
    SELECT 1 FROM embauches e WHERE e.dossier_id = '66666666-6666-6666-6666-666666666666');
+
+-- Les jours de tournage vivent dans metadata.periodes.tournage, que la fiche
+-- projet possède et propage au planning. `projects.date_debut` ne les porte
+-- pas : c'est pour ça que l'accueil annonçait « aucune date posée » sur des
+-- projets dont la fiche affichait « TOURNAGE · 2 jours ».
+UPDATE projects
+   SET metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
+         'periodes', jsonb_build_object(
+           'tournage', jsonb_build_object('ranges', jsonb_build_array(
+             jsonb_build_object('start', (CURRENT_DATE + 9)::text, 'end', (CURRENT_DATE + 11)::text)
+           ))
+         )
+       )
+ WHERE id = '33333333-3333-3333-3333-333333333333';

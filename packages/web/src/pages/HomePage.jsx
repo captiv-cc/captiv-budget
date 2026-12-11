@@ -7,6 +7,7 @@ import LivrablesGlobalWidget from '../features/livrables/components/LivrablesGlo
 import NotificationsWidget from '../components/NotificationsWidget'
 import AujourdhuiBloc from '../features/accueil/AujourdhuiBloc'
 import SurLeTerrain from '../features/accueil/SurLeTerrain'
+import { prochainTournage } from '../features/accueil/tournage'
 import { Button, Card, EtatVide, MetricCard, SectionTitle } from '../components/ui'
 import { Plus, ArrowRight, Lock } from 'lucide-react'
 
@@ -71,6 +72,7 @@ export default function HomePage() {
   const [chargement, setChargement] = useState(true)
   const [projets, setProjets] = useState([])
   const [presences, setPresences] = useState([])
+  const [projetsEnCours, setProjetsEnCours] = useState([])
   const [stats, setStats] = useState({
     projetsActifs: 0,
     livrables: 0,
@@ -132,14 +134,16 @@ export default function HomePage() {
           .is('deleted_at', null)
           .not('statut', 'in', '("livre","archive")'),
 
+        // Les jours de tournage vivent dans projects.metadata.periodes, que la
+        // fiche projet possède, et non dans projects.date_debut, vide sur la
+        // plupart des projets : NICOLLIN affiche « TOURNAGE · 2 jours » sur
+        // sa fiche pendant que l'accueil annonçait « aucune date posée ».
         supabase
           .from('projects')
-          .select('date_debut')
+          .select('id, title, metadata')
           .eq('org_id', org.id)
           .eq('status', 'en_cours')
-          .gte('date_debut', new Date().toISOString().slice(0, 10))
-          .order('date_debut', { ascending: true })
-          .limit(1),
+          .limit(200),
 
         // « Sur le terrain » lit projet_session_membres, la source que lit
         // la Logistique, et non projet_membres.presence_days qui n'en est
@@ -148,7 +152,7 @@ export default function HomePage() {
         // logistique n'en connaissait que quatre.
         supabase
           .from('projet_session_membres')
-          .select('membre_id, presence_days, projects!inner(id, title, org_id, status)')
+          .select('membre_id, project_id, presence_days, projects!inner(org_id, status)')
           .eq('projects.org_id', org.id)
           .eq('projects.status', 'en_cours')
           .limit(1000),
@@ -159,7 +163,7 @@ export default function HomePage() {
       const { count: nbActifs } = lu(1)
       const { data: membres, count: nbMembres } = lu(2)
       const { data: livrables } = lu(3)
-      const { data: prochains } = lu(4)
+      const { data: projetsEnCours } = lu(4)
       const { data: presences } = lu(5)
 
       const auj = new Date().toISOString().slice(0, 10)
@@ -169,6 +173,7 @@ export default function HomePage() {
 
       if (projs) setProjets(projs)
       setPresences(presences || [])
+      setProjetsEnCours(projetsEnCours || [])
       setStats({
         projetsActifs: nbActifs || 0,
         livrables: livrables?.length || 0,
@@ -184,7 +189,7 @@ export default function HomePage() {
         // annonçait un chiffre dérisoire au lieu de dire qu'on ne sait pas.
         // Le suivi des contrats vit dans Embauches, et la règle
         // « Aujourd'hui » va l'y chercher.
-        prochaineEcheance: prochains?.[0]?.date_debut || null,
+        prochaineEcheance: prochainTournage(projetsEnCours),
       })
     } finally {
       setChargement(false)
@@ -418,7 +423,7 @@ export default function HomePage() {
                 Sur le terrain
               </SectionTitle>
               <Card padded={false}>
-                <SurLeTerrain membres={presences} />
+                <SurLeTerrain projets={projetsEnCours} presences={presences} />
               </Card>
             </div>
           )}

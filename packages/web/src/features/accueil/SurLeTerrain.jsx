@@ -10,18 +10,18 @@
  * dit : la dimension calendaire. Les compteurs disent combien, les
  * deadlines disent quand il faut rendre, celui-ci dit quand on tourne.
  *
- * Les dates viennent de `projet_membres.presence_days`, un tableau de
- * dates tenu à jour parce que la logistique en dérive les nuits
- * d'hébergement. Pas d'argent ici, l'accueil s'ouvre en réunion.
+ * Les dates viennent de `projects.metadata.periodes.tournage`, que la fiche
+ * projet possède. L'effectif, lui, vient des participations de session.
+ * Pas d'argent ici, l'accueil s'ouvre en réunion.
  */
 import { Link } from 'react-router-dom'
 import { EtatVide } from '../../components/ui'
-import { grouperParJour } from './terrain'
+import { joursDeTournage } from './tournage'
 
 const JOUR = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
 
-export default function SurLeTerrain({ membres }) {
-  const jours = grouperParJour(membres)
+export default function SurLeTerrain({ projets, presences }) {
+  const jours = joursDeTournage(projets, presences)
 
   if (!jours.length) {
     return <EtatVide>Aucun jour de tournage à venir.</EtatVide>
@@ -58,9 +58,14 @@ export default function SurLeTerrain({ membres }) {
             <span className="text-[11px] truncate flex-1" style={{ color: 'var(--txt-3)' }}>
               {j.projets.map(([, titre]) => titre).join(', ')}
             </span>
-            <span className="text-[11px] shrink-0" style={{ color: 'var(--txt-3)' }}>
-              {j.nb} pers.
-            </span>
+            {/* Pas d'effectif tant qu'aucune session ne porte de présence :
+                la date est connue, l'équipe non. Mieux vaut un blanc qu'un
+                « 0 pers. » qui laisse croire que personne n'y va. */}
+            {j.nb > 0 && (
+              <span className="text-[11px] shrink-0" style={{ color: 'var(--txt-3)' }}>
+                {j.nb} pers.
+              </span>
+            )}
           </Ligne>
         )
       })}

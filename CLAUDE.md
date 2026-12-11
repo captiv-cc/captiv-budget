@@ -156,6 +156,22 @@ GRANT  EXECUTE ON FUNCTION public.ma_fonction(uuid) TO authenticated;
 passer si le total dérive. Quand on ouvre volontairement une fonction, on met le
 compte à jour dans `supabase/tests/securite.sql`, jamais l'inverse.
 
+### Les jours de tournage sont dans metadata, pas dans date_debut
+
+`projects.date_debut` est vide sur la plupart des projets en production. Les
+jours de tournage vivent dans **`projects.metadata.periodes.tournage.ranges`**,
+que la fiche projet possède et propage ensuite au planning sous forme d'events
+en lecture seule (`projectPeriodSync.js`). Passer par `extractPeriodes()` et
+`expandDays()` de `lib/projectPeriodes.js`, qui savent aussi relire les
+anciennes chaînes libres.
+
+`jours_tournage` existe en base mais **aucun écran ne la lit** : ce n'est pas
+la source.
+
+Une règle de l'accueil adossée à `date_debut` ne voyait aucun projet de Hugo :
+NICOLLIN affichait « TOURNAGE · 2 jours · 09/12 16/12 » sur sa fiche pendant
+que l'accueil annonçait « aucune date posée ».
+
 ### Les présences ont une source et un miroir
 
 La vérité des présences est dans **`projet_session_membres.presence_days`**,
