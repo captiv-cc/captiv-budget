@@ -10,10 +10,12 @@
  * ligne dans son interface : un bloc colle n'aurait nulle part ou aller.
  *
  * Un ecart entre les lignes et ce qu'elles doivent egaler (le devis fige
- * pour une globale, le montant annonce pour un acompte) bloque toute la
- * copie. Un titre trop
- * long ne bloque que son propre champ : le reste de la ligne est juste, et
- * Qonto refuserait le titre seul.
+ * pour une globale, le montant annonce pour un acompte) bloque la copie des
+ * LIGNES. Un titre trop long ne bloque que son propre champ : le reste de la
+ * ligne est juste, et Qonto refuserait le titre seul.
+ *
+ * L'objet, lui, n'est jamais bloque : il ne depend pas des montants, et le
+ * saisir dans Qonto est le premier geste, avant meme d'ouvrir les lignes.
  */
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
@@ -29,7 +31,36 @@ const CHAMPS = [
   { cle: 'tva', label: 'TVA' },
 ]
 
-export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le devis' }) {
+// Une ligne « etiquette, valeur, bouton », partagee par l'en-tete de facture
+// et par chaque ligne. Hors du composant : definie a l'interieur, React la
+// remonterait a chaque rendu.
+function Champ({ label, valeur, contexte = '', inerte = false, copiee = false, onCopier }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="text-[11px] w-24 shrink-0 pt-1" style={{ color: 'var(--txt-3)' }}>
+        {label}
+      </span>
+      <span
+        className="text-xs flex-1 whitespace-pre-wrap break-words pt-1"
+        style={{ color: 'var(--txt)' }}
+      >
+        {valeur || ' '}
+      </span>
+      <button
+        type="button"
+        onClick={onCopier}
+        disabled={inerte}
+        aria-label={contexte ? `Copier ${label} ${contexte}` : `Copier ${label}`}
+        className="rounded-lg p-2 min-h-[44px] sm:min-h-0 shrink-0"
+        style={{ color: copiee ? 'var(--green)' : 'var(--txt-3)', opacity: inerte ? 0.4 : 1 }}
+      >
+        {copiee ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+      </button>
+    </div>
+  )
+}
+
+export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le devis', objet = '' }) {
   const [copie, setCopie] = useState('')
   const bloque = ecart !== 0
 
@@ -46,6 +77,7 @@ export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le dev
   }
 
   if (!lignes.length) return null
+
 
   return (
     <div
@@ -68,6 +100,19 @@ export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le dev
       </div>
 
       <div className="px-4 pb-3 space-y-3">
+        {objet && (
+          <div className="rounded-lg p-2 space-y-1" style={{ border: '1px solid var(--brd-sub)' }}>
+            <p className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--txt-3)' }}>
+              En-tête de la facture
+            </p>
+            <Champ
+              label="Objet"
+              valeur={objet}
+              copiee={copie === 'facture-objet'}
+              onCopier={() => copier('facture-objet', objet)}
+            />
+          </div>
+        )}
         {lignes.map((ligne, i) => {
           const q = champsQonto(ligne)
           const titreLong = titreTropLong(ligne.titre)
@@ -82,39 +127,16 @@ export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le dev
               </p>
               {CHAMPS.map(({ cle, label }) => {
                 const id = `${i}-${cle}`
-                const inerte = bloque || (cle === 'titre' && titreLong)
                 return (
-                  <div key={cle} className="flex items-start gap-2">
-                    <span
-                      className="text-[11px] w-24 shrink-0 pt-1"
-                      style={{ color: 'var(--txt-3)' }}
-                    >
-                      {label}
-                    </span>
-                    <span
-                      className="text-xs flex-1 whitespace-pre-wrap break-words pt-1"
-                      style={{ color: 'var(--txt)' }}
-                    >
-                      {q[cle] || ' '}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copier(id, q[cle])}
-                      disabled={inerte}
-                      aria-label={`Copier ${label} de la ligne ${i + 1}`}
-                      className="rounded-lg p-2 min-h-[44px] sm:min-h-0 shrink-0"
-                      style={{
-                        color: copie === id ? 'var(--green)' : 'var(--txt-3)',
-                        opacity: inerte ? 0.4 : 1,
-                      }}
-                    >
-                      {copie === id ? (
-                        <Check className="w-3.5 h-3.5" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
+                  <Champ
+                    key={cle}
+                    label={label}
+                    contexte={`de la ligne ${i + 1}`}
+                    valeur={q[cle]}
+                    inerte={bloque || (cle === 'titre' && titreLong)}
+                    copiee={copie === id}
+                    onCopier={() => copier(id, q[cle])}
+                  />
                 )
               })}
               {titreLong && (

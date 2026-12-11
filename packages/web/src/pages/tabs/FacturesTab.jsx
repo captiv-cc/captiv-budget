@@ -1340,6 +1340,7 @@ function FactureModal({
             lignes={lignes}
             ecart={ecart}
             reference={form.type === 'globale' ? 'le devis' : 'la facture'}
+            objet={form.objet || ''}
           />
 
           <label className="block">
