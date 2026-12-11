@@ -136,11 +136,13 @@ function NavItem({
         className={`flex items-center rounded-lg text-sm font-medium transition-all duration-150 ${
           collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-3 py-2'
         }`}
-        style={
-          isActive
+        // Les lignes sont des <a> : la règle CSS des 44 px ne les couvre pas.
+        style={{
+          minHeight: 44,
+          ...(isActive
             ? { background: 'var(--blue-bg)', color: 'var(--blue)' }
-            : { color: 'var(--txt-2)' }
-        }
+            : { color: 'var(--txt-2)' }),
+        }}
         onMouseEnter={(e) => {
           if (!isActive) e.currentTarget.style.background = 'var(--bg-hov)'
         }}
@@ -152,6 +154,12 @@ function NavItem({
         {!collapsed && (
           <>
             <span className="truncate flex-1">{tab.label}</span>
+            {/* Onglet masqué mais ouvert : seul cas où il figure dans la liste */}
+            {tab.masque && (
+              <span className="text-[11px] font-normal shrink-0" style={{ color: 'var(--txt-3)' }}>
+                masqué
+              </span>
+            )}
             {badge != null && (
               <span
                 className="text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0"
@@ -254,11 +262,9 @@ function SideNavContent({
     (!isMobilePanel || mobileMode === 'global')
   const showProject = !isMobilePanel || mobileMode === 'project'
   const showDivider = showGlobal && showProject // uniquement en desktop legacy
-  const headerTitle = !isMobilePanel
-    ? 'Projet'
-    : mobileMode === 'project'
-      ? 'Projet'
-      : 'Navigation'
+  // Le panneau du projet n'a plus de titre : seul le panneau global du drawer
+  // garde « Navigation ».
+  const headerTitle = mobileMode === 'global' ? 'Navigation' : null
 
   // Click n'importe où sur la sidebar (hors zones interactives) = toggle du
   // collapse. Gated par `onToggleCollapsed` : en mode drawer mobile la prop
@@ -349,19 +355,21 @@ function SideNavContent({
                 )}
               </button>
             )}
-            <p
-              className="text-[10px] font-semibold uppercase select-none truncate"
-              style={{ color: 'var(--txt-3)', letterSpacing: '0.12em' }}
-            >
-              {headerTitle}
-            </p>
+            {headerTitle && (
+              <p
+                className="text-[10px] font-semibold uppercase select-none truncate"
+                style={{ color: 'var(--txt-3)', letterSpacing: '0.12em' }}
+              >
+                {headerTitle}
+              </p>
+            )}
           </div>
         )}
         {onClose && (
           <button
             onClick={onClose}
             aria-label="Fermer le menu"
-            className="flex items-center justify-center rounded-md transition-all"
+            className="flex items-center justify-center rounded-md transition-all ml-auto"
             style={{
               width: '26px',
               height: '26px',
@@ -389,7 +397,7 @@ function SideNavContent({
                 : 'Réduire la sidebar projet (⌘B)'
             }
             aria-label={collapsed ? 'Développer la sidebar' : 'Réduire la sidebar'}
-            className="flex items-center justify-center rounded-md transition-all"
+            className="flex items-center justify-center rounded-md transition-all ml-auto"
             style={{
               width: '26px',
               height: '26px',
@@ -453,9 +461,17 @@ function SideNavContent({
         )}
 
         {showProject &&
-          renderedGroups.map((group) => (
+          renderedGroups.map((group, i) => (
             <div key={group.label}>
-              <GroupLabel label={group.label} collapsed={collapsed} />
+              {/* Pas d'intertitre : les groupes se lisent à l'espacement
+                  (16 px entre groupes, 2 px à l'intérieur). Replié, l'espace
+                  seul ne se lit pas à 48 px : on garde le filet. */}
+              {i > 0 &&
+                (collapsed ? (
+                  <div className="mx-3 my-2.5" style={{ height: '1px', background: 'var(--brd-sub)' }} />
+                ) : (
+                  <div className="h-4" aria-hidden="true" />
+                ))}
               <div className="space-y-0.5">
                 {group.tabs.map((tab) => {
                   const href = resolveHref(tab, projectId, singleDevisHref)
