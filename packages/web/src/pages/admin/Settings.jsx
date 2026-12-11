@@ -14,20 +14,7 @@ import TemplatesMetiersTab from './TemplatesMetiersTab'
 import EventTypesTab from './EventTypesTab'
 import OrganisationTab from './OrganisationTab'
 import PlanCategoriesTab from './PlanCategoriesTab'
-
-function Placeholder({ title }) {
-  return (
-    <div className="flex flex-col items-center justify-center h-[60vh] text-center">
-      <p className="text-2xl mb-2">🚧</p>
-      <p className="text-sm font-medium" style={{ color: 'var(--txt)' }}>
-        {title}
-      </p>
-      <p className="text-xs mt-1" style={{ color: 'var(--txt-3)' }}>
-        En cours de construction
-      </p>
-    </div>
-  )
-}
+import OutilsTab from './OutilsTab'
 
 const TABS = [
   { key: 'metiers', label: 'Templates métiers', icon: Shield, component: TemplatesMetiersTab },
@@ -38,7 +25,7 @@ const TABS = [
     key: 'outils',
     label: 'Outils',
     icon: Wrench,
-    component: () => <Placeholder title="Catalogue d'outils" />,
+    component: OutilsTab,
   },
   { key: 'org', label: 'Organisation', icon: Building2, component: OrganisationTab },
 ]

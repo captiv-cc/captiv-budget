@@ -17,6 +17,7 @@ import { useOutletContext, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { notify } from '../../lib/notify'
+import { TYPES_PROJET } from '../../lib/typesProjet'
 import { useProjectPermissions } from '../../hooks/useProjectPermissions'
 import { OUTILS, ACTIONS } from '../../lib/permissions'
 import ProjectAvatar from '../../features/projets/components/ProjectAvatar'
@@ -1194,7 +1195,7 @@ function EditModal({
             <div className="mb-3">
               <FieldLabel>Type de projet</FieldLabel>
               <div className="flex flex-wrap gap-2 mt-1">
-                {['Corporate', 'Fiction', 'Publicité', 'Clip', 'Documentaire', 'Événement', 'Captation', 'Autre'].map((type) => {
+                {TYPES_PROJET.map((type) => {
                   const selected = (draft.types_projet || []).includes(type)
                   return (
                     <button
