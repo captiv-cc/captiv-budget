@@ -21,7 +21,11 @@ import { fmtEur } from '../lib/cotisations'
 import { lireToutesLesPages } from '../lib/pagination'
 import { statutMeta, typeMeta, fmtDate, isLate, sortKey } from '../lib/factureStatuts'
 import { CATEGORIES, categorieFacture, nomClient, libelleProjet } from '../lib/facturesListe'
+import { peutCreerHorsProjet } from '../lib/facturesDroits'
+import FactureHorsProjetModal from '../features/factures/FactureHorsProjetModal'
 import {
+  Plus,
+  Pencil,
   AlertTriangle,
   Clock,
   CheckCircle2,
@@ -85,7 +89,7 @@ function KpiCard({ label, value, sub, icon: Icon, color, onClick, active }) {
 }
 
 // ─── Ligne de facture ─────────────────────────────────────────────────────────
-function FactureLine({ facture }) {
+function FactureLine({ facture, onEdit }) {
   const ech = facture.date_echeance
   // Le retard est derive, jamais lu dans statut : la base ne le stocke pas.
   const isRetard = isLate(facture)
@@ -179,7 +183,7 @@ function FactureLine({ facture }) {
       {/* Statut + lien */}
       <div className="flex items-center justify-end gap-2">
         <StatutBadge statut={facture.statut} />
-        {lienProjet && (
+        {lienProjet ? (
           <Link
             to={lienProjet}
             className="p-1 rounded transition-colors"
@@ -190,6 +194,21 @@ function FactureLine({ facture }) {
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
+        ) : (
+          // Une facture hors projet n'a pas d'onglet projet ou la reprendre :
+          // sans ce bouton, elle ne serait plus modifiable apres sa creation.
+          onEdit && (
+            <button
+              onClick={() => onEdit(facture)}
+              className="p-1 rounded transition-colors"
+              title="Modifier cette facture"
+              style={{ color: 'var(--txt-3)' }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--txt)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )
         )}
       </div>
     </div>
@@ -198,7 +217,13 @@ function FactureLine({ facture }) {
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 export default function Compta() {
-  const { canSeeFinance } = useAuth()
+  const { canSeeFinance, role } = useAuth()
+  // La page est ouverte aux roles finance, admin ET charge de production.
+  // Creer une facture hors projet ne l'est qu'aux admins, comme la RLS : la
+  // proposer a un charge de production lui ferait saisir une facture que la
+  // base refuserait, sans erreur lisible.
+  const peutCreer = peutCreerHorsProjet(role)
+  const [modale, setModale] = useState(null) // null | 'nouvelle' | la facture
   const [factures, setFactures] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('all') // 'all' | statut key
@@ -214,9 +239,7 @@ export default function Compta() {
     const facs = await lireToutesLesPages((de, a) =>
       supabase
         .from('factures')
-        .select(
-          `*, projects ( id, title, clients ( nom_commercial ) ), clients ( nom_commercial )`,
-        )
+        .select(`*, projects ( id, title, clients ( nom_commercial ) ), clients ( nom_commercial )`)
         .order('id')
         .range(de, a),
     )
@@ -295,21 +318,43 @@ export default function Compta() {
             Suivi global des factures · tous projets confondus
           </p>
         </div>
-        <button
-          onClick={load}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"
-          style={{
-            background: 'var(--bg-surf)',
-            border: '1px solid var(--brd)',
-            color: 'var(--txt-2)',
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--bg-surf)')}
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Actualiser
-        </button>
+        <div className="flex items-center gap-2">
+          {peutCreer && (
+            <button
+              onClick={() => setModale('nouvelle')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+              style={{ background: 'var(--blue-solid)', color: 'white' }}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Nouvelle facture hors projet
+            </button>
+          )}
+          <button
+            onClick={load}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"
+            style={{
+              background: 'var(--bg-surf)',
+              border: '1px solid var(--brd)',
+              color: 'var(--txt-2)',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--bg-surf)')}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Actualiser
+          </button>
+        </div>
       </div>
+
+      <FactureHorsProjetModal
+        open={modale !== null}
+        facture={modale === 'nouvelle' ? null : modale}
+        onClose={() => setModale(null)}
+        onSave={() => {
+          setModale(null)
+          load()
+        }}
+      />
 
       {/* ── KPIs (cliquables pour filtrer) ─────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -456,7 +501,7 @@ export default function Compta() {
                 <span className="text-right">Statut</span>
               </div>
               {sec.items.map((f) => (
-                <FactureLine key={f.id} facture={f} />
+                <FactureLine key={f.id} facture={f} onEdit={peutCreer ? setModale : null} />
               ))}
             </div>
           ))}
@@ -488,7 +533,9 @@ export default function Compta() {
               Aucune facture dans cette catégorie
             </p>
           ) : (
-            displayed.map((f) => <FactureLine key={f.id} facture={f} />)
+            displayed.map((f) => (
+              <FactureLine key={f.id} facture={f} onEdit={peutCreer ? setModale : null} />
+            ))
           )}
         </div>
       )}

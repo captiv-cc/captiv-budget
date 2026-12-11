@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { lignesDepuisDevis, ecartLignes, ligneAcompte, exigeEgaliteDevis, baseEgalite, emissionBloquee } from './factureLignes'
+import {
+  lignesDepuisDevis,
+  ecartLignes,
+  ligneAcompte,
+  exigeEgaliteDevis,
+  baseEgalite,
+  libelleBase,
+  emissionBloquee,
+} from './factureLignes'
 import { titreTropLong } from './qontoFormat'
 import { calcSynthese, TAUX_DEFAUT } from './cotisations'
 import { applyCategoryDansMarge } from './devisLines'
@@ -157,9 +165,17 @@ describe('corrections de la relecture de branche', () => {
     expect(baseEgalite({ type: 'solde', montant_ht: 0 }, synthese)).toBe(0)
   })
 
-  it('ne compare rien quand une globale n a pas de devis de reference', () => {
-    expect(baseEgalite({ type: 'globale', montant_ht: 12 }, null)).toBe(null)
+  it('mesure une globale sans devis a son propre montant', () => {
+    // Avant, une globale sans synthese rendait null, donc aucun controle :
+    // une facture hors projet aurait pu porter n'importe quelles lignes.
+    // Une globale a toujours quelque chose a egaler.
+    expect(baseEgalite({ type: 'globale', montant_ht: 1200 }, null)).toBe(1200)
+    expect(baseEgalite({ type: 'globale', montant_ht: 1200 }, { totalHTFinal: null })).toBe(1200)
+  })
+
+  it('ne compare rien sans facture du tout', () => {
     expect(baseEgalite(null, { totalHTFinal: 10 })).toBe(null)
+    expect(baseEgalite(undefined, null)).toBe(null)
   })
 
   it('enumere les lignes du bloc dans l ordre du devis, pas dans celui des id', () => {
@@ -236,5 +252,25 @@ describe('le pourcentage du titre s ecrit en francais', () => {
 
   it('ne rend pas un titre bancal sur un pourcentage absent', () => {
     expect(ligneAcompte({ type: 'solde', montant_ht: 100 }, '', null).titre).toBe('Solde 0 %')
+  })
+})
+
+describe('libelleBase', () => {
+  it('parle du devis quand une globale en a un', () => {
+    expect(libelleBase({ type: 'globale' }, { totalHTFinal: 39416.77 })).toBe('au devis')
+  })
+
+  it('parle de la facture quand la globale n a pas de devis', () => {
+    // Une facture hors projet n'a pas de devis : « au devis » mentirait.
+    expect(libelleBase({ type: 'globale' }, null)).toBe('au montant de la facture')
+    expect(libelleBase({ type: 'globale' }, { totalHTFinal: null })).toBe(
+      'au montant de la facture',
+    )
+  })
+
+  it('parle de la facture pour un acompte, qu il y ait un devis ou non', () => {
+    expect(libelleBase({ type: 'acompte' }, { totalHTFinal: 39416.77 })).toBe(
+      'au montant de la facture',
+    )
   })
 })

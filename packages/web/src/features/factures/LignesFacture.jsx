@@ -23,6 +23,7 @@ import {
   ecartLignes,
   exigeEgaliteDevis,
   baseEgalite,
+  libelleBase,
 } from '../../lib/factureLignes'
 import { titreTropLong, TITRE_MAX } from '../../lib/qontoFormat'
 
@@ -105,7 +106,9 @@ export default function LignesFacture({
   // Une globale se mesure au devis fige, un acompte au montant qu'il annonce.
   const base = baseEgalite(facture, synthese)
   const ecart = base === null ? 0 : ecartLignes(lignes, base)
-  const reference = estGlobale ? 'au devis' : 'au montant de la facture'
+  // Suit le devis reellement present, et non le seul type : une globale hors
+  // projet n'a pas de devis a nommer.
+  const reference = libelleBase(facture, synthese)
 
   function deriver() {
     if (estGlobale) {
@@ -189,7 +192,7 @@ export default function LignesFacture({
         <EtatVide>
           {peutDeriver
             ? `Aucune ligne. « ${libelleDerivation} » les pose depuis le devis.`
-            : 'Aucune ligne, et aucun devis de référence sur ce lot. Ajoutez-les à la main.'}
+            : 'Aucune ligne, et aucun devis de référence. Ajoutez-les à la main.'}
         </EtatVide>
       ) : (
         <div className="px-2 pb-1 overflow-x-auto">
