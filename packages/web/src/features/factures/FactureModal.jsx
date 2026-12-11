@@ -259,7 +259,9 @@ export default function FactureModal({
       devisData,
       refSynth,
       refDevis ? refDevisClient(selectedLot, refDevis, project) : '',
-      pctDepuisMontant(form.montant_ht, devisHT) ?? 0,
+      // Pas de `?? 0` : sans base de calcul le pourcentage n'existe pas, et
+      // le titre de la ligne doit l'omettre plutot qu'affirmer « 0 % ».
+      pctDepuisMontant(form.montant_ht, devisHT),
     )
     if (!l) return
     derivationFaite.current = true

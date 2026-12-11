@@ -157,14 +157,17 @@ export function lignesDepuisDevis(categories, lines, devis, synthese) {
  */
 export function ligneAcompte(facture, refDevis, pct) {
   const libelle = LIBELLE_TYPE[facture?.type] || 'Facture'
-  // Ce titre part chez le client : virgule decimale, et jamais « null % »
-  // quand le pourcentage n'est pas encore saisi.
-  const n = Number(pct)
-  const part = (Number.isFinite(n) ? n : 0).toLocaleString('fr-FR', {
-    maximumFractionDigits: 2,
-  })
+  // Ce titre part chez le client. Virgule decimale, jamais « null % », et
+  // SURTOUT pas « 0 % » quand le pourcentage n'a pas de base : hors lot ou
+  // sur un lot sans devis fige, il n'y a rien a dire, et un zero affirme se
+  // recopie tel quel dans le bloc Qonto puis sur le document du client.
+  const n = pct === null || pct === undefined || pct === '' ? null : Number(pct)
+  const part =
+    n !== null && Number.isFinite(n)
+      ? ` ${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`
+      : ''
   return {
-    titre: `${libelle} ${part} %`,
+    titre: `${libelle}${part}`,
     description: refDevis ? `Sur devis ${refDevis}` : '',
     quantite: 1,
     unite: 'F',

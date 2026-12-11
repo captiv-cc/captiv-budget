@@ -9,6 +9,7 @@ import {
   pctDepuisMontant,
   resteEnEuros,
   montantSolde,
+  resteApres,
 } from './planFacturation'
 
 describe('pctFacture', () => {
@@ -155,5 +156,43 @@ describe('le reste et le solde, en euros', () => {
     // lot_id nul : pas de devis, donc pas de base. Zero, pas NaN.
     expect(resteEnEuros([], 0)).toBe(0)
     expect(montantSolde([], null)).toBe(0)
+  })
+})
+
+describe('resteApres', () => {
+  const base = 17783
+
+  it('compte la facture en cours de saisie', () => {
+    // La spec donne cet exemple : 10 000 € saisis sur un devis a 17 783 €,
+    // il doit rester 44 %. L'affichage ne bougeait pas pendant la frappe,
+    // parce qu'il excluait la facture courante.
+    const r = resteApres([], base, null, 10000)
+    expect(r.euros).toBe(7783)
+    expect(r.pct).toBe(43.8)
+  })
+
+  it('retire aussi ce que les autres factures du lot ont deja pris', () => {
+    const autres = [{ id: 'a', montant_ht: 5000 }]
+    expect(resteApres(autres, base, null, 10000).euros).toBe(2783)
+  })
+
+  it('ne compte pas deux fois la facture qu on modifie', () => {
+    const factures = [{ id: 'f1', montant_ht: 4000 }]
+    expect(resteApres(factures, base, 'f1', 10000).euros).toBe(7783)
+  })
+
+  it('passe en negatif quand on depasse, sans plafonner', () => {
+    const r = resteApres([], base, null, 20000)
+    expect(r.euros).toBeLessThan(0)
+    expect(r.pct).toBeLessThan(0)
+  })
+
+  it('rend null sans base de calcul', () => {
+    expect(resteApres([], 0, null, 1000)).toBeNull()
+    expect(resteApres([], null, null, 1000)).toBeNull()
+  })
+
+  it('traverse un montant negatif, qui est un avoir', () => {
+    expect(resteApres([], base, null, -1000).euros).toBe(18783)
   })
 })

@@ -252,7 +252,12 @@ describe('le pourcentage du titre s ecrit en francais', () => {
   })
 
   it('ne rend pas un titre bancal sur un pourcentage absent', () => {
-    expect(ligneAcompte({ type: 'solde', montant_ht: 100 }, '', null).titre).toBe('Solde 0 %')
+    // Ce cas rendait « Solde 0 % ». Le zero de repli protegeait d'un
+    // « null % » mais affirmait une part nulle, et ce titre part chez le
+    // client. Sans base de calcul, on ne dit rien.
+    expect(ligneAcompte({ type: 'solde', montant_ht: 100 }, '', null).titre).toBe('Solde')
+    expect(ligneAcompte({ type: 'solde', montant_ht: 100 }, '', undefined).titre).toBe('Solde')
+    expect(ligneAcompte({ type: 'solde', montant_ht: 100 }, '', 'abc').titre).toBe('Solde')
   })
 })
 
@@ -340,5 +345,21 @@ describe('deriverLignes', () => {
     // poserait une ligne a zero euro que personne n'a demandee.
     expect(deriverLignes({ type: 'globale', montant_ht: 1000 }, null, null, '', 100)).toBeNull()
     expect(deriverLignes({ type: 'acompte', montant_ht: 0 }, null, synthese, '', 0)).toBeNull()
+  })
+})
+
+describe('ligneAcompte sans pourcentage calculable', () => {
+  it('omet le pourcentage plutot que d affirmer zero', () => {
+    // Hors lot, ou sur un lot sans devis fige, le pourcentage n'a pas de
+    // base. « Acompte 0 % » part tel quel dans le bloc Qonto puis sur le
+    // document du client : un zero affirme la ou il n'y a rien a dire.
+    const l = ligneAcompte({ type: 'acompte', montant_ht: 2000, tva_pct: 20 }, '', null)
+    expect(l.titre).toBe('Acompte')
+    expect(l.prix_ht).toBe(2000)
+  })
+
+  it('garde le pourcentage quand il existe, zero compris', () => {
+    expect(ligneAcompte({ type: 'acompte', montant_ht: 0 }, '', 0).titre).toBe('Acompte 0 %')
+    expect(ligneAcompte({ type: 'acompte', montant_ht: 300 }, '', 30).titre).toBe('Acompte 30 %')
   })
 })

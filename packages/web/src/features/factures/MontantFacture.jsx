@@ -21,8 +21,8 @@
  * Composant controle, comme ChampsFacture : il ne garde aucun montant, il
  * remonte celui qu'on tape.
  */
-import { useId } from 'react'
-import { montantDepuisPct, pctDepuisMontant, resteEnEuros } from '../../lib/planFacturation'
+import { useId, useState } from 'react'
+import { montantDepuisPct, pctDepuisMontant, resteApres } from '../../lib/planFacturation'
 
 const fmtEur = (n) =>
   `${Number(n || 0).toLocaleString('fr-FR', {
@@ -43,9 +43,25 @@ export default function MontantFacture({
   onChange,
 }) {
   const idPct = useId()
+  /**
+   * Ce que l'utilisateur est en train de taper dans le champ %, tant qu'il y
+   * est. `null` quand il n'y touche pas : la valeur se derive alors des euros.
+   *
+   * Sans cet etat, le champ etait entierement derive et la frappe « 56,2 »
+   * etait impossible : au point, `e.target.value` d'un input number
+   * incomplet vaut la chaine vide, `montantDepuisPct('')` rendait 0, le
+   * montant tombait a 0,00 € et React restaurait « 0 » dans le champ. La
+   * frappe suivante donnait « 02 », et la cible etait inatteignable alors
+   * que step="0.1" l'invite.
+   */
+  const [frappePct, setFrappePct] = useState(null)
   const base = Number(devisHT) > 0 ? Number(devisHT) : null
   const pct = base === null ? null : pctDepuisMontant(montantHT, base)
-  const reste = base === null ? null : resteEnEuros(factures, base, idCourante)
+  // Ce qu'il resterait SI cette facture etait posee telle quelle : c'est ce
+  // chiffre-la qui doit bouger pendant la frappe. `resteEnEuros` exclut la
+  // facture courante, ce qui est juste pour proposer un solde mais fige
+  // l'affichage.
+  const reste = base === null ? null : resteApres(factures, base, idCourante, montantHT)
 
   // Les raccourcis du devis, sans doublon : l'acompte du devis, son
   // complement, la moitie et la totalite.
@@ -120,11 +136,18 @@ export default function MontantFacture({
             <input
               id={idPct}
               type="number"
-              value={pct ?? ''}
+              value={frappePct !== null ? frappePct : (pct ?? '')}
               onChange={(e) => {
-                const m = montantDepuisPct(e.target.value, base)
-                onChange(m === null ? '' : m)
+                const brut = e.target.value
+                setFrappePct(brut)
+                // Une saisie en cours (« 56. », « » apres un effacement) ne
+                // doit pas ecraser le montant par un zero : on attend un
+                // nombre lisible.
+                if (brut === '') return
+                const m = montantDepuisPct(brut, base)
+                if (m !== null) onChange(m)
               }}
+              onBlur={() => setFrappePct(null)}
               step="0.1"
               placeholder="0"
               className="mt-1 w-full rounded-lg pr-7 pl-3 text-sm font-semibold outline-none text-right"
@@ -172,8 +195,11 @@ export default function MontantFacture({
               </button>
             ))}
           </div>
-          <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-            Reste sur ce lot : {fmtEur(reste)}
+          <p
+            className="text-[11px]"
+            style={{ color: reste && reste.euros < 0 ? 'var(--red)' : 'var(--txt-3)' }}
+          >
+            Reste sur ce lot : {fmtEur(reste?.euros)} ({fmtPct(reste?.pct)})
           </p>
         </div>
       ) : (

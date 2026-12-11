@@ -144,3 +144,25 @@ export function resteEnEuros(factures, totalHTFinal, idCourante) {
 export function montantSolde(factures, totalHTFinal, idCourante) {
   return Math.max(0, resteEnEuros(factures, totalHTFinal, idCourante))
 }
+
+/**
+ * Ce qu'il resterait a facturer sur le lot SI la facture en cours de saisie
+ * etait posee telle quelle, en euros et en pourcentage.
+ *
+ * `resteEnEuros` exclut la facture courante : c'est ce qu'il faut pour
+ * PROPOSER un solde, mais pas pour l'afficher pendant la frappe. L'ecran
+ * annoncait donc « Reste sur ce lot : 13 416,77 € » sans bouger d'un centime
+ * quand on tapait 10 000, la ou la spec demande « il reste 44 % ».
+ *
+ * `null` quand le devis n'offre aucune base. Jamais plafonne : un
+ * depassement se voit en negatif, et un avoir le traverse sans cas
+ * particulier.
+ */
+export function resteApres(factures, totalHTFinal, idCourante, montantCourant) {
+  const total = base(totalHTFinal)
+  if (total === null) return null
+  const euros = centime(
+    resteEnEuros(factures, total, idCourante) - (Number(montantCourant) || 0),
+  )
+  return { euros, pct: dixieme((euros / total) * 100) }
+}

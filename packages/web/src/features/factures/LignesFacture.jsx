@@ -106,6 +106,17 @@ export default function LignesFacture({
   // Une globale se mesure au devis fige, un acompte au montant qu'il annonce.
   const base = baseEgalite(facture, synthese)
   const ecart = base === null ? 0 : ecartLignes(lignes, base)
+
+  /**
+   * Un ecart force le depliage : le remede est ici.
+   *
+   * Replie, le bloc masque « Reprendre le devis ». Si l'ecart bloque
+   * l'emission, par exemple apres un changement de type qui laisse une
+   * ligne d'acompte sur une facture devenue globale, l'ecran refusait
+   * d'enregistrer sans offrir aucun bouton visible pour s'en sortir.
+   * L'utilisateur garde la main : il peut replier ensuite.
+   */
+  const replieEffectif = replie && ecart === 0
   // Suit le devis reellement present, et non le seul type : une globale hors
   // projet n'a pas de devis a nommer.
   const reference = libelleBase(facture, synthese)
@@ -134,11 +145,11 @@ export default function LignesFacture({
           onClick={() => setReplie((v) => !v)}
           className="flex items-center gap-2 text-left"
           style={{ minHeight: 44 }}
-          title={replie ? 'Déplier les lignes pour les corriger' : 'Replier les lignes'}
+          title={replieEffectif ? 'Déplier les lignes pour les corriger' : 'Replier les lignes'}
         >
           <ChevronRight
             className="w-3.5 h-3.5 transition-transform"
-            style={{ color: 'var(--txt-3)', transform: replie ? '' : 'rotate(90deg)' }}
+            style={{ color: 'var(--txt-3)', transform: replieEffectif ? '' : 'rotate(90deg)' }}
           />
           <span
             className="text-[11px] font-bold uppercase tracking-wider"
@@ -146,14 +157,14 @@ export default function LignesFacture({
           >
             Lignes de la facture
           </span>
-          {replie && lignes.length > 0 ? (
+          {replieEffectif && lignes.length > 0 ? (
             <span className="text-[11px] normal-case font-normal" style={{ color: 'var(--txt-2)' }}>
               {lignes.length} ligne{lignes.length > 1 ? 's' : ''}
               {estGlobale && reference === 'au devis' ? ' reprises du devis' : ''}
             </span>
           ) : null}
         </button>
-        {!replie && !lectureSeule && peutDeriver && (
+        {!replieEffectif && !lectureSeule && peutDeriver && (
           <div className="flex items-center gap-2">
             {confirmeRemplacement ? (
               <>
@@ -204,7 +215,7 @@ export default function LignesFacture({
         </div>
       )}
 
-      {replie ? null : lignes.length === 0 ? (
+      {replieEffectif ? null : lignes.length === 0 ? (
         <EtatVide>
           {peutDeriver
             ? `Aucune ligne. « ${libelleDerivation} » les pose depuis le devis.`
