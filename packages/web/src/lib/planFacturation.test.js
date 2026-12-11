@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pctFacture, resteARepartir, pctDepart } from './planFacturation'
+import { pctFacture, resteARepartir, pctDepart, objetFacture } from './planFacturation'
 
 describe('pctFacture', () => {
   it('rend le pourcentage du devis, arrondi au dixieme', () => {
@@ -52,5 +52,20 @@ describe('pctDepart', () => {
 
   it('propose 100 pour une facture globale', () => {
     expect(pctDepart('globale', 30)).toBe(100)
+  })
+})
+
+describe('objetFacture', () => {
+  it('nomme le projet par sa reference et son titre', () => {
+    expect(objetFacture({ ref_projet: '2612NICO', title: 'NICOLLIN' }))
+      .toBe('PROJET 2612NICO : NICOLLIN')
+  })
+
+  it('omet la reference quand le projet n en a pas', () => {
+    expect(objetFacture({ title: 'NICOLLIN' })).toBe('PROJET : NICOLLIN')
+  })
+
+  it('rend une chaine vide sans projet', () => {
+    expect(objetFacture(null)).toBe('')
   })
 })

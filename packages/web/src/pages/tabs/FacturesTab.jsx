@@ -17,6 +17,12 @@ import { useProjectPermissions } from '../../hooks/useProjectPermissions'
 import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { fmtEur } from '../../lib/cotisations'
 import LotScopeSelector from '../../components/LotScopeSelector'
+import LignesFacture from '../../features/factures/LignesFacture'
+import CopieQonto from '../../features/factures/CopieQonto'
+import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
+import { ecartLignes, exigeEgaliteDevis } from '../../lib/factureLignes'
+import { pctFacture, resteARepartir, pctDepart, objetFacture } from '../../lib/planFacturation'
+import { refDevisClient } from '../../lib/lots'
 import {
   Receipt,
   Plus,
@@ -113,7 +119,7 @@ function typeMeta(key) {
 
 // Formater une date ISO en DD/MM/YYYY
 function fmtDate(d) {
-  if (!d) return '—'
+  if (!d) return ''
   const [y, m, day] = d.split('-')
   return `${day}/${m}/${y}`
 }
@@ -652,23 +658,20 @@ function FactureLine({
 }
 
 // ─── Modal création / édition ─────────────────────────────────────────────────
-function defaultPctForType(type, acomptePct) {
-  if (type === 'acompte') return acomptePct
-  if (type === 'solde') return 100 - acomptePct
-  if (type === 'globale') return 100
-  return acomptePct
-}
-
 function FactureModal({
   open,
   onClose,
   onSave,
   facture,
+  project,
   projectId,
+  factures,
   lots,
   activeLots,
   refDevisByLot,
   refSynthByLot,
+  devisLinesByDevis,
+  devisCatsByDevis,
 }) {
   const [selectedLotId, setSelectedLotId] = useState(null)
 
@@ -701,6 +704,7 @@ function FactureModal({
   }
 
   const [form, setForm] = useState(emptyForm)
+  const [lignes, setLignes] = useState([])
   const [pct, setPct] = useState(acomptePctDevis)
   const [saving, setSaving] = useState(false)
   const lastEdited = useRef('pct')
@@ -725,14 +729,17 @@ function FactureModal({
       setForm({ ...emptyForm, ...facture })
       // Recalcul du % depuis le montant existant (devis de CE lot)
       const dHT = defaultLot ? refSynthByLot[defaultLot]?.totalHTFinal || 0 : 0
-      const existingPct =
-        dHT > 0 ? Math.round((Number(facture.montant_ht) / dHT) * 1000) / 10 : acomptePctDevis
-      setPct(existingPct)
+      setPct(dHT > 0 ? pctFacture(facture, dHT) : acomptePctDevis)
+      setLignes([])
+      chargerLignes(facture.id)
+        .then((l) => setLignes(l))
+        .catch((e) => console.error('[chargerLignes]', e))
     } else {
-      const initPct = defaultPctForType('acompte', acomptePctDevis)
+      const initPct = pctDepart('acompte', acomptePctDevis)
       setPct(initPct)
       const initHT = devisHT > 0 ? Number(((devisHT * initPct) / 100).toFixed(2)) : ''
-      setForm({ ...emptyForm, montant_ht: initHT, tva_pct: tvaDev })
+      setForm({ ...emptyForm, objet: objetFacture(project), montant_ht: initHT, tva_pct: tvaDev })
+      setLignes([])
     }
     lastEdited.current = 'pct'
   }, [open, facture]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -746,7 +753,7 @@ function FactureModal({
     const newHT = newRefSynth?.totalHTFinal || 0
     const newAcpt = Number(newRefDevis?.acompte_pct) || 30
     const newTva = Number(newRefDevis?.tva_rate) || 20
-    const suggested = defaultPctForType(form.type, newAcpt)
+    const suggested = pctDepart(form.type, newAcpt)
     setPct(suggested)
     setForm((f) => ({
       ...f,
@@ -756,7 +763,7 @@ function FactureModal({
   }
 
   function handleTypeChange(newType) {
-    const suggested = defaultPctForType(newType, acomptePctDevis)
+    const suggested = pctDepart(newType, acomptePctDevis)
     setPct(suggested)
     const newHT = devisHT > 0 ? Number(((devisHT * suggested) / 100).toFixed(2)) : ''
     setForm((f) => ({ ...f, type: newType, montant_ht: newHT }))
@@ -786,6 +793,33 @@ function FactureModal({
 
   const montantHT = Number(form.montant_ht) || 0
   const montantTTC = montantHT * (1 + Number(form.tva_pct) / 100)
+
+  // Le reste a repartir compte les autres factures du lot PLUS celle qu'on
+  // est en train d'ecrire : c'est le total que Hugo doit voir pendant qu'il
+  // saisit, pas celui d'avant sa saisie.
+  const autresDuLot = (factures || []).filter(
+    (f) => f.lot_id === selectedLotId && f.id !== facture?.id,
+  )
+  const plan = resteARepartir(
+    [...autresDuLot, { montant_ht: montantHT, statut: form.statut }],
+    devisHT,
+  )
+
+  // Les lignes d'un devis, telles que ProjetLayout les a deja chargees : la
+  // derivation part donc exactement des lignes qui ont produit la synthese.
+  const devisData =
+    refDevis && devisCatsByDevis?.[refDevis.id]
+      ? {
+          categories: devisCatsByDevis[refDevis.id],
+          lines: devisLinesByDevis?.[refDevis.id] || [],
+          devis: refDevis,
+        }
+      : null
+
+  // L'egalite avec le devis n'est exigee que de la facture globale : sur un
+  // acompte, la somme des lignes vaut le montant de la facture.
+  const ecart =
+    exigeEgaliteDevis(form.type) && refSynth ? ecartLignes(lignes, refSynth.totalHTFinal) : 0
 
   const quickPcts = [
     { label: `${acomptePctDevis}%`, val: acomptePctDevis, hint: 'acompte devis' },
@@ -818,7 +852,7 @@ function FactureModal({
         date_reglement: form.date_reglement || null,
         notes: form.notes || null,
       }
-      await onSave(payload, facture?.id)
+      await onSave(payload, facture?.id, lignes)
     } finally {
       setSaving(false)
     }
@@ -832,7 +866,7 @@ function FactureModal({
       style={{ background: 'rgba(0,0,0,.6)' }}
     >
       <div
-        className="w-full max-w-lg rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-3xl rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
         style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
       >
         {/* Header */}
@@ -888,7 +922,7 @@ function FactureModal({
               }}
             >
               {/* Option « Hors lot » — facture sans contrat signé (acompte initial, à-valoir, ...) */}
-              <option value="">— Hors lot —</option>
+              <option value="">Hors lot</option>
               {/* Lots actifs */}
               {activeLots.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -1252,6 +1286,18 @@ function FactureModal({
             )}
           </div>
 
+          <LignesFacture
+            lignes={lignes}
+            onChange={setLignes}
+            facture={{ type: form.type, montant_ht: montantHT, tva_pct: Number(form.tva_pct) || 20 }}
+            devisData={devisData}
+            synthese={refSynth}
+            refDevis={refDevisClient(selectedLot, refDevis, project)}
+            pct={Number(pct) || 0}
+          />
+
+          <CopieQonto lignes={lignes} ecart={ecart} />
+
           <label className="block">
             <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
               Notes internes
@@ -1284,9 +1330,19 @@ function FactureModal({
           >
             Annuler
           </button>
+          {plan.depasse && (
+            <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
+              Les factures de ce lot totaliseraient {plan.pctTotal} % du devis.
+            </p>
+          )}
+          {!plan.depasse && devisHT > 0 && (
+            <p className="text-xs mr-auto" style={{ color: 'var(--txt-3)' }}>
+              Reste à répartir sur ce lot : {plan.pctReste} %
+            </p>
+          )}
           <button
             onClick={handleSave}
-            disabled={saving || !form.montant_ht}
+            disabled={saving || !form.montant_ht || plan.depasse}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-50"
             style={{ background: 'var(--blue-solid)' }}
           >
@@ -1390,7 +1446,8 @@ function LotFacturationGauge({ lot, lots, totalDevisHT, totalFactureHT, totalFac
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 export default function FacturesTab() {
-  const { projectId, lots, refDevisByLot, refSynthByLot } = useProjet()
+  const { project, projectId, lots, refDevisByLot, refSynthByLot, devisLinesByDevis, devisCatsByDevis } =
+    useProjet()
   // BUDGET-PERM (2026-04-20) — gating granulaire : l'onglet Factures est rattaché
   // à l'outil 'budget' (avec Budget réel + Dashboard). `canRead` ouvre la page,
   // `canEdit` conditionne création/édition/suppression/changement de statut.
@@ -1541,12 +1598,18 @@ export default function FacturesTab() {
   const gridCols = showLotCol ? GRID_MULTI : GRID_SINGLE
 
   // ── Handlers ──────────────────────────────────────────────────────────────
-  async function handleSave(payload, id) {
+  async function handleSave(payload, id, lignes) {
+    let factureId = id
     if (id) {
       await supabase.from('factures').update(payload).eq('id', id)
     } else {
-      await supabase.from('factures').insert(payload)
+      // On recupere l'id : les lignes s'y rattachent, et une facture creee
+      // sans ses lignes serait a reprendre a la main.
+      const { data, error } = await supabase.from('factures').insert(payload).select('id').single()
+      if (error) throw error
+      factureId = data?.id
     }
+    if (factureId) await remplacerLignes(factureId, lignes || [])
     setModal(false)
     setEditing(null)
     load()
@@ -1740,7 +1803,7 @@ export default function FacturesTab() {
           value={
             nbRetard > 0
               ? fmtEur(facturesEnRetard.reduce((s, f) => s + Number(f.montant_ttc || 0), 0))
-              : '—'
+              : ''
           }
           icon={nbRetard > 0 ? AlertTriangle : TrendingUp}
           color={
@@ -2036,6 +2099,10 @@ export default function FacturesTab() {
         activeLots={activeLots}
         refDevisByLot={refDevisByLot}
         refSynthByLot={refSynthByLot}
+        project={project}
+        factures={factures}
+        devisLinesByDevis={devisLinesByDevis}
+        devisCatsByDevis={devisCatsByDevis}
       />
     </div>
   )

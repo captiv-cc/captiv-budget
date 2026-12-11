@@ -44,3 +44,16 @@ export function pctDepart(type, acomptePct) {
   if (type === 'solde') return dixieme(100 - acompte)
   return acompte
 }
+
+/**
+ * Objet de la facture, tel que la spec le pose :
+ * `PROJET {reference} : {titre du projet}`.
+ *
+ * Sans reference, on tombe sur « PROJET : {titre} » plutot que d'imprimer un
+ * trou : c'est le genre de chaine qui part chez le client.
+ */
+export function objetFacture(project) {
+  if (!project) return ''
+  const ref = project.ref_projet ? `${project.ref_projet} ` : ''
+  return `PROJET ${ref}: ${project.title || ''}`
+}
