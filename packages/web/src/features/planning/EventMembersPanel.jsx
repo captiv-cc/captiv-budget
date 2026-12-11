@@ -242,7 +242,7 @@ function MemberRow({ member, inConflict, onStatusChange, onRemove }) {
           <span className="truncate">{name}</span>
           {!profile && (
             <span
-              className="ml-1.5 text-[9px] px-1 py-0.5 rounded uppercase"
+              className="ml-1.5 text-[10px] px-1 py-0.5 rounded uppercase"
               style={{ background: 'var(--purple-bg)', color: 'var(--purple)' }}
             >
               Externe

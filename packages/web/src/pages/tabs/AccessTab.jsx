@@ -961,7 +961,7 @@ function AddAccessModal({
               Métier <span style={{ color: 'var(--red)' }}>*</span>
               {tplAutoPicked && (
                 <span
-                  className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold"
+                  className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
                   style={{ background: 'var(--green-bg)', color: 'var(--green)' }}
                 >
                   Auto

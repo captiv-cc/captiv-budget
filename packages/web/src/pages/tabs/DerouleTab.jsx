@@ -1219,7 +1219,7 @@ export default function DerouleTab() {
                     :
                     {String(demoNowMin % 60).padStart(2, '0')}
                     {demoNowMin >= 24 * 60 && (
-                      <span className="text-[9px] opacity-70"> +1j</span>
+                      <span className="text-[10px] opacity-70"> +1j</span>
                     )}
                   </span>
                   <button

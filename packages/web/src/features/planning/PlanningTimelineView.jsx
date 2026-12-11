@@ -828,7 +828,7 @@ function TimelineHeader({ days, laneLabelWidth, dayWidth, zoomLevel, isMobile = 
               >
                 {isMonday && dayWidth * 7 >= 42 && (
                   <span
-                    className="text-[9px] leading-none pb-1 whitespace-nowrap"
+                    className="text-[10px] leading-none pb-1 whitespace-nowrap"
                     style={{ color: 'var(--txt-3)' }}
                   >
                     {d.getDate()}/{d.getMonth() + 1}
@@ -880,7 +880,7 @@ function TimelineHeader({ days, laneLabelWidth, dayWidth, zoomLevel, isMobile = 
               }}
               title={d.toLocaleDateString('fr-FR')}
             >
-              <span className="text-[9px] leading-none">
+              <span className="text-[10px] leading-none">
                 {WEEKDAYS_SHORT_FR[weekday]}
               </span>
               <span
@@ -967,7 +967,7 @@ function TimelineLane({
         />
       )}
       <span
-        className={`${isMobile ? 'text-[13px]' : 'text-xs'} font-medium truncate min-w-0`}
+        className={`${isMobile ? 'text-sm' : 'text-xs'} font-medium truncate min-w-0`}
         style={{ color: 'var(--txt)' }}
         title={lane.label}
       >
@@ -1598,7 +1598,7 @@ function Scrubber({ windowStart, windowDays, events, onJump }) {
         {monthLabels.map((m) => (
           <span
             key={m.key}
-            className="absolute pointer-events-none text-[8px] uppercase leading-none"
+            className="absolute pointer-events-none text-[10px] uppercase leading-none"
             style={{
               left: `${m.frac * 100}%`,
               top: '50%',

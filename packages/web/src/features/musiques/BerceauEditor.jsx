@@ -423,7 +423,7 @@ function SourceBadge({ source }) {
   const label = source === 'extrait' ? '30 s' : 'aucun'
   return (
     <span
-      className="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0"
+      className="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0"
       style={{
         background: 'rgba(245,158,11,0.14)',
         color: 'var(--amber, #f59e0b)',

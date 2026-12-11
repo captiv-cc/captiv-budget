@@ -299,7 +299,7 @@ function PageCard({ to, meta, teaser }) {
           </p>
           {teaser && (
             <p
-              className="text-xs sm:text-[13px] mt-2 font-medium"
+              className="text-xs sm:text-sm mt-2 font-medium"
               style={{ color: 'var(--txt-2)' }}
             >
               {teaser}

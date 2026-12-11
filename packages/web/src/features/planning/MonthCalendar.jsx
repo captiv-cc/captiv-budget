@@ -325,7 +325,7 @@ export default function MonthCalendar({
                       <span
                         aria-label={`${overflow} événement${overflow > 1 ? 's' : ''} de plus`}
                         title={`+${overflow} événement${overflow > 1 ? 's' : ''} masqué${overflow > 1 ? 's' : ''}`}
-                        className="self-end mt-auto inline-flex items-center justify-center text-[9px] sm:text-[10px] font-semibold rounded-full px-1.5 leading-none"
+                        className="self-end mt-auto inline-flex items-center justify-center text-[10px] sm:text-[10px] font-semibold rounded-full px-1.5 leading-none"
                         style={{
                           background: 'var(--bg-elev)',
                           color: 'var(--txt-2)',

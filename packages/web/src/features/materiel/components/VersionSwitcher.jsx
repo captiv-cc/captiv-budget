@@ -119,7 +119,7 @@ export default function VersionSwitcher({
         {activeVersion ? versionLabel(activeVersion) : 'Aucune'}
         {activeVersion?.archived_at && (
           <span
-            className="text-[9px] px-1 py-0.5 rounded uppercase tracking-wider"
+            className="text-[10px] px-1 py-0.5 rounded uppercase tracking-wider"
             style={{ background: 'var(--bg-hov)', color: 'var(--txt-3)' }}
           >
             archivée
@@ -174,7 +174,7 @@ export default function VersionSwitcher({
                     <span className="truncate">{versionLabel(v)}</span>
                     {v.is_active && (
                       <span
-                        className="ml-auto text-[9px] font-bold uppercase tracking-wider"
+                        className="ml-auto text-[10px] font-bold uppercase tracking-wider"
                         style={{ color: 'var(--green)' }}
                       >
                         active

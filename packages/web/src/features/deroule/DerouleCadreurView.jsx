@@ -780,7 +780,7 @@ function MissionCard({
       {/* Heure */}
       <div className="shrink-0 flex flex-col" style={{ minWidth: 48 }}>
         <div
-          className="text-[13px] font-semibold"
+          className="text-sm font-semibold"
           style={{
             color: 'var(--txt)',
             textDecoration: isFait ? 'line-through' : undefined,
@@ -796,7 +796,7 @@ function MissionCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-1.5 flex-wrap">
           <span
-            className="text-[13px] font-semibold"
+            className="text-sm font-semibold"
             style={{
               color: 'var(--txt)',
               // Sprint mobile : pas de truncate, on autorise 2 lignes

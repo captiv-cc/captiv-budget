@@ -394,7 +394,7 @@ export default function PlanClientView() {
             {plan.titre}
             {plan.version != null && (
               <span
-                className="ml-2 align-middle text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                className="ml-2 align-middle text-[10px] font-bold px-1.5 py-0.5 rounded-full"
                 style={{ background: 'rgba(77,159,255,0.18)', color: '#4d9fff', border: '1px solid rgba(77,159,255,0.4)' }}
                 title="Version figée diffusée par l’équipe"
               >
@@ -504,7 +504,7 @@ export default function PlanClientView() {
                     {cams.map((cam, i) => (
                       <div key={i} className="flex items-start gap-2">
                         <span
-                          className="w-3.5 h-3.5 mt-0.5 rounded-full shrink-0 flex items-center justify-center text-[8px] font-bold text-white"
+                          className="w-3.5 h-3.5 mt-0.5 rounded-full shrink-0 flex items-center justify-center text-[10px] font-bold text-white"
                           style={{ background: cam.couleur }}
                         >
                           {cam.numero}

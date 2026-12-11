@@ -215,7 +215,7 @@ export default function AutorisationsTable({
               </colgroup>
               <thead>
                 <tr
-                  className="text-[9px] uppercase tracking-widest"
+                  className="text-[10px] uppercase tracking-widest"
                   style={{ color: 'var(--txt-3)', opacity: 0.8 }}
                 >
                   {AUTOR_COLUMNS.map((c, i) => (

@@ -1538,7 +1538,7 @@ function ArrivalDepartureChip({
         <button
           type="button"
           onClick={onAlign}
-          className="text-[9px] underline transition-colors"
+          className="text-[10px] underline transition-colors"
           style={{ color: 'var(--txt-3)' }}
           onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--blue)')}
           onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}

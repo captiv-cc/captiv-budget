@@ -67,6 +67,18 @@ export default [
       'eqeqeq': ['error', 'always', { null: 'ignore' }], // === obligatoire, sauf == null (idiome JS)
       'no-implicit-coercion': 'warn',             // Pas de !!x, +x, etc.
       'curly': ['warn', 'multi-line'],            // Accolades pour les blocs multi-lignes
+
+      // ── Échelle typographique (voir src/index.css) ──
+      // Six pas : 10, 11, 12 (text-xs), 14 (text-sm), 16 (text-base),
+      // 20 (text-xl). Le Desk en comptait seize, dont 10, 10.5, 11, 12 et
+      // 13 px : des écarts trop faibles pour faire une hiérarchie, assez
+      // nombreux pour faire du désordre. Seuls 10px et 11px restent
+      // autorisés en valeur libre, faute de classe Tailwind équivalente.
+      'no-restricted-syntax': ['error', {
+        selector: "Literal[value=/text-\\[(?!10px\\]|11px\\])[0-9.]+px\\]/]",
+        message:
+          "Taille de texte hors échelle. Six pas seulement : text-[10px], text-[11px], text-xs, text-sm, text-base, text-xl. Voir l'échelle typographique dans src/index.css.",
+      }],
     },
   },
 

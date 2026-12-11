@@ -22,10 +22,11 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, Calendar, Clock } from 'lucide-react'
+import { AlertCircle, Clock } from 'lucide-react'
 import { listUpcomingLivrables } from '../../../lib/livrables'
 import { isLivrableEnRetard } from '../../../lib/livrablesHelpers'
 import MonteurAvatar from './MonteurAvatar'
+import { EtatVide } from '../../../components/ui'
 
 // Format date local : "Aujourd'hui", "Demain", sinon JJ/MM.
 // On reste compact dans la sidebar (pas la place pour AAAA), si même année.
@@ -35,7 +36,7 @@ function formatDeadlineShort(dateISO, now = new Date()) {
   if (Number.isNaN(due.getTime())) return ''
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const diffDays = Math.round((due.getTime() - today.getTime()) / 86400000)
-  if (diffDays === 0) return "Auj."
+  if (diffDays === 0) return 'Auj.'
   if (diffDays === 1) return 'Demain'
   if (diffDays === -1) return 'Hier'
   if (diffDays > 1 && diffDays <= 6) return `J+${diffDays}`
@@ -87,24 +88,15 @@ export default function LivrablesGlobalWidget({
       style={{ border: '1px solid var(--brd)' }}
     >
       {loading ? (
-        <div className="p-6 text-center text-xs" style={{ color: 'var(--txt-3)' }}>
-          Chargement…
-        </div>
+        <EtatVide>Chargement…</EtatVide>
       ) : error ? (
-        <div className="p-6 text-center text-xs" style={{ color: 'var(--red)' }}>
+        <div className="px-4 py-3 text-xs" style={{ color: 'var(--red)' }}>
           Erreur de chargement.
         </div>
       ) : items.length === 0 ? (
-        <div className="px-4 py-6 text-center">
-          <Calendar className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--txt-3)' }} />
-          <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
-            Aucune deadline dans les {daysAhead} jours.
-          </p>
-        </div>
+        <EtatVide>Aucune deadline dans les {daysAhead} jours.</EtatVide>
       ) : (
-        items.map((item, i) => (
-          <DeadlineRow key={item.id} item={item} first={i === 0} />
-        ))
+        items.map((item, i) => <DeadlineRow key={item.id} item={item} first={i === 0} />)
       )}
     </div>
   )
@@ -134,14 +126,10 @@ function DeadlineRow({ item, first }) {
         background: enRetard ? 'rgba(255,71,87,.05)' : 'transparent',
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = enRetard
-          ? 'rgba(255,71,87,.10)'
-          : 'var(--bg-hov)'
+        e.currentTarget.style.background = enRetard ? 'rgba(255,71,87,.10)' : 'var(--bg-hov)'
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.background = enRetard
-          ? 'rgba(255,71,87,.05)'
-          : 'transparent'
+        e.currentTarget.style.background = enRetard ? 'rgba(255,71,87,.05)' : 'transparent'
       }}
     >
       <div className="mt-0.5 shrink-0">
@@ -152,15 +140,9 @@ function DeadlineRow({ item, first }) {
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <p
-          className="text-xs font-medium truncate"
-          style={{ color: 'var(--txt)' }}
-        >
+        <p className="text-xs font-medium truncate" style={{ color: 'var(--txt)' }}>
           {numero && (
-            <span
-              className="font-mono mr-1"
-              style={{ color: 'var(--txt-3)' }}
-            >
+            <span className="font-mono mr-1" style={{ color: 'var(--txt-3)' }}>
               {numero}
             </span>
           )}

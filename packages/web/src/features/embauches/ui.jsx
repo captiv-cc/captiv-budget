@@ -132,7 +132,7 @@ export function Jalon({ actif, onToggle, label, disabled = false }) {
       }}
     >
       <span
-        className="w-3.5 h-3.5 rounded flex items-center justify-center text-[9px]"
+        className="w-3.5 h-3.5 rounded flex items-center justify-center text-[10px]"
         style={{
           background: actif ? 'var(--green)' : 'transparent',
           border: actif ? 'none' : '1px solid var(--brd)',

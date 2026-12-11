@@ -260,7 +260,7 @@ function DevisLine({
             />
             {line.regime === 'Ext. Intermittent' && c.chargesPat > 0 && (
               <div
-                className="text-[9px] tabular-nums leading-none whitespace-nowrap pr-2"
+                className="text-[10px] tabular-nums leading-none whitespace-nowrap pr-2"
                 style={{ color: 'var(--purple)', opacity: 0.7 }}
                 title="Cotisations patronales estimées (67% × brut)"
               >

@@ -1072,7 +1072,7 @@ export default function PlanEditor({ canvasId, onClose, readOnly = false }) {
               {peers.slice(0, 4).map((p) => (
                 <span
                   key={p.clientId}
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white"
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white"
                   style={{ background: p.color, border: '2px solid var(--bg-elev)' }}
                 >
                   {(p.name || '?').slice(0, 1).toUpperCase()}

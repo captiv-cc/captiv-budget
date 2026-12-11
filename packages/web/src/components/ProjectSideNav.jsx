@@ -165,7 +165,7 @@ function NavItem({
         {/* En collapsed, on garde le badge sous forme de pastille sur l'icône */}
         {collapsed && badge != null && (
           <span
-            className="absolute -top-0.5 -right-0.5 text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center"
+            className="absolute -top-0.5 -right-0.5 text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center"
             style={{ background: 'var(--blue-solid)', color: 'white' }}
           >
             {badge}

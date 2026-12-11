@@ -562,7 +562,7 @@ function ScopeRadio({ checked, onChange, label, hint }) {
       />
       <div className="flex-1 min-w-0">
         <div
-          className="text-[12px] font-semibold"
+          className="text-xs font-semibold"
           style={{ color: checked ? 'var(--txt)' : 'var(--txt-2)' }}
         >
           {label}

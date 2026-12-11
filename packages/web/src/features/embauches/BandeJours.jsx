@@ -120,7 +120,7 @@ export default function BandeJours({ lignes = [], bornes, feriesExtra = [], onOu
               return (
                 <div
                   key={j}
-                  className="text-[8px] text-center tabular-nums"
+                  className="text-[10px] text-center tabular-nums"
                   style={{
                     width: largeurCase,
                     color: ferie ? 'var(--amber)' : dimanche ? 'var(--txt-3)' : 'var(--txt-3)',

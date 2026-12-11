@@ -59,7 +59,7 @@ function Puce({ actif, titre, montant, sous, onClick }) {
         {fmtEur(montant)}
       </span>
       {sous && (
-        <span className="block text-[9px] leading-tight" style={{ color: 'var(--txt-3)' }}>
+        <span className="block text-[10px] leading-tight" style={{ color: 'var(--txt-3)' }}>
           {sous}
         </span>
       )}

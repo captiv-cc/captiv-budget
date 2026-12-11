@@ -32,7 +32,7 @@ export default function FiltersBar({
     <div className="flex items-center gap-2 flex-wrap px-1">
       {hasFilterArea && (
         <span
-          className="text-[9px] uppercase tracking-widest font-semibold"
+          className="text-[10px] uppercase tracking-widest font-semibold"
           style={{ color: 'var(--txt-3)' }}
         >
           Filtres

@@ -433,7 +433,7 @@ function ImagePanel({ productName }) {
 function DarkLabel({ children, inline = false }) {
   return (
     <label
-      className={`block text-[13px] font-medium ${inline ? '' : 'mb-1.5'}`}
+      className={`block text-sm font-medium ${inline ? '' : 'mb-1.5'}`}
       style={{ color: 'var(--txt-2)' }}
     >
       {children}

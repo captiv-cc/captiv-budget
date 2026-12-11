@@ -397,7 +397,7 @@ export default function MembreDrawer({
                   parent → les 2 fusionnent en 1 ligne sur la techlist. */}
               {personaRows.length >= 2 && (
                 <p
-                  className="text-[10.5px] leading-snug -mt-0.5 mb-0.5"
+                  className="text-[11px] leading-snug -mt-0.5 mb-0.5"
                   style={{ color: 'var(--txt-3)' }}
                 >
                   Astuce : pour fusionner 2 postes en une seule ligne (sous-poste),
@@ -662,7 +662,7 @@ function PosteCard({
         )}
         {row.devis_line_id && (
           <span
-            className="text-[9px] px-1.5 py-0.5 rounded inline-flex items-center gap-1"
+            className="text-[10px] px-1.5 py-0.5 rounded inline-flex items-center gap-1"
             style={{
               background: 'var(--blue-bg)',
               color: 'var(--blue)',

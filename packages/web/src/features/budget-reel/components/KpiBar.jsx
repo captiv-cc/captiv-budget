@@ -19,7 +19,7 @@ export default function KpiBar({ global: g, refDevis }) {
   const Block = ({ label, children, flex = 1 }) => (
     <div style={{ flex, minWidth: 0, padding: '0 14px' }}>
       <p
-        className="text-[9px] font-semibold uppercase tracking-widest mb-0.5"
+        className="text-[10px] font-semibold uppercase tracking-widest mb-0.5"
         style={{ color: 'var(--txt-3)' }}
       >
         {label}
@@ -40,7 +40,7 @@ export default function KpiBar({ global: g, refDevis }) {
           <p className="font-bold tabular-nums text-lg" style={{ color: 'var(--blue)' }}>
             {fmtEur(g.venteHT)}
           </p>
-          <p className="text-[9px]" style={{ color: 'var(--txt-3)' }}>
+          <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
             Devis V{refDevis.version_number}
             {refDevis.status === 'accepte' ? ' · accepté' : ''}
           </p>
@@ -61,7 +61,7 @@ export default function KpiBar({ global: g, refDevis }) {
               {fmtEur(g.coutReelProjete)}
             </span>
           </div>
-          <p className="text-[9px]" style={{ color: ecartColor }}>
+          <p className="text-[10px]" style={{ color: ecartColor }}>
             {g.ecartCout > 0 ? '+' : ''}
             {fmtEur(g.ecartCout)} ({g.ecartCout > 0 ? '+' : ''}
             {ecartPct.toFixed(1)} %){' '}
@@ -81,7 +81,7 @@ export default function KpiBar({ global: g, refDevis }) {
               {fmtEur(g.margeReelle)}
             </span>
           </div>
-          <p className="text-[9px]" style={{ color: margeColor }}>
+          <p className="text-[10px]" style={{ color: margeColor }}>
             {margePct.toFixed(1)} % du CA · {g.deltaMarge > 0 ? '+' : ''}
             {fmtEur(g.deltaMarge)} vs prévu
           </p>

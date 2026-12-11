@@ -19,7 +19,7 @@ export default function BarMetric({
   return (
     <div className="flex flex-col gap-0.5">
       <span
-        className="text-[9px] font-semibold uppercase tracking-widest"
+        className="text-[10px] font-semibold uppercase tracking-widest"
         style={{ color: 'var(--txt-3)' }}
       >
         {label}

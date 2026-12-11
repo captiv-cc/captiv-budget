@@ -392,7 +392,7 @@ function ListeDossiers({ dossiers, chargement, onOuvrir }) {
                 {d.nom}
               </h3>
               <span
-                className="text-[9px] px-1.5 py-0.5 rounded font-semibold shrink-0"
+                className="text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0"
                 style={{
                   background: modeFraisReels ? 'rgba(255,159,10,.12)' : 'var(--blue-bg)',
                   color: modeFraisReels ? 'var(--amber)' : 'var(--blue)',

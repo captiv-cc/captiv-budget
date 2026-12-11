@@ -64,7 +64,7 @@ export default function AujourdhuiBloc({ orgId }) {
     <Card tone="light" className="mb-7" style={{ padding: '16px 17px' }}>
       <div className="flex items-center gap-2">
         <Sparkles className="w-4 h-4" style={{ color: '#185fa5' }} />
-        <h2 className="text-[15px] font-medium" style={{ color: 'var(--card-lt-txt)' }}>
+        <h2 className="text-base font-medium" style={{ color: 'var(--card-lt-txt)' }}>
           Aujourd&rsquo;hui
         </h2>
       </div>

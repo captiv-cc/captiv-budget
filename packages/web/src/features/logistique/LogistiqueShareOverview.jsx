@@ -246,7 +246,7 @@ export default function LogistiqueShareOverview({
                         <div className="flex items-center gap-0.5">
                           {color && (
                             <span
-                              className="w-4 h-4 rounded-sm shrink-0 flex items-center justify-center text-[9px] font-bold"
+                              className="w-4 h-4 rounded-sm shrink-0 flex items-center justify-center text-[10px] font-bold"
                               style={{ background: color, color: '#fff' }}
                             >
                               X
@@ -260,7 +260,7 @@ export default function LogistiqueShareOverview({
                             return (
                               <span
                                 key={t.id}
-                                className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[9px] font-semibold shrink-0"
+                                className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[10px] font-semibold shrink-0"
                                 style={{
                                   background: 'rgba(59,130,246,0.14)',
                                   color: '#60a5fa',
@@ -279,7 +279,7 @@ export default function LogistiqueShareOverview({
                           })}
                           {arrival && !trajets.some((t) => t.sens === 'aller') && (
                             <span
-                              className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[9px] font-semibold shrink-0"
+                              className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[10px] font-semibold shrink-0"
                               style={{
                                 background: 'rgba(167,139,250,0.16)',
                                 color: '#a78bfa',
@@ -293,7 +293,7 @@ export default function LogistiqueShareOverview({
                           )}
                           {depart && !trajets.some((t) => t.sens === 'retour') && (
                             <span
-                              className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[9px] font-semibold shrink-0"
+                              className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[10px] font-semibold shrink-0"
                               style={{
                                 background: 'rgba(167,139,250,0.16)',
                                 color: '#a78bfa',
@@ -379,7 +379,7 @@ function RepasBadge({ service, statut }) {
   if (!s) return null
   return (
     <span
-      className="h-4 min-w-[18px] px-0.5 rounded-sm text-[9px] font-bold flex items-center justify-center"
+      className="h-4 min-w-[18px] px-0.5 rounded-sm text-[10px] font-bold flex items-center justify-center"
       style={{ background: s.bg, color: s.color, border: `1px solid ${s.color}44` }}
       title={`Repas ${service === 'M' ? 'midi' : 'soir'} · ${statut}`}
     >

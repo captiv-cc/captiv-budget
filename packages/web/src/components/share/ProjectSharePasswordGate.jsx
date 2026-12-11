@@ -89,7 +89,7 @@ export default function ProjectSharePasswordGate({
             }}
           >
             <span
-              className="text-[9px] uppercase tracking-wider font-bold shrink-0 mt-px"
+              className="text-[10px] uppercase tracking-wider font-bold shrink-0 mt-px"
               style={{ color: 'var(--txt-3)' }}
             >
               Indice

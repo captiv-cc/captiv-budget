@@ -1349,7 +1349,7 @@ function LivrablesSubForm({ config, onConfigChange }) {
                   {CALENDAR_LEVEL_LABELS[level]}
                 </div>
                 <div
-                  className="text-[9px] mt-0.5 leading-snug"
+                  className="text-[10px] mt-0.5 leading-snug"
                   style={{
                     color: active ? 'var(--blue)' : 'var(--txt-3)',
                   }}
@@ -1468,7 +1468,7 @@ function MaterielSubForm({ config, onConfigChange, versions = [] }) {
           >
             <div className="text-[11px] font-semibold">Version active</div>
             <div
-              className="text-[9px] mt-0.5 leading-snug"
+              className="text-[10px] mt-0.5 leading-snug"
               style={{
                 color: versionMode === 'active' ? 'var(--blue)' : 'var(--txt-3)',
               }}
@@ -1501,7 +1501,7 @@ function MaterielSubForm({ config, onConfigChange, versions = [] }) {
           >
             <div className="text-[11px] font-semibold">Version figée</div>
             <div
-              className="text-[9px] mt-0.5 leading-snug"
+              className="text-[10px] mt-0.5 leading-snug"
               style={{
                 color: versionMode === 'snapshot' ? 'var(--blue)' : 'var(--txt-3)',
               }}
@@ -1632,7 +1632,7 @@ function PlansSubForm({ config, onConfigChange, plans = [], categories = [] }) {
           >
             <div className="text-[11px] font-semibold">Tous les plans</div>
             <div
-              className="text-[9px] mt-0.5 leading-snug"
+              className="text-[10px] mt-0.5 leading-snug"
               style={{ color: scope === 'all' ? 'var(--blue)' : 'var(--txt-3)' }}
             >
               {plans.length} plan{plans.length > 1 ? 's' : ''} actif{plans.length > 1 ? 's' : ''}, suit l&apos;évolution.
@@ -1653,7 +1653,7 @@ function PlansSubForm({ config, onConfigChange, plans = [], categories = [] }) {
           >
             <div className="text-[11px] font-semibold">Sélection manuelle</div>
             <div
-              className="text-[9px] mt-0.5 leading-snug"
+              className="text-[10px] mt-0.5 leading-snug"
               style={{
                 color: scope === 'selection' ? 'var(--blue)' : 'var(--txt-3)',
               }}
@@ -1712,7 +1712,7 @@ function PlansSubForm({ config, onConfigChange, plans = [], categories = [] }) {
               grouped.map(({ cat, items }) => (
                 <div key={cat?.id || '__none'} className="mb-0.5">
                   <div
-                    className="text-[9px] uppercase tracking-wider font-bold px-2 py-0.5 flex items-center gap-1"
+                    className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 flex items-center gap-1"
                     style={{ color: 'var(--txt-3)' }}
                   >
                     {cat ? (
@@ -1752,12 +1752,12 @@ function PlansSubForm({ config, onConfigChange, plans = [], categories = [] }) {
                           {p.name}
                         </span>
                         {p.current_version > 1 && (
-                          <span className="text-[9px]" style={{ color: 'var(--txt-3)' }}>
+                          <span className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
                             V{p.current_version}
                           </span>
                         )}
                         <span
-                          className="text-[9px] uppercase font-semibold"
+                          className="text-[10px] uppercase font-semibold"
                           style={{ color: 'var(--txt-3)' }}
                         >
                           {p.file_type}

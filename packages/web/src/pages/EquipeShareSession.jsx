@@ -428,7 +428,7 @@ function Table({
                       {dayLetter(iso)}
                     </div>
                     <div
-                      className="text-[8px] leading-none mt-0.5"
+                      className="text-[10px] leading-none mt-0.5"
                       style={{ opacity: 0.7 }}
                     >
                       {formatDayMonth(iso)}
@@ -986,11 +986,11 @@ function Card({
                   }
                 >
                   <PresencePlaneIcons persona={m} iso={iso} />
-                  <span className="text-[9px] leading-none font-semibold">
+                  <span className="text-[10px] leading-none font-semibold">
                     {dayLetter(iso)}
                   </span>
                   <span
-                    className="text-[8px] leading-none mt-0.5"
+                    className="text-[10px] leading-none mt-0.5"
                     style={{ opacity: 0.75 }}
                   >
                     {formatDayMonth(iso)}

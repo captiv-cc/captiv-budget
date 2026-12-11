@@ -2013,7 +2013,7 @@ function PersonCard({
             {person.user_id && (
               <span
                 title="Compte app actif, cette personne peut se connecter"
-                className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold inline-flex items-center gap-0.5"
+                className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold inline-flex items-center gap-0.5"
                 style={{ background: 'rgba(0,200,117,.12)', color: 'var(--green)' }}
               >
                 <span className="w-1 h-1 rounded-full" style={{ background: 'var(--green)' }} />
@@ -2279,7 +2279,7 @@ function PosteFinanceRow({
                   >
                     Brut
                     <span
-                      className="normal-case text-[9px] px-1 py-0.5 rounded font-semibold"
+                      className="normal-case text-[10px] px-1 py-0.5 rounded font-semibold"
                       style={{ background: 'var(--purple-bg)', color: 'var(--purple)' }}
                     >
                       MovinMotion
@@ -2348,7 +2348,7 @@ function PosteFinanceRow({
                   </span>
                   {m.budget_convenu == null && (
                     <span
-                      className="text-[9px] px-1 py-0.5 rounded"
+                      className="text-[10px] px-1 py-0.5 rounded"
                       style={{
                         background: 'var(--bg-elev)',
                         color: 'var(--txt-3)',
@@ -2432,7 +2432,7 @@ function PosteFinanceRow({
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function Avatar({ m, size = 'md' }) {
-  const sz = size === 'sm' ? 'w-6 h-6 text-[9px]' : 'w-8 h-8 text-xs'
+  const sz = size === 'sm' ? 'w-6 h-6 text-[10px]' : 'w-8 h-8 text-xs'
   return (
     <div
       className={`${sz} rounded-full flex items-center justify-center font-bold text-white shrink-0`}

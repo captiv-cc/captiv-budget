@@ -675,7 +675,7 @@ function DaySelector({ deroules, selectedId, onSelect, todayIso }) {
                   avec le fond accent quand actif. Évite double signal visuel. */}
               {isToday && !isActive && (
                 <span
-                  className="text-[9px] mt-0.5 px-1 rounded"
+                  className="text-[10px] mt-0.5 px-1 rounded"
                   style={{
                     background: 'var(--green-bg)',
                     color: 'var(--green)',

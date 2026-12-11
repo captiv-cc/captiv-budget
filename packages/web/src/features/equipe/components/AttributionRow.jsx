@@ -352,7 +352,7 @@ export default function AttributionRow({
                   onUpdateRow?.(row.id, { specialite: null })
                 }}
                 title={`Nom de la ligne de devis : « ${posteFromDevis} ». Cliquer pour retirer l'override.`}
-                className="text-[9px] px-1.5 py-0.5 rounded font-mono shrink-0 inline-flex items-center gap-0.5 transition-colors"
+                className="text-[10px] px-1.5 py-0.5 rounded font-mono shrink-0 inline-flex items-center gap-0.5 transition-colors"
                 style={{
                   background: 'var(--bg-elev)',
                   color: 'var(--txt-3)',
@@ -629,7 +629,7 @@ export default function AttributionRow({
             <span className="flex items-center gap-1 ml-auto shrink-0">
               {persona.arrival_date && (
                 <span
-                  className="inline-flex items-center justify-center gap-0.5 px-1 rounded text-[9px] leading-none"
+                  className="inline-flex items-center justify-center gap-0.5 px-1 rounded text-[10px] leading-none"
                   style={{
                     background: 'var(--purple-bg)',
                     color: 'var(--purple)',
@@ -644,7 +644,7 @@ export default function AttributionRow({
               )}
               {persona.departure_date && (
                 <span
-                  className="inline-flex items-center justify-center gap-0.5 px-1 rounded text-[9px] leading-none"
+                  className="inline-flex items-center justify-center gap-0.5 px-1 rounded text-[10px] leading-none"
                   style={{
                     background: 'var(--purple-bg)',
                     color: 'var(--purple)',

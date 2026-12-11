@@ -240,16 +240,16 @@ export default function RecapPaiements({
           style={{ background: 'var(--bg-elev)', borderBottom: '1px solid var(--brd)' }}
         >
           <span style={{ width: 14 }} />
-          <span className="flex-1 text-[9px] font-bold uppercase tracking-widest" style={{ color: 'var(--txt-3)' }}>
+          <span className="flex-1 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--txt-3)' }}>
             Nom
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-widest tabular-nums" style={{ color: 'var(--txt-3)', minWidth: 80, textAlign: 'right' }}>
+          <span className="text-[10px] font-bold uppercase tracking-widest tabular-nums" style={{ color: 'var(--txt-3)', minWidth: 80, textAlign: 'right' }}>
             Prévu
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-widest tabular-nums" style={{ color: 'var(--txt-3)', minWidth: 80, textAlign: 'right' }}>
+          <span className="text-[10px] font-bold uppercase tracking-widest tabular-nums" style={{ color: 'var(--txt-3)', minWidth: 80, textAlign: 'right' }}>
             Facturé
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: 'var(--txt-3)', minWidth: 55, textAlign: 'center' }}>
+          <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--txt-3)', minWidth: 55, textAlign: 'center' }}>
             Statut
           </span>
         </div>
@@ -369,7 +369,7 @@ function PaidSeparator() {
       style={{ background: 'rgba(74,222,128,.04)' }}
     >
       <span style={{ flex: 1, height: 1, background: 'rgba(74,222,128,.15)' }} />
-      <span className="text-[9px] font-semibold uppercase tracking-widest" style={{ color: 'var(--green)', opacity: 0.5 }}>
+      <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--green)', opacity: 0.5 }}>
         Déjà réglés
       </span>
       <span style={{ flex: 1, height: 1, background: 'rgba(74,222,128,.15)' }} />
@@ -433,7 +433,7 @@ function PersonRow({ group, reelByLine, lotInfoMap, isMultiLot, onSaveGroupTotal
                 {name || '—'}
               </span>
               {isMultiLot && <LotBadge lotId={lotId} lotInfoMap={lotInfoMap} />}
-              <span className="text-[9px] truncate" style={{ color: 'var(--purple)', opacity: 0.8 }}>
+              <span className="text-[10px] truncate" style={{ color: 'var(--purple)', opacity: 0.8 }}>
                 {uniquePostes.map(([p, n]) => n > 1 ? `${p} ×${n}` : p).join(', ')}
               </span>
             </div>
@@ -642,7 +642,7 @@ function FournisseurRow({
                   Additif
                 </span>
               )}
-              <span className="text-[9px] truncate" style={{ color: 'var(--amber)', opacity: 0.8 }}>
+              <span className="text-[10px] truncate" style={{ color: 'var(--amber)', opacity: 0.8 }}>
                 {items.length} ligne{items.length > 1 ? 's' : ''}
               </span>
             </div>

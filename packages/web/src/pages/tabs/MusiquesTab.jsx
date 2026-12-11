@@ -1603,7 +1603,7 @@ function ViewToggle({ active, icon: Icon, label, onClick, disabled, badge }) {
       <span>{label}</span>
       {badge && (
         <span
-          className="text-[9px] font-semibold uppercase tracking-wider"
+          className="text-[10px] font-semibold uppercase tracking-wider"
           style={{
             padding: '1px 5px',
             background: 'var(--bg-2, var(--bg-elev))',

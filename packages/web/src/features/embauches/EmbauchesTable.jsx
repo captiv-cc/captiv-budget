@@ -799,7 +799,7 @@ export default function EmbauchesTable({
                       >
                         {calc.marge == null ? '—' : eur(calc.marge)}
                         {calc.margePct != null && (
-                          <span className="block text-[9px]" style={{ color: 'var(--txt-3)' }}>
+                          <span className="block text-[10px]" style={{ color: 'var(--txt-3)' }}>
                             {pourcentFr(calc.margePct)}
                           </span>
                         )}

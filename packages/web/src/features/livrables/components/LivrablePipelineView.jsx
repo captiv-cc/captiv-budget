@@ -480,7 +480,7 @@ export default function LivrablePipelineView({
                         </span>
                         {m.label && (
                           <span
-                            className="text-[9px] font-mono font-bold leading-none px-1 py-0.5 rounded"
+                            className="text-[10px] font-mono font-bold leading-none px-1 py-0.5 rounded"
                             style={{
                               background: 'var(--bg-surf)',
                               color: m.color,
@@ -797,7 +797,7 @@ function PipelineLane({
         <span className="truncate flex-1">{lane.label}</span>
         {enRetard && (
           <span
-            className="ml-1 px-1 rounded text-[9px] font-bold shrink-0"
+            className="ml-1 px-1 rounded text-[10px] font-bold shrink-0"
             style={{
               background: 'var(--red-bg)',
               color: 'var(--red)',
@@ -919,7 +919,7 @@ function PipelineLane({
             </span>
             {m.label && (
               <span
-                className="text-[9px] font-mono font-bold leading-none px-1 py-0.5 rounded"
+                className="text-[10px] font-mono font-bold leading-none px-1 py-0.5 rounded"
                 style={{
                   background: 'var(--bg-surf)',
                   color: m.color,

@@ -187,6 +187,41 @@ Ne pas confondre `brut` (une ligne) et `brutTotal` (le dossier).
 
 ---
 
+## Échelle typographique
+
+Six pas, et rien entre eux, définis dans `src/index.css` :
+
+```
+10 px  micro      étiquettes capitales, pastilles, mentions
+11 px  petit      métadonnées sous une ligne, légendes
+12 px  courant    le corps du Desk              (text-xs)
+14 px  confort    lecture posée, texte suivi     (text-sm)
+16 px  section    titre de section               (text-base)
+20 px  page       titre de page                  (text-xl)
+```
+
+Le Desk comptait seize tailles pour 3 787 usages, dont 10, 10.5, 11, 12 et
+13 px : des écarts trop faibles pour se lire comme une hiérarchie, assez
+nombreux pour se lire comme du désordre. Les six tailles hors échelle ont
+été repliées le 11/12/2026, et une règle `no-restricted-syntax` dans
+`eslint.config.js` refuse toute nouvelle valeur libre autre que 10 et 11 px.
+
+`text-lg` (18 px) et les tailles d'affichage (24, 30, 36) survivent sur des
+écrans non repris. Elles se replieront quand on y touchera : ce ne sont pas
+des pas supplémentaires.
+
+## Les vides ne pèsent pas plus que ce qu'ils disent
+
+`components/ui/EtatVide.jsx` : une phrase, alignée à gauche. Le motif
+précédent, une icône de 40 px centrée entre deux marges de 24, faisait
+occuper six lignes à « Aucune deadline dans les 14 jours ».
+
+Ça ne vaut **pas** pour l'écran vide d'un module entier (Embauches à la
+première ouverture) : là, le vide est le contenu principal, il doit
+expliquer et offrir d'agir.
+
+Il reste 43 fichiers au motif ancien, à reprendre écran par écran.
+
 ## Accessibilité
 
 Les jetons sont dans `src/index.css`. `--txt-3` est le gris discret ; il est utilisé

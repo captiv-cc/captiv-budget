@@ -805,7 +805,7 @@ export default function DashboardProjetTab() {
                               </Link>
                               {isRef && (
                                 <span
-                                  className="text-[9px] px-1.5 py-0.5 rounded-full font-medium"
+                                  className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
                                   style={{
                                     background: 'var(--green-bg)',
                                     color: 'var(--green)',

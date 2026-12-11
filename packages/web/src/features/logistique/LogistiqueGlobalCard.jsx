@@ -421,7 +421,7 @@ function GlobalDocumentTile({ doc, readOnly, onPreview, onDelete }) {
 
         {/* Icône type en bas à gauche */}
         <div
-          className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase tracking-wider flex items-center gap-1"
+          className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider flex items-center gap-1"
           style={{
             background: 'rgba(0,0,0,0.6)',
             color: '#fff',
@@ -444,7 +444,7 @@ function GlobalDocumentTile({ doc, readOnly, onPreview, onDelete }) {
         >
           {doc.filename}
         </div>
-        <div className="text-[9px]" style={{ color: 'var(--txt-3)' }}>
+        <div className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
           {formatBytes(doc.size_bytes)}
         </div>
       </div>

@@ -253,7 +253,7 @@ function ItemTile({ item, onPlace }) {
         <Glyph glyph={item.glyph} color={item.color} label={item.label} />
       </div>
       <span
-        className="text-[9px] font-semibold leading-tight text-center w-full truncate"
+        className="text-[10px] font-semibold leading-tight text-center w-full truncate"
         style={{ color: 'var(--txt-2)' }}
       >
         {item.short || item.label}

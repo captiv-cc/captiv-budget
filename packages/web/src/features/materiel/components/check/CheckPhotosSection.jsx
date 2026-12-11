@@ -576,7 +576,7 @@ export default function CheckPhotosSection({
                 {/* Badge caption tronquée si présente */}
                 {photo.caption && (
                   <span
-                    className="absolute bottom-0 left-0 right-0 text-[9px] px-1 py-0.5 truncate"
+                    className="absolute bottom-0 left-0 right-0 text-[10px] px-1 py-0.5 truncate"
                     style={{
                       background: 'rgba(0,0,0,0.6)',
                       color: '#fff',

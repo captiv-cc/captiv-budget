@@ -477,7 +477,7 @@ function Table({ sections, showLotDot, presenceDays, transitSet, lotInfoMap, lin
                     title={isTransit ? 'Jour de transit (hors tournage)' : undefined}
                   >
                     <div className="text-[10px] font-bold leading-none">{dayLetter(iso)}</div>
-                    <div className="text-[8px] leading-none mt-0.5" style={{ opacity: 0.7 }}>
+                    <div className="text-[10px] leading-none mt-0.5" style={{ opacity: 0.7 }}>
                       {formatDayMonth(iso)}
                     </div>
                   </th>
@@ -844,11 +844,11 @@ function Card({ m, showLotDot, presenceDays, lotInfoMap, lineLotMap, memberSessi
                   }
                 >
                   <PresencePlaneIcons persona={m} iso={iso} />
-                  <span className="text-[9px] leading-none font-semibold">
+                  <span className="text-[10px] leading-none font-semibold">
                     {dayLetter(iso)}
                   </span>
                   <span
-                    className="text-[8px] leading-none mt-0.5"
+                    className="text-[10px] leading-none mt-0.5"
                     style={{ opacity: 0.75 }}
                   >
                     {formatDayMonth(iso)}

@@ -6,7 +6,7 @@ import ProjectAvatar from '../features/projets/components/ProjectAvatar'
 import LivrablesGlobalWidget from '../features/livrables/components/LivrablesGlobalWidget'
 import NotificationsWidget from '../components/NotificationsWidget'
 import AujourdhuiBloc from '../features/accueil/AujourdhuiBloc'
-import { Button, Card, MetricCard, SectionTitle } from '../components/ui'
+import { Button, Card, EtatVide, MetricCard, SectionTitle } from '../components/ui'
 import { FolderOpen, Users, Plus, ArrowRight, Lock } from 'lucide-react'
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -274,20 +274,22 @@ export default function HomePage() {
           </SectionTitle>
 
           {chargement ? (
-            <Card className="text-center text-sm" style={{ color: 'var(--txt-3)', padding: 32 }}>
-              Chargement
+            <Card padded={false}>
+              <EtatVide>Chargement…</EtatVide>
             </Card>
           ) : projets.length === 0 ? (
-            <Card className="text-center" style={{ padding: 40 }}>
-              <FolderOpen className="w-9 h-9 mx-auto mb-3" style={{ color: 'var(--txt-3)' }} />
-              <p className="text-sm" style={{ color: 'var(--txt-3)' }}>
-                {isInternal ? 'Aucun projet en cours' : 'Aucun projet ne t’est assigné'}
-              </p>
-              {isInternal && (
-                <Button variant="secondary" size="sm" icon={Plus} to="/projets" className="mt-4">
-                  Créer un projet
-                </Button>
-              )}
+            <Card padded={false}>
+              <EtatVide
+                action={
+                  isInternal ? (
+                    <Button variant="secondary" size="sm" icon={Plus} to="/projets">
+                      Créer un projet
+                    </Button>
+                  ) : null
+                }
+              >
+                {isInternal ? 'Aucun projet en cours' : 'Aucun projet ne t\u2019est assigné'}
+              </EtatVide>
             </Card>
           ) : (
             // Une liste est une liste : des lignes séparées par un filet,
@@ -325,7 +327,7 @@ export default function HomePage() {
                       >
                         <ProjectAvatar project={p} size={28} rounded="lg" />
                         <div className="min-w-0">
-                          <p className="text-[13px] truncate" style={{ color: 'var(--txt)' }}>
+                          <p className="text-sm truncate" style={{ color: 'var(--txt)' }}>
                             {p.title}
                           </p>
                           <p className="text-[11px] truncate" style={{ color: 'var(--txt-3)' }}>

@@ -186,7 +186,7 @@ function AddRangeForm({ color, onCancel, onSubmit }) {
       }}
     >
       <div className="flex flex-col gap-0.5">
-        <span className="text-[9px] uppercase tracking-wider" style={{ color: 'var(--txt-3)' }}>
+        <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--txt-3)' }}>
           Du
         </span>
         <input
@@ -204,7 +204,7 @@ function AddRangeForm({ color, onCancel, onSubmit }) {
       </div>
       <span style={{ color: 'var(--txt-3)' }}>→</span>
       <div className="flex flex-col gap-0.5">
-        <span className="text-[9px] uppercase tracking-wider" style={{ color: 'var(--txt-3)' }}>
+        <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--txt-3)' }}>
           Au (optionnel)
         </span>
         <input

@@ -689,14 +689,14 @@ function Marker({ marker, isMilestonesLane, baseTop = LANE_PADDING_Y }) {
       </span>
       {showSecondary && (
         <span
-          className="text-[9px] leading-none"
+          className="text-[10px] leading-none"
           style={{ color: 'var(--txt-3)' }}
         >
           · {livrableNumero}
         </span>
       )}
       <span
-        className="text-[9px] leading-none"
+        className="text-[10px] leading-none"
         style={{ color: 'var(--txt-2)', marginLeft: 2 }}
       >
         {dateLabel}

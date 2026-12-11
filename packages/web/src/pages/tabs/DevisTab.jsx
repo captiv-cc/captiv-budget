@@ -746,7 +746,7 @@ export default function DevisTab() {
                     <LayoutTemplate className="w-4 h-4" />
                     Depuis un template
                     <span
-                      className="ml-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                      className="ml-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
                       style={{ background: 'var(--amber-bg)', color: 'var(--amber)' }}
                     >
                       Bientôt
@@ -1372,7 +1372,7 @@ function TemplatesTeaser({ compact = false }) {
             <h3 className={`font-semibold text-gray-900 ${compact ? 'text-xs' : 'text-sm'}`}>
               Templates de devis
             </h3>
-            <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
               Bientôt
             </span>
           </div>

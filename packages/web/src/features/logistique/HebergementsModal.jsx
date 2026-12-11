@@ -382,7 +382,7 @@ function HebergementCard({
             {h.nom}
             {h.type && (
               <span
-                className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+                className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
                 style={{
                   background: 'rgba(167,139,250,0.16)',
                   color: 'var(--purple, #a78bfa)',

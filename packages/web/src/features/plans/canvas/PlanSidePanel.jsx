@@ -185,7 +185,7 @@ function CommentsTab({ canvasId, comments, selectedCommentId, onFocusComment, on
           </span>
           {comment.internal && (
             <span
-              className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
               style={{ background: 'var(--blue-bg, rgba(77,159,255,0.15))', color: 'var(--blue)' }}
               title="Invisible des liens de partage"
             >
@@ -535,7 +535,7 @@ function ElementsTab({ editor }) {
                 title="Sélectionner et zoomer"
               >
                 <span
-                  className="w-4 h-4 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold text-white"
+                  className="w-4 h-4 rounded-full shrink-0 flex items-center justify-center text-[10px] font-bold text-white"
                   style={{ background: info.color || 'var(--brd)' }}
                 >
                   {info.badge ?? ''}

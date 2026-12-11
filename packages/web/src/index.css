@@ -944,3 +944,30 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
     border-left: 1px solid var(--brd-sub);
   }
 }
+
+/* ── Échelle typographique ────────────────────────────────────────────────
+   Six pas, et rien entre eux. Le Desk comptait seize tailles pour 3 787
+   usages, dont 10, 10.5, 11, 12 et 13 px : des écarts trop faibles pour
+   se lire comme une hiérarchie, assez nombreux pour se lire comme du
+   désordre. Les tailles hors échelle (8, 9, 10.5, 12, 13, 15) ont été
+   repliées sur le pas le plus proche, et une règle eslint interdit d'en
+   réintroduire.
+
+     10 px  micro      étiquettes capitales, pastilles, mentions
+     11 px  petit      métadonnées sous une ligne, légendes
+     12 px  courant    le corps du Desk              (text-xs)
+     14 px  confort    lecture posée, texte suivi     (text-sm)
+     16 px  section    titre de section               (text-base)
+     20 px  page       titre de page                  (text-xl)
+
+   text-lg (18 px) et les tailles d'affichage (24, 30, 36) survivent sur
+   des écrans qu'on n'a pas encore repris ; elles se replieront quand on
+   y touchera. Elles ne sont pas un septième pas. */
+:root {
+  --t-micro: 10px;
+  --t-petit: 11px;
+  --t-courant: 12px;
+  --t-confort: 14px;
+  --t-section: 16px;
+  --t-page: 20px;
+}

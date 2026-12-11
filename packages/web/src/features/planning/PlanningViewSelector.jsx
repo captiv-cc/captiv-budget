@@ -268,7 +268,7 @@ export default function PlanningViewSelector({
                         <span className="flex-1 truncate">{view.name}</span>
                         {view.is_default && (
                           <span
-                            className="text-[9px] uppercase tracking-wide px-1 rounded"
+                            className="text-[10px] uppercase tracking-wide px-1 rounded"
                             style={{ background: 'var(--brd)', color: 'var(--txt-3)' }}
                           >
                             déf
@@ -421,7 +421,7 @@ export default function PlanningViewSelector({
                               {k.label}
                             </span>
                             <span
-                              className="text-[9px] uppercase tracking-wide px-1 rounded"
+                              className="text-[10px] uppercase tracking-wide px-1 rounded"
                               style={{ background: 'var(--brd)', color: 'var(--txt-3)' }}
                             >
                               Bientôt
@@ -513,7 +513,7 @@ export default function PlanningViewSelector({
               <span>{view.name}</span>
               {view.is_default && (
                 <span
-                  className="ml-1 text-[9px] uppercase tracking-wide px-1 rounded"
+                  className="ml-1 text-[10px] uppercase tracking-wide px-1 rounded"
                   style={{ background: 'var(--brd)', color: 'var(--txt-3)' }}
                   aria-label="Vue par défaut"
                 >
@@ -668,7 +668,7 @@ export default function PlanningViewSelector({
                       {k.label}
                     </span>
                     <span
-                      className="text-[9px] uppercase tracking-wide px-1 rounded"
+                      className="text-[10px] uppercase tracking-wide px-1 rounded"
                       style={{ background: 'var(--brd)', color: 'var(--txt-3)' }}
                     >
                       Bientôt

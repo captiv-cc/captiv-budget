@@ -1091,7 +1091,7 @@ function MembreRow({
             {/* Personne fusionnée : postes rattachés (comme la Crew list) */}
             {membre.attached?.length > 0 && (
               <span
-                className="text-[9px] font-bold px-1 py-0.5 rounded-full shrink-0"
+                className="text-[10px] font-bold px-1 py-0.5 rounded-full shrink-0"
                 style={{ background: 'var(--blue-bg)', color: 'var(--blue)' }}
                 title={`Postes rattachés : ${membre.attached.map(membrePoste).filter(Boolean).join(', ') || membre.attached.length}`}
               >
@@ -1159,7 +1159,7 @@ function MembreRow({
                         ? 'Absent (cliquer pour marquer présent, modifie l’Équipe)'
                         : 'Absent, cliquer pour marquer présent (rejoint une session du projet)'
                   }
-                  className="w-4 h-4 rounded-sm shrink-0 flex items-center justify-center text-[9px] font-bold transition-all"
+                  className="w-4 h-4 rounded-sm shrink-0 flex items-center justify-center text-[10px] font-bold transition-all"
                   style={{
                     background: present ? colorByDay.get(d) || 'var(--green, #22c55e)' : 'transparent',
                     border: `1.5px solid ${present ? 'transparent' : 'var(--brd)'}`,
@@ -1232,7 +1232,7 @@ function MembreRow({
                     }}
                   >
                     <p
-                      className="px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider"
+                      className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
                       style={{ color: 'var(--txt-3)', letterSpacing: '0.08em' }}
                     >
                       Présent · quelle session ?
@@ -1341,7 +1341,7 @@ function MembreRow({
                       }}
                     >
                       <p
-                        className="px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider"
+                        className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
                         style={{ color: 'var(--txt-3)', letterSpacing: '0.08em' }}
                       >
                         Nuit · quel hébergement ?
@@ -1415,7 +1415,7 @@ function SessionTravelMarker({ kind, time, onClick }) {
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick || undefined}
-      className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[9px] font-semibold shrink-0"
+      className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[10px] font-semibold shrink-0"
       style={{
         background: 'rgba(167,139,250,0.16)',
         color: '#a78bfa',
@@ -1438,7 +1438,7 @@ function RepasChip({ service, statut, canEdit, onClick }) {
       disabled={!canEdit}
       onClick={onClick}
       title={`Repas ${service === 'midi' ? 'midi' : 'soir'} : ${statut ? REPAS_TITLES[statut] : '—'}${canEdit ? ' (cliquer pour changer)' : ''}`}
-      className="h-4 min-w-[18px] px-0.5 rounded-sm text-[9px] font-bold flex items-center justify-center gap-0.5 transition-all"
+      className="h-4 min-w-[18px] px-0.5 rounded-sm text-[10px] font-bold flex items-center justify-center gap-0.5 transition-all"
       style={{
         background: style ? style.bg : 'transparent',
         color: style ? style.color : 'var(--txt-3)',
@@ -1470,7 +1470,7 @@ function TrajetChip({ trajet, onClick = null }) {
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick || undefined}
-      className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[9px] font-semibold shrink-0"
+      className="inline-flex items-center gap-0.5 h-4 px-1 rounded-sm text-[10px] font-semibold shrink-0"
       style={{
         background: 'rgba(59,130,246,0.14)',
         color: '#60a5fa',

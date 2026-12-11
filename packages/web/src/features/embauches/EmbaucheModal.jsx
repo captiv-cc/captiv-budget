@@ -764,7 +764,7 @@ export default function EmbaucheModal({
 
                               {nature !== 'normal' && (
                                 <span
-                                  className="text-[9px] px-1.5 py-0.5 rounded font-semibold shrink-0"
+                                  className="text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0"
                                   style={{
                                     background:
                                       nature === 'ferie'

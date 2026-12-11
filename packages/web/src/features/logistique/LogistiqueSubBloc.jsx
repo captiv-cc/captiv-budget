@@ -545,7 +545,7 @@ function DocumentThumbnail({ doc, onClick }) {
         >
           {doc.filename}
         </div>
-        <div className="text-[9px] leading-tight" style={{ color: 'var(--txt-3)' }}>
+        <div className="text-[10px] leading-tight" style={{ color: 'var(--txt-3)' }}>
           {formatBytes(doc.size_bytes)}
         </div>
       </div>

@@ -211,7 +211,7 @@ export default function NotificationsBell() {
           <Bell className="w-3.5 h-3.5" />
           {unread > 0 && (
             <span
-              className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-0.5 inline-flex items-center justify-center rounded-full text-[9px] font-bold text-white"
+              className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-0.5 inline-flex items-center justify-center rounded-full text-[10px] font-bold text-white"
               style={{ background: 'var(--blue-solid)' }}
             >
               {unread > 9 ? '9+' : unread}

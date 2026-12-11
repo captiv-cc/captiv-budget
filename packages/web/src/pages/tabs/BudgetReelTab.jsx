@@ -1354,7 +1354,7 @@ function LotBlocsSection({
         <Package className="w-3.5 h-3.5 shrink-0" style={{ color }} />
         <div className="flex-1 min-w-0">
           <p
-            className="text-[12px] font-bold tracking-wide truncate"
+            className="text-xs font-bold tracking-wide truncate"
             style={{ color: 'var(--txt)' }}
           >
             {lot.title}
@@ -1402,7 +1402,7 @@ function KpiChip({ label, value, color }) {
   return (
     <div className="flex flex-col items-end">
       <span
-        className="text-[9px] font-semibold uppercase tracking-widest"
+        className="text-[10px] font-semibold uppercase tracking-widest"
         style={{ color: 'var(--txt-3)' }}
       >
         {label}

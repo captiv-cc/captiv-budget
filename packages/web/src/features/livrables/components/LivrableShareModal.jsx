@@ -681,7 +681,7 @@ function StateBadge({ state, expiresAt }) {
         : { label: 'Actif', color: 'var(--green)', bg: 'var(--green-bg)' }
   return (
     <span
-      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
+      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
       style={{ background: meta.bg, color: meta.color }}
       title={state === 'expired' && expiresAt ? `Expiré le ${formatDateFR(expiresAt)}` : null}
     >
@@ -693,7 +693,7 @@ function StateBadge({ state, expiresAt }) {
 function ConfigPill({ label }) {
   return (
     <span
-      className="inline-block px-1.5 py-0.5 rounded text-[9px]"
+      className="inline-block px-1.5 py-0.5 rounded text-[10px]"
       style={{
         background: 'var(--bg-surf)',
         color: 'var(--txt-3)',

@@ -99,7 +99,7 @@ export default function BerceauTimeline({
           {graduations.map((ms) => (
             <span
               key={ms}
-              className="absolute top-0 text-[9px] tabular-nums"
+              className="absolute top-0 text-[10px] tabular-nums"
               style={{ left: msToPx(ms), color: 'var(--txt-3)', paddingLeft: 2 }}
             >
               <span
@@ -196,12 +196,12 @@ export default function BerceauTimeline({
                     {prop?.titre || 'Morceau supprimé'}
                   </p>
                   {largeur > 90 && (
-                    <p className="text-[9px] truncate" style={{ color: 'var(--txt-2)' }}>
+                    <p className="text-[10px] truncate" style={{ color: 'var(--txt-2)' }}>
                       {prop?.artiste_text || prop?.artiste?.nom || ''}
                     </p>
                   )}
                   {largeur > 70 && (
-                    <p className="text-[9px] tabular-nums" style={{ color: 'var(--txt-3)' }}>
+                    <p className="text-[10px] tabular-nums" style={{ color: 'var(--txt-3)' }}>
                       {formatMs(duree_ms)}
                     </p>
                   )}
