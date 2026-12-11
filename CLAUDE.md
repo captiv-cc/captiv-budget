@@ -152,6 +152,27 @@ REVOKE EXECUTE ON FUNCTION public.ma_fonction(uuid) FROM PUBLIC;
 GRANT  EXECUTE ON FUNCTION public.ma_fonction(uuid) TO authenticated;
 ```
 
+**Et le `REVOKE` à `PUBLIC` ne ferme pas `authenticated`.** La base porte un
+`ALTER DEFAULT PRIVILEGES` du propriétaire `postgres` qui accorde `EXECUTE`
+**nominativement** à `authenticated` et `service_role` sur chaque fonction
+créée. Un droit nominatif ne se retire pas en retirant `PUBLIC`, et enlever la
+ligne `GRANT` ci-dessus n'y change rien non plus : `pg_proc.proacl` portait
+toujours `authenticated=X/postgres`. Trouvé le 11/12/2026 sur
+`prochain_numero_lot`, en lisant `pg_default_acl`.
+
+Donc pour une fonction qui ne doit pas être appelable par un compte
+utilisateur, par exemple parce qu'elle est là pour un trigger et ne vérifie
+aucune appartenance :
+
+```sql
+REVOKE EXECUTE ON FUNCTION public.ma_fonction(uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.ma_fonction(uuid) FROM anon, authenticated;
+```
+
+Un trigger `SECURITY DEFINER` dont le propriétaire est le même n'a alors besoin
+d'aucun `GRANT` : il s'exécute avec les droits du propriétaire, pas avec ceux de
+l'appelant. Vérifié en créant un lot depuis l'app avec un compte `authenticated`.
+
 `npm run test:db` compte les fonctions exécutables par `anon` et refuse de
 passer si le total dérive. Quand on ouvre volontairement une fonction, on met le
 compte à jour dans `supabase/tests/securite.sql`, jamais l'inverse.
