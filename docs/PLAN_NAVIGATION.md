@@ -57,7 +57,7 @@ spontanément, et dont chacun casse quelque chose de visible. Le test qui
 
 ---
 
-## Tâche 1 : le module pur `lib/outils.js`
+### Task 1 : le module pur `lib/outils.js`
 
 **Fichiers :**
 - Créer : `packages/web/src/lib/outils.js`
@@ -176,7 +176,7 @@ git commit -m "feat(outils) — le module pur qui dit ce qu'un projet affiche"
 
 ---
 
-## Tâche 2 : la migration
+### Task 2 : la migration
 
 **Fichiers :**
 - Créer : `supabase/migrations/<AAAAMMJJHHMMSS>_outils_par_projet.sql`
@@ -245,7 +245,7 @@ dans son message. Accord explicite, migration par migration.
 
 ---
 
-## Tâche 3 : le filtre dans ProjetLayout
+### Task 3 : le filtre dans ProjetLayout
 
 **Fichiers :**
 - Modifier : `packages/web/src/pages/ProjetLayout.jsx` (le `useEffect` de
@@ -319,7 +319,7 @@ git commit -m "feat(outils) — le menu du projet ne montre que ses outils"
 
 ---
 
-## Tâche 4 : le panneau « Outils » du projet
+### Task 4 : le panneau « Outils » du projet
 
 **Fichiers :**
 - Créer : `packages/web/src/features/projets/OutilsProjet.jsx`
@@ -371,7 +371,7 @@ git commit -m "feat(outils) — ajouter et retirer les outils d'un projet"
 
 ---
 
-## Tâche 5 : le dégraissage du panneau du projet
+### Task 5 : le dégraissage du panneau du projet
 
 **Fichiers :**
 - Modifier : `packages/web/src/components/ProjectSideNav.jsx`
@@ -418,7 +418,7 @@ git commit -m "feat(nav) — le panneau du projet se lit à l'espacement, pas au
 
 ---
 
-## Tâche 6 : le dégraissage du rail global
+### Task 6 : le dégraissage du rail global
 
 **Fichiers :**
 - Modifier : `packages/web/src/components/Layout.jsx`
@@ -459,7 +459,7 @@ git commit -m "feat(nav) — le rail s'ouvre au survol, et garde ses tooltips au
 
 ---
 
-## Tâche 7 : l'écran de préréglages
+### Task 7 : l'écran de préréglages
 
 **Fichiers :**
 - Créer : `packages/web/src/pages/admin/OutilsTab.jsx`
@@ -507,7 +507,7 @@ git commit -m "feat(outils) — les préréglages par type, dans Paramètres"
 
 ---
 
-## Tâche 8 : appliquer le préréglage à la création
+### Task 8 : appliquer le préréglage à la création
 
 **Fichiers :**
 - Modifier : `packages/web/src/pages/Projets.jsx:143-162` (après le RPC)
