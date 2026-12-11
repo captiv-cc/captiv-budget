@@ -66,15 +66,21 @@ export default function OutilsProjet({ projectId, outilsActifs, onChange, onClos
   async function fermer() {
     if (fermeture.current) return
     fermeture.current = true
-    if (!memeEnsemble(liste, depart.current)) {
-      const { error } = await supabase
+    // Tout coché = « tout afficher » : on revient à null pour que les outils
+    // ajoutés plus tard au Desk apparaissent sur ce projet.
+    const aEcrire = liste != null && toutesLesCles.every((c) => liste.includes(c)) ? null : liste
+    if (!memeEnsemble(aEcrire, depart.current)) {
+      // .select('id') : un update refusé par la RLS renvoie error null et zéro
+      // ligne ; une liste vide vaut donc échec.
+      const { data, error } = await supabase
         .from('projects')
-        .update({ outils_actifs: liste })
+        .update({ outils_actifs: aEcrire })
         .eq('id', projectId)
-      if (error) {
+        .select('id')
+      if (error || !data || data.length === 0) {
         toast.error('Les outils n\'ont pas pu être enregistrés.')
       } else {
-        onChange?.(liste)
+        onChange?.(aEcrire)
       }
     }
     onClose?.()
