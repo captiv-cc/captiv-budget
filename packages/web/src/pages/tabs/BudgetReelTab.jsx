@@ -12,7 +12,7 @@
  *   Additifs orphelins (lot_id IS NULL, legacy) regroupés dans « Hors lot ».
  */
 import { useState, useEffect, useCallback, useMemo, Fragment } from 'react'
-import { cascade } from '../../lib/budgetReelTotaux'
+import { cascade, compterSaisies, resteOuEconomie } from '../../lib/budgetReelTotaux'
 import { useProjet } from '../ProjetLayout'
 import { supabase } from '../../lib/supabase'
 import { useProjectPermissions } from '../../hooks/useProjectPermissions'
@@ -717,7 +717,10 @@ export default function BudgetReelTab() {
     const margeReelle = venteHT - coutReelProjete
     const deltaMarge = margeReelle - margePrevue
     const avancement = coutPrevu > 0 ? (coutReelConfirme / coutPrevu) * 100 : 0
-    const resteAEngager = Math.max(0, coutPrevu - coutReelConfirme)
+    // Ni « reste a engager » quand tout est confirme, ni 0 € quand on
+    // depasse : resteOuEconomie nomme ce que le nombre est.
+    const ecartEngage = resteOuEconomie(coutPrevu, coutReelConfirme, nbLignes, nbLignesSaisies)
+    const resteAEngager = ecartEngage.type === 'reste' ? ecartEngage.montant : 0
 
     return {
       venteHT,
@@ -735,6 +738,7 @@ export default function BudgetReelTab() {
       ecartCout,
       avancement,
       resteAEngager,
+      ecartEngage,
       resteRegler,
       nbLignes,
       nbLignesSaisies,
@@ -877,7 +881,13 @@ export default function BudgetReelTab() {
   }
 
   // Sous-titre dynamique du header : compteurs lots + total réel.
-  const totalLignesReelles = Object.values(reelByLine).filter((r) => Number(r?.montant_ht) > 0).length
+  // La MEME regle que le bloc de lot, via compterSaisies : une entree qui
+  // porte un montant, meme nul. L'ancienne exigeait un montant strictement
+  // positif, d'ou « 11 lignes saisies » ici en face de « 16/16 » plus bas.
+  const totalLignesReelles = compterSaisies(
+    Object.keys(reelByLine).map((id) => ({ id })),
+    reelByLine,
+  ).saisies
   const headerSubtitle = lotsWithRef.length > 0
     ? `${lotsWithRef.length} lot${lotsWithRef.length > 1 ? 's' : ''}${totalLignesReelles > 0 ? ` · ${totalLignesReelles} ligne${totalLignesReelles > 1 ? 's' : ''} saisie${totalLignesReelles > 1 ? 's' : ''}` : ''} · suivi des dépenses réelles`
     : 'Aucun devis de référence'

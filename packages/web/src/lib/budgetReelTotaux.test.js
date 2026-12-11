@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cascade } from './budgetReelTotaux'
+import { cascade, compterSaisies, resteOuEconomie } from './budgetReelTotaux'
 
 describe('cascade', () => {
   it('ne compte pas l interne dans les couts externes', () => {
@@ -81,5 +81,75 @@ describe('cascade', () => {
     const c = cascade([{ regime: 'Technique', montant_ht: 1500 }], 1000)
     expect(c.margeBrute).toBe(-500)
     expect(c.reste).toBe(-500)
+  })
+})
+
+describe('compterSaisies', () => {
+  it('compte une saisie a zero comme une saisie', () => {
+    // « Ca n'a rien coute » est une decision, pas une absence. L'en-tete
+    // exigeait > 0 et le bloc acceptait != null : 11 lignes saisies d'un
+    // cote, 16/16 de l'autre, sur le meme ecran.
+    const c = compterSaisies([{ id: 'a' }, { id: 'b' }], { a: { montant_ht: 0 }, b: { montant_ht: 50 } })
+    expect(c.total).toBe(2)
+    expect(c.saisies).toBe(2)
+  })
+
+  it('ne compte pas une ligne sans entree', () => {
+    const c = compterSaisies([{ id: 'a' }, { id: 'b' }], { a: { montant_ht: 50 } })
+    expect(c.total).toBe(2)
+    expect(c.saisies).toBe(1)
+  })
+
+  it('ne compte pas une entree a montant absent', () => {
+    const c = compterSaisies([{ id: 'a' }], { a: { montant_ht: null, tva_rate: 20 } })
+    expect(c.saisies).toBe(0)
+  })
+
+  it('accepte des listes absentes', () => {
+    expect(compterSaisies(undefined, undefined)).toEqual({ total: 0, saisies: 0 })
+  })
+})
+
+describe('resteOuEconomie', () => {
+  it('dit economie, pas reste a engager, quand tout est confirme', () => {
+    // 16 lignes sur 16 confirmees, 277,83 € d'ecart : il n'y a plus rien a
+    // engager, c'est une economie. L'ecran disait « reste a engager », ce qui
+    // laissait croire a de la depense a venir.
+    const r = resteOuEconomie(10277.83, 10000, 16, 16)
+    expect(r.type).toBe('economie')
+    expect(r.montant).toBeCloseTo(277.83, 2)
+  })
+
+  it('dit reste a engager quand il reste des lignes a saisir', () => {
+    const r = resteOuEconomie(10000, 4000, 16, 7)
+    expect(r.type).toBe('reste')
+    expect(r.montant).toBe(6000)
+  })
+
+  it('dit depassement quand tout est confirme au-dela du prevu', () => {
+    const r = resteOuEconomie(10000, 11500, 16, 16)
+    expect(r.type).toBe('depassement')
+    expect(r.montant).toBe(1500)
+  })
+
+  it('dit depassement meme s il reste des lignes a saisir', () => {
+    // Deja au-dela du prevu avec des lignes non saisies : ce n'est plus un
+    // reste, c'est un depassement, et l'annoncer comme un reste de 0 €
+    // cacherait le probleme.
+    const r = resteOuEconomie(10000, 11500, 16, 7)
+    expect(r.type).toBe('depassement')
+    expect(r.montant).toBe(1500)
+  })
+
+  it('ne dit ni economie ni depassement sur un lot vide', () => {
+    const r = resteOuEconomie(0, 0, 0, 0)
+    expect(r.type).toBe('rien')
+    expect(r.montant).toBe(0)
+  })
+
+  it('ne dit rien quand prevu et confirme se valent exactement', () => {
+    const r = resteOuEconomie(10000, 10000, 16, 16)
+    expect(r.type).toBe('rien')
+    expect(r.montant).toBe(0)
   })
 })

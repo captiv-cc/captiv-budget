@@ -149,23 +149,34 @@ export default function KpiBar({ global: g, refDevis }) {
             · {g.nbLignesSaisies}/{g.nbLignes} lignes confirmées
           </span>
         </div>
-        <span>·</span>
-        <span>
-          Reste à engager{' '}
-          <span
-            className="tabular-nums font-semibold"
-            style={{
-              color:
-                g.ecartCout > 0.01
-                  ? 'var(--red)'
-                  : g.resteAEngager > 0
-                    ? 'var(--amber)'
-                    : 'var(--green)',
-            }}
-          >
-            {fmtEur(g.resteAEngager)}
-          </span>
-        </span>
+        {/* Le nombre porte le mot qui lui va. « Reste a engager 277,83 € »
+            s'affichait sur un lot dont les 16 lignes sur 16 etaient
+            confirmees : il ne restait rien a engager, c'etait une economie. */}
+        {g.ecartEngage?.type !== 'rien' && (
+          <>
+            <span>·</span>
+            <span>
+              {g.ecartEngage?.type === 'economie'
+                ? 'Économie '
+                : g.ecartEngage?.type === 'depassement'
+                  ? 'Dépassement '
+                  : 'Reste à engager '}
+              <span
+                className="tabular-nums font-semibold"
+                style={{
+                  color:
+                    g.ecartEngage?.type === 'depassement'
+                      ? 'var(--red)'
+                      : g.ecartEngage?.type === 'economie'
+                        ? 'var(--green)'
+                        : 'var(--amber)',
+                }}
+              >
+                {fmtEur(g.ecartEngage?.montant ?? 0)}
+              </span>
+            </span>
+          </>
+        )}
         <span>·</span>
         <span>
           Reste à régler{' '}

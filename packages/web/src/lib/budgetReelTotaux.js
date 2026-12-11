@@ -62,3 +62,55 @@ export function cascade(lignes, venteHT) {
     pctMargeBrute: vente > 0 ? margeBrute / vente : null,
   }
 }
+
+/**
+ * Combien de lignes, et combien de saisies, sous UNE seule regle.
+ *
+ * La regle : une entree existe et porte un montant, meme nul. « Ca n'a rien
+ * coute » est une decision, pas une absence.
+ *
+ * Deux endroits comptaient differemment, l'en-tete exigeant un montant
+ * strictement positif et le bloc de lot acceptant tout montant non nul :
+ * « 11 lignes saisies » dans l'en-tete en face de « 16/16 saisies » dans le
+ * lot, sur le meme ecran. Les deux appellent desormais cette fonction.
+ *
+ * @param {Array<{id: string}>} lignes
+ * @param {Record<string, {montant_ht?: number|null}>} reelByLine
+ * @returns {{total: number, saisies: number}}
+ */
+export function compterSaisies(lignes, reelByLine) {
+  const liste = lignes || []
+  const entrees = reelByLine || {}
+  let saisies = 0
+  for (const ligne of liste) {
+    const e = entrees[ligne?.id]
+    if (e && e.montant_ht !== null && e.montant_ht !== undefined) saisies += 1
+  }
+  return { total: liste.length, saisies }
+}
+
+/**
+ * Ce qu'il reste, ou ce qui a ete gagne.
+ *
+ * `Math.max(0, prevu - confirme)` annonçait « reste a engager 277,83 € » sur
+ * un lot dont les 16 lignes sur 16 etaient confirmees : il ne restait rien a
+ * engager, c'etait une economie. Le meme nombre, sous le mauvais mot, laisse
+ * croire a de la depense a venir.
+ *
+ * Le depassement passe devant le reste : etre deja au-dela du prevu avec des
+ * lignes non saisies n'est pas un reste, et l'annoncer comme un reste de 0 €
+ * cacherait le probleme.
+ *
+ * @returns {{type: 'reste'|'economie'|'depassement'|'rien', montant: number}}
+ */
+export function resteOuEconomie(coutPrevu, coutReelConfirme, nbLignes, nbLignesSaisies) {
+  const prevu = montant(coutPrevu)
+  const confirme = montant(coutReelConfirme)
+  const ecart = prevu - confirme
+
+  if (confirme > prevu) return { type: 'depassement', montant: confirme - prevu }
+  if (nbLignes > 0 && nbLignesSaisies >= nbLignes) {
+    return ecart > 0 ? { type: 'economie', montant: ecart } : { type: 'rien', montant: 0 }
+  }
+  return ecart > 0 ? { type: 'reste', montant: ecart } : { type: 'rien', montant: 0 }
+}
