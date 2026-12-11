@@ -134,8 +134,9 @@ describe('basculer', () => {
   it('décocher depuis null matérialise la liste complète moins la clé', () => {
     expect(basculer('musiques', null, toutes).sort()).toEqual(['access', 'devis', 'projet'])
   })
-  it('le socle ne se décoche pas', () => {
+  it('le socle ne se décoche pas : la liste revient inchangée', () => {
     expect(basculer('projet', null, toutes)).toBeNull()
+    expect(basculer('access', ['devis'], toutes)).toEqual(['devis'])
   })
   it('cocher ajoute sans doublon', () => {
     expect(basculer('musiques', ['projet', 'musiques'], toutes).sort())
@@ -155,13 +156,16 @@ Les quatre fonctions ci-dessus, plus `SOCLE`. Un en-tête de fichier qui dit
 pourquoi `null` n'est pas `[]`, et que ce module ne règle que le menu : les
 droits sont dans `lib/permissions.js`.
 
-`basculer` renvoie `null` quand la clé est dans `SOCLE` (rien à faire), et
-matérialise `toutesLesCles` moins la clé quand `outilsActifs` vaut `null`.
+`basculer` renvoie `outilsActifs` **inchangé** quand la clé est dans `SOCLE`.
+Surtout pas `null` : `null` veut déjà dire « tout afficher », donc un clic sur
+Projet viderait la liste du projet au lieu de ne rien faire.
+Quand `outilsActifs` vaut `null`, décocher matérialise `toutesLesCles` moins la
+clé.
 
 - [ ] **Étape 4 : lancer les tests pour vérifier qu'ils passent**
 
 Lancer : `npx vitest run packages/web/src/lib/outils.test.js`
-Attendu : SUCCÈS, 13 tests.
+Attendu : SUCCÈS, 14 tests.
 
 - [ ] **Étape 5 : commiter**
 
