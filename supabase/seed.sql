@@ -436,3 +436,166 @@ UPDATE projects
 INSERT INTO public.org_outils_prereglages (org_id, type_projet, outils)
 VALUES ('11111111-1111-1111-1111-111111111111', 'Événement',
         ARRAY['devis', 'equipe', 'logistique', 'deroule']);
+
+-- ============================================================================
+-- Facturation : un client, un second lot, et des factures dans les quatre
+-- statuts.
+--
+-- Sans ces lignes, l'onglet Factures et la page Comptabilité s'affichent
+-- vides, et rien ne se vérifie : ni le reste à répartir, ni le solde
+-- prérempli, ni le dépassement, ni la corbeille qui nomme un numéro, ni le
+-- cas hors projet, qui exige un client.
+--
+-- Les montants des lignes suivent la règle du code, pas une saisie à la main :
+--   - une globale a une ligne par bloc de catégorie du devis, du montant du
+--     bloc, comme `lignesDepuisDevis` les rend ;
+--   - un acompte ou un solde n'a qu'une ligne, du montant de la facture,
+--     titrée « Acompte N % », comme `ligneAcompte` la rend.
+-- ============================================================================
+
+-- ── Le client ───────────────────────────────────────────────────────────────
+INSERT INTO public.clients (id, org_id, nom_commercial, raison_sociale, type_client,
+                            statut, contact_name, contact_fonction, email,
+                            email_facturation, phone, address, code_postal, ville,
+                            pays, siret, tva_number)
+VALUES ('55555555-0000-0000-0000-000000000001',
+        '11111111-1111-1111-1111-111111111111',
+        'Ville de Test', 'COMMUNE DE TEST', 'institution', 'actif',
+        'Camille Berger', 'Directrice de la culture',
+        'culture@ville-test.example', 'factures@ville-test.example',
+        '04 00 00 00 00', '1 place de la Mairie', '34000', 'Test', 'France',
+        '12345678900011', 'FR12345678900')
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE public.projects
+   SET client_id = '55555555-0000-0000-0000-000000000001',
+       bon_commande = 'BC-2026-TEST-001'
+ WHERE id = '33333333-3333-3333-3333-333333333333';
+
+-- ── Un second lot, pour que le sélecteur de lot ait de quoi choisir ─────────
+-- Marge et assurance à zéro, et aucune ligne d'équipe : le total du devis
+-- vaut alors exactement la somme de ses lignes, 1 600 €, et la globale qui le
+-- solde tombe juste, ce qui permet de vérifier `ecartLignes` à zéro. Une
+-- ligne au régime intermittent porterait des cotisations, et le total
+-- monterait à 2 270 € sans que rien ne le dise dans ce fichier.
+INSERT INTO public.devis_lots (id, project_id, title, sort_order)
+VALUES ('44444444-0000-0000-0000-000000000002',
+        '33333333-3333-3333-3333-333333333333', 'Captation annexe', 1)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis (id, project_id, lot_id, version_number, title, status,
+                          tva_rate, acompte_pct, marge_globale_pct, assurance_pct,
+                          created_by)
+VALUES ('44444444-0000-0000-0000-000000000020',
+        '33333333-3333-3333-3333-333333333333',
+        '44444444-0000-0000-0000-000000000002',
+        1, 'Teaser, montage seul', 'brouillon',
+        20, 30, 0, 0,
+        '22222222-2222-2222-2222-222222222221')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis_categories (id, devis_id, name, sort_order, dans_marge) VALUES
+  ('44444444-0000-0000-0000-000000000201','44444444-0000-0000-0000-000000000020','Montage',  0, true),
+  ('44444444-0000-0000-0000-000000000202','44444444-0000-0000-0000-000000000020','Matériel', 1, true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis_lines
+  (devis_id, category_id, ref, produit, description, regime, use_line, quantite, unite, tarif_ht, cout_ht, nb, sort_order, is_crew)
+VALUES
+  ('44444444-0000-0000-0000-000000000020','44444444-0000-0000-0000-000000000201','ANX-01','Monteur, prestataire','Deux jours de montage','Prestation facturée', true, 2, 'jour', 500, 340, 1, 0, false),
+  ('44444444-0000-0000-0000-000000000020','44444444-0000-0000-0000-000000000202','ANX-02','Station de montage', NULL,                'Location matériel',       true, 2, 'jour', 150, 75,  2, 1, false);
+
+-- ── Les factures ────────────────────────────────────────────────────────────
+-- Lot « Principal » : un acompte prévu, un acompte intermédiaire en retard,
+-- un solde réglé, un acompte annulé qui ne compte dans aucun total.
+INSERT INTO public.factures
+  (id, org_id, project_id, lot_id, devis_id, client_id, type, numero, objet,
+   montant_ht, tva_pct, statut, date_emission, date_envoi, delai_paiement,
+   date_echeance, date_reglement, qonto_url, notes, created_by)
+VALUES
+  -- Planifiée : prévue dans trois semaines, rien n'est parti.
+  ('66666666-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
+   '33333333-3333-3333-3333-333333333333','44444444-0000-0000-0000-000000000001',
+   '44444444-0000-0000-0000-000000000010','55555555-0000-0000-0000-000000000001',
+   'acompte', NULL, 'PROJET TEST-001 : Festival de test',
+   12000, 20, 'planifiee', current_date + 21, NULL, 30,
+   NULL, NULL, NULL, NULL,
+   '22222222-2222-2222-2222-222222222221'),
+
+  -- Émise et échue depuis douze jours : « en retard » est dérivé, pas stocké.
+  ('66666666-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111',
+   '33333333-3333-3333-3333-333333333333','44444444-0000-0000-0000-000000000001',
+   '44444444-0000-0000-0000-000000000010','55555555-0000-0000-0000-000000000001',
+   'acompte_intermediaire', 'F-2026-0042', 'PROJET TEST-001 : Festival de test',
+   6000, 20, 'emise', current_date - 42, current_date - 42, 30,
+   current_date - 12, NULL, 'https://app.qonto.com/invoices/demo-0042', NULL,
+   '22222222-2222-2222-2222-222222222221'),
+
+  -- Réglée : la seule qui porte une date de règlement.
+  ('66666666-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111',
+   '33333333-3333-3333-3333-333333333333','44444444-0000-0000-0000-000000000001',
+   '44444444-0000-0000-0000-000000000010','55555555-0000-0000-0000-000000000001',
+   'solde', 'F-2026-0031', 'PROJET TEST-001 : Festival de test',
+   8000, 20, 'reglee', current_date - 70, current_date - 70, 30,
+   current_date - 40, current_date - 35, 'https://app.qonto.com/invoices/demo-0031', NULL,
+   '22222222-2222-2222-2222-222222222221'),
+
+  -- Annulée : exclue du reste à répartir, et c'est ce qu'il faut vérifier.
+  ('66666666-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111',
+   '33333333-3333-3333-3333-333333333333','44444444-0000-0000-0000-000000000001',
+   '44444444-0000-0000-0000-000000000010','55555555-0000-0000-0000-000000000001',
+   'acompte', 'F-2026-0012', 'PROJET TEST-001 : Festival de test',
+   3000, 20, 'annulee', current_date - 90, current_date - 90, 30,
+   current_date - 60, NULL, NULL,
+   'Doublon saisi deux fois, annulée côté Qonto.',
+   '22222222-2222-2222-2222-222222222221'),
+
+  -- Lot « Captation annexe » : une globale qui solde le lot, 1 600 €, dont
+  -- les lignes égalent le devis.
+  ('66666666-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111',
+   '33333333-3333-3333-3333-333333333333','44444444-0000-0000-0000-000000000002',
+   '44444444-0000-0000-0000-000000000020','55555555-0000-0000-0000-000000000001',
+   'globale', 'F-2026-0055', 'PROJET TEST-001 : Festival de test',
+   1600, 20, 'emise', current_date - 10, current_date - 10, 30,
+   current_date + 20, NULL, 'https://app.qonto.com/invoices/demo-0055', NULL,
+   '22222222-2222-2222-2222-222222222221'),
+
+  -- Hors lot : le cas que `factures.lot_id` autorise, un acompte posé avant
+  -- qu'un devis soit signé. Pas de devis, donc pas de pourcentage.
+  ('66666666-0000-0000-0000-000000000006','11111111-1111-1111-1111-111111111111',
+   '33333333-3333-3333-3333-333333333333', NULL, NULL,
+   '55555555-0000-0000-0000-000000000001',
+   'acompte', NULL, 'Acompte de réservation, festival de test',
+   2000, 20, 'planifiee', current_date + 7, NULL, 30,
+   NULL, NULL, NULL,
+   'Posée avant signature du devis, donc hors lot.',
+   '22222222-2222-2222-2222-222222222221'),
+
+  -- Hors projet : pas de project_id, donc seuls les admins la voient.
+  ('66666666-0000-0000-0000-000000000007','11111111-1111-1111-1111-111111111111',
+   NULL, NULL, NULL, '55555555-0000-0000-0000-000000000001',
+   'globale', 'F-2026-0061', 'Conseil éditorial, décembre',
+   4500, 20, 'emise', current_date - 5, current_date - 5, 45,
+   current_date + 40, NULL, 'https://app.qonto.com/invoices/demo-0061', NULL,
+   '22222222-2222-2222-2222-222222222221')
+ON CONFLICT (id) DO NOTHING;
+
+-- ── Les lignes ──────────────────────────────────────────────────────────────
+-- La globale du lot annexe : une ligne par bloc de catégorie, du montant du
+-- bloc, ce que `lignesDepuisDevis` produit. 1 000 + 600 = 1 600, l'écart est
+-- nul.
+INSERT INTO public.facture_lignes (facture_id, titre, description, quantite, unite, prix_ht, tva_pct, sort_order)
+VALUES
+  ('66666666-0000-0000-0000-000000000005','Montage',  'Monteur, prestataire x2 jour', 1, 'F', 1000, 20, 0),
+  ('66666666-0000-0000-0000-000000000005','Matériel', 'Station de montage x2 jour',    1, 'F', 600,  20, 1),
+
+  -- Les acomptes et le solde : une seule ligne, du montant de la facture,
+  -- titrée comme `ligneAcompte` la titre. Le devis du lot Principal vaut
+  -- 39 416,77 € une fois les cotisations et la marge posées : 6 000 en font
+  -- 15,2 %, 8 000 en font 20,3 %.
+  ('66666666-0000-0000-0000-000000000002','Acompte intermédiaire 15,2 %','Sur devis', 1, 'F', 6000, 20, 0),
+  ('66666666-0000-0000-0000-000000000003','Solde 20,3 %','Sur devis', 1, 'F', 8000, 20, 0),
+
+  -- Hors projet : saisies à la main, il n'y a pas de devis à reprendre.
+  ('66666666-0000-0000-0000-000000000007','Accompagnement éditorial','Trois demi-journées', 3, 'jour', 1000, 20, 0),
+  ('66666666-0000-0000-0000-000000000007','Rédaction des synopsis',  NULL,                  1, 'F',    1500, 20, 1);
