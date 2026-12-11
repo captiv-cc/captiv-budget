@@ -1,0 +1,95 @@
+// ════════════════════════════════════════════════════════════════════════════
+// outils.js : ce qu'un projet affiche dans son menu latéral (chantier NAVIGATION)
+// ════════════════════════════════════════════════════════════════════════════
+//
+// Ce module ne règle QUE le menu. Il ne donne aucun droit et n'en retire
+// aucun : masquer un outil ne ferme pas sa route, et les droits d'accès
+// (voir, modifier, commenter) vivent dans `lib/permissions.js`. Le menu affiche
+// un outil si le projet l'utilise ET que la personne y a droit, jamais
+// l'inverse. Cf. docs/CHANTIER_NAVIGATION.md § 4.
+//
+// Format : `projects.outils_actifs` est une liste de clés d'onglet, ou null.
+//   - `null`  = jamais réglé, on affiche tout (état des projets existants).
+//   - `[]`    = réglé, rien de choisi : seul le socle s'affiche.
+// Les deux ne sont donc PAS équivalents, et aucune fonction ne doit renvoyer
+// null pour dire « rien ».
+//
+// Toutes les fonctions raisonnent sur la clé d'onglet (`tab.key`), jamais sur
+// la clé d'outil : `budget`, `factures` et `dashboard` partagent le même
+// `outil`, les confondre ferait basculer trois onglets d'un coup.
+//
+// Module pur : aucun import (ni Supabase, ni React, ni ALL_TABS). Les clés et
+// les listes arrivent en arguments.
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Onglets toujours affichés, impossibles à masquer. */
+export const SOCLE = ['projet', 'access']
+
+/**
+ * Un onglet s'affiche-t-il pour ce projet ?
+ * @param {string} cle clé d'onglet
+ * @param {string[] | null} outilsActifs null = tout afficher
+ * @returns {boolean}
+ */
+export function estAffiche(cle, outilsActifs) {
+  if (outilsActifs == null) return true
+  if (SOCLE.includes(cle)) return true
+  return outilsActifs.includes(cle)
+}
+
+/**
+ * Filtre la liste des onglets. L'onglet ouvert reste à sa place même masqué,
+ * marqué `masque: true`, pour ne pas faire disparaître la page sous les pieds.
+ * @param {Array<{key: string}>} tabs
+ * @param {string[] | null} outilsActifs
+ * @param {string | null} cleActive clé de l'onglet ouvert
+ * @returns {Array}
+ */
+export function filtrerOnglets(tabs, outilsActifs, cleActive) {
+  const res = []
+  for (const t of tabs) {
+    if (estAffiche(t.key, outilsActifs)) res.push(t)
+    else if (cleActive != null && t.key === cleActive) res.push({ ...t, masque: true })
+  }
+  return res
+}
+
+/**
+ * Préréglage de départ d'un nouveau projet : union des listes des types choisis.
+ * Les types sans préréglage sont ignorés ; si aucun n'en a, null (tout afficher).
+ * @param {string[] | null} typesProjet
+ * @param {Array<{type_projet: string, outils: string[]}>} prereglages
+ * @returns {string[] | null}
+ */
+export function unionPrereglages(typesProjet, prereglages) {
+  if (!typesProjet || typesProjet.length === 0) return null
+  const union = new Set()
+  let trouve = false
+  for (const type of typesProjet) {
+    const p = (prereglages || []).find((x) => x.type_projet === type)
+    if (!p) continue
+    trouve = true
+    for (const c of p.outils || []) union.add(c)
+  }
+  return trouve ? [...union] : null
+}
+
+/**
+ * Décoche un onglet depuis null, ou coche un onglet. Renvoie une nouvelle liste.
+ * - Le socle ne se décoche pas : `outilsActifs` revient INCHANGÉ (surtout pas
+ *   null, qui voudrait dire « tout afficher » et viderait la liste du projet).
+ * - Depuis null, décocher matérialise `toutesLesCles` moins la clé.
+ * @param {string} cle
+ * @param {string[] | null} outilsActifs
+ * @param {string[]} toutesLesCles
+ * @returns {string[] | null}
+ */
+export function basculer(cle, outilsActifs, toutesLesCles) {
+  if (SOCLE.includes(cle)) return outilsActifs
+  if (outilsActifs == null) return toutesLesCles.filter((c) => c !== cle)
+  // Clé déjà présente : le test du brief exige qu'elle reste (« cocher ajoute
+  // sans doublon »). Voir le rapport : décocher depuis une liste réglée n'est
+  // donc pas couvert par cette signature.
+  if (outilsActifs.includes(cle)) return [...outilsActifs]
+  return [...outilsActifs, cle]
+}
