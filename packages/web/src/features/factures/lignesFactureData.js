@@ -46,20 +46,27 @@ export async function chargerLignes(factureId) {
 /**
  * Remplace toutes les lignes d'une facture.
  *
- * L'insert est construit en memoire AVANT le delete : une ligne mal formee
- * fait echouer `preparerInsert` ou l'insert lui-meme, et on ne veut pas
- * qu'une facture se retrouve sans lignes parce que la nouvelle liste etait
- * invalide. Postgres n'offre pas de transaction depuis PostgREST, donc
- * l'ordre est la seule garantie disponible.
+ * PostgREST n'offre pas de transaction : l'ordre des deux requetes est la
+ * seule garantie disponible. On INSERE d'abord, puis on supprime les ids
+ * releves avant l'insert. Dans l'autre sens, une coupure reseau ou un insert
+ * refuse (un tva_pct hors des bornes de numeric(5,2), par exemple) laisserait
+ * la facture sans aucune ligne. Ici, le pire cas laisse des doublons, qui se
+ * voient et se corrigent, au lieu d'une perte qui ne se voit pas.
  */
 export async function remplacerLignes(factureId, lignes) {
+  if (!factureId) return
   const aInserer = preparerInsert(factureId, lignes)
-  const { error: eDelete } = await supabase
-    .from('facture_lignes')
-    .delete()
-    .eq('facture_id', factureId)
-  if (eDelete) throw eDelete
-  if (!aInserer.length) return
-  const { error: eInsert } = await supabase.from('facture_lignes').insert(aInserer)
-  if (eInsert) throw eInsert
+  const anciensIds = (await chargerLignes(factureId)).map((l) => l.id).filter(Boolean)
+
+  if (aInserer.length) {
+    const { error: eInsert } = await supabase.from('facture_lignes').insert(aInserer)
+    if (eInsert) throw eInsert
+  }
+  if (anciensIds.length) {
+    const { error: eDelete } = await supabase
+      .from('facture_lignes')
+      .delete()
+      .in('id', anciensIds)
+    if (eDelete) throw eDelete
+  }
 }

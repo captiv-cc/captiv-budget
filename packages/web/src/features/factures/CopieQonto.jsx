@@ -9,7 +9,9 @@
  * Champ par champ et non en bloc, parce que Qonto saisit une facture ligne a
  * ligne dans son interface : un bloc colle n'aurait nulle part ou aller.
  *
- * Un ecart entre les lignes et le devis bloque toute la copie. Un titre trop
+ * Un ecart entre les lignes et ce qu'elles doivent egaler (le devis fige
+ * pour une globale, le montant annonce pour un acompte) bloque toute la
+ * copie. Un titre trop
  * long ne bloque que son propre champ : le reste de la ligne est juste, et
  * Qonto refuserait le titre seul.
  */
@@ -27,7 +29,7 @@ const CHAMPS = [
   { cle: 'tva', label: 'TVA' },
 ]
 
-export default function CopieQonto({ lignes = [], ecart = 0 }) {
+export default function CopieQonto({ lignes = [], ecart = 0, reference = 'le devis' }) {
   const [copie, setCopie] = useState('')
   const bloque = ecart !== 0
 
@@ -60,7 +62,7 @@ export default function CopieQonto({ lignes = [], ecart = 0 }) {
         {bloque && (
           <p className="text-xs mt-1" style={{ color: 'var(--red)' }}>
             Copie bloquée : les lignes totalisent {fmtEur(Math.abs(ecart))} de{' '}
-            {ecart < 0 ? 'moins' : 'plus'} que le devis.
+            {ecart < 0 ? 'moins' : 'plus'} que {reference}.
           </p>
         )}
       </div>

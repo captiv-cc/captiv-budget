@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pctFacture, resteARepartir, pctDepart, objetFacture } from './planFacturation'
+import { pctFacture, resteARepartir, pctDepart, objetFacture, blocageDepassement } from './planFacturation'
 
 describe('pctFacture', () => {
   it('rend le pourcentage du devis, arrondi au dixieme', () => {
@@ -67,5 +67,29 @@ describe('objetFacture', () => {
 
   it('rend une chaine vide sans projet', () => {
     expect(objetFacture(null)).toBe('')
+  })
+})
+
+describe('blocage du depassement', () => {
+  it('bloque la facture qui fait franchir les 100 %', () => {
+    const autres = [{ montant_ht: 50, statut: 'emise' }]
+    expect(blocageDepassement(autres, { montant_ht: 60 }, 100)).toBe(true)
+  })
+
+  it('ne bloque pas celle qui laisse le total sous 100 %', () => {
+    const autres = [{ montant_ht: 50, statut: 'emise' }]
+    expect(blocageDepassement(autres, { montant_ht: 40 }, 100)).toBe(false)
+  })
+
+  it('ne condamne pas la modale d un lot deja au-dessus de 100 %', () => {
+    // Donnees anciennes : les autres factures depassent deja a elles seules.
+    // Interdire d enregistrer rendrait inaccessibles le numero Qonto, la date
+    // de reglement et les notes de chacune d elles.
+    const autres = [{ montant_ht: 120, statut: 'emise' }]
+    expect(blocageDepassement(autres, { montant_ht: 10 }, 100)).toBe(false)
+  })
+
+  it('ne bloque rien sans total de devis', () => {
+    expect(blocageDepassement([{ montant_ht: 500 }], { montant_ht: 500 }, 0)).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { lignesDepuisDevis, ecartLignes, ligneAcompte, exigeEgaliteDevis } from './factureLignes'
+import { lignesDepuisDevis, ecartLignes, ligneAcompte, exigeEgaliteDevis, baseEgalite } from './factureLignes'
 import { titreTropLong } from './qontoFormat'
 import { calcSynthese, TAUX_DEFAUT } from './cotisations'
 import { applyCategoryDansMarge } from './devisLines'
@@ -134,5 +134,42 @@ describe('exigeEgaliteDevis', () => {
     expect(exigeEgaliteDevis('acompte')).toBe(false)
     expect(exigeEgaliteDevis('acompte_intermediaire')).toBe(false)
     expect(exigeEgaliteDevis('solde')).toBe(false)
+  })
+})
+
+describe('corrections de la relecture de branche', () => {
+  it('compte la quantite dans l ecart, comme Qonto le fera', () => {
+    // Qonto facture quantite x prix unitaire. Une ligne saisie a la main
+    // « Jour supplementaire, Qte 3, Prix HT 500 » vaut 1 500 € chez lui.
+    expect(ecartLignes([{ quantite: 3, prix_ht: 500 }], 1500)).toBe(0)
+    expect(ecartLignes([{ quantite: 3, prix_ht: 500 }], 500)).toBe(1000)
+  })
+
+  it('traite une quantite absente comme 1', () => {
+    expect(ecartLignes([{ prix_ht: 500 }], 500)).toBe(0)
+    expect(ecartLignes([{ quantite: null, prix_ht: 500 }], 500)).toBe(0)
+  })
+
+  it('donne le montant que les lignes doivent egaler, selon le type', () => {
+    const synthese = { totalHTFinal: 39416.77 }
+    expect(baseEgalite({ type: 'globale', montant_ht: 12 }, synthese)).toBe(39416.77)
+    expect(baseEgalite({ type: 'acompte', montant_ht: 455.7 }, synthese)).toBe(455.7)
+    expect(baseEgalite({ type: 'solde', montant_ht: 0 }, synthese)).toBe(0)
+  })
+
+  it('ne compare rien quand une globale n a pas de devis de reference', () => {
+    expect(baseEgalite({ type: 'globale', montant_ht: 12 }, null)).toBe(null)
+    expect(baseEgalite(null, { totalHTFinal: 10 })).toBe(null)
+  })
+
+  it('enumere les lignes du bloc dans l ordre du devis, pas dans celui des id', () => {
+    const cats = [{ id: 'c1', name: 'Equipe', sort_order: 0 }]
+    const lines = [
+      { id: 'zzz', category_id: 'c1', use_line: true, sort_order: 2, produit: 'Cadreur', quantite: 1, unit_price: 100 },
+      { id: 'aaa', category_id: 'c1', use_line: true, sort_order: 0, produit: 'Realisateur', quantite: 1, unit_price: 100 },
+      { id: 'mmm', category_id: 'c1', use_line: true, sort_order: 1, produit: 'Ingenieur du son', quantite: 1, unit_price: 100 },
+    ]
+    const out = lignesDepuisDevis(cats, lines, { tva_rate: 20 }, { totalHTFinal: 300 })
+    expect(out[0].description).toBe('Realisateur\nIngenieur du son\nCadreur')
   })
 })

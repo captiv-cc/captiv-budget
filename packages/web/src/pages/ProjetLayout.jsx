@@ -333,6 +333,10 @@ export default function ProjetLayout() {
               .from('devis_lines')
               .select('*')
               .in('devis_id', dvIds)
+              // sort_order d'abord, pour que les lignes arrivent dans l'ordre
+              // du devis ; `id` ensuite, parce que la pagination exige une
+              // cle unique pour departager (voir lib/pagination.js).
+              .order('sort_order', { ascending: true })
               .order('id', { ascending: true }),
           ),
           lireToutesLesPages(() =>

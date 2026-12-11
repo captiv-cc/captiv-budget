@@ -57,3 +57,18 @@ export function objetFacture(project) {
   const ref = project.ref_projet ? `${project.ref_projet} ` : ''
   return `PROJET ${ref}: ${project.title || ''}`
 }
+
+/**
+ * Faut-il refuser d'enregistrer la facture en cours de saisie ?
+ *
+ * Oui seulement si c'est ELLE qui fait franchir les 100 %. Un lot deja
+ * au-dessus sans elle (donnees anciennes, globale posee a cote d'un acompte
+ * non annule) garde ses modales utilisables : sinon on ne pourrait plus y
+ * coller un numero Qonto ni une date de reglement tant que le total n'est
+ * pas redescendu, et l'ecran ne dirait pas quoi faire.
+ */
+export function blocageDepassement(autres, courante, totalHTFinal) {
+  if (!(Number(totalHTFinal) > 0)) return false
+  if (resteARepartir(autres, totalHTFinal).depasse) return false
+  return resteARepartir([...(autres || []), courante], totalHTFinal).depasse
+}

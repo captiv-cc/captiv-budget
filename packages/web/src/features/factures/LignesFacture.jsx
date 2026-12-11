@@ -22,6 +22,7 @@ import {
   ligneAcompte,
   ecartLignes,
   exigeEgaliteDevis,
+  baseEgalite,
 } from '../../lib/factureLignes'
 import { titreTropLong, TITRE_MAX } from '../../lib/qontoFormat'
 
@@ -67,8 +68,15 @@ export default function LignesFacture({
   const estGlobale = exigeEgaliteDevis(type)
   const peutDeriver = estGlobale ? Boolean(devisData && synthese) : Boolean(facture)
 
-  const totalLignes = lignes.reduce((s, l) => s + (Number(l.prix_ht) || 0), 0)
-  const ecart = estGlobale && synthese ? ecartLignes(lignes, synthese.totalHTFinal) : 0
+  // La quantite compte : c'est elle que Qonto multipliera par le prix.
+  const totalLignes = lignes.reduce(
+    (s, l) => s + (l.quantite === null || l.quantite === undefined ? 1 : Number(l.quantite) || 0) * (Number(l.prix_ht) || 0),
+    0,
+  )
+  // Une globale se mesure au devis fige, un acompte au montant qu'il annonce.
+  const base = baseEgalite(facture, synthese)
+  const ecart = base === null ? 0 : ecartLignes(lignes, base)
+  const reference = estGlobale ? 'au devis' : 'au montant de la facture'
 
   function deriver() {
     if (estGlobale) {
@@ -143,7 +151,7 @@ export default function LignesFacture({
           style={{ background: 'var(--red-bg)', color: 'var(--red)' }}
         >
           Les lignes totalisent {fmtEur(Math.abs(ecart))} de{' '}
-          {ecart < 0 ? 'moins' : 'plus'} que le devis.{' '}
+          {ecart < 0 ? 'moins' : 'plus'} que {estGlobale ? 'le devis' : 'la facture'}.{' '}
           {"La copie vers Qonto reste bloquée tant que l'écart dure."}
         </div>
       )}
@@ -282,7 +290,7 @@ export default function LignesFacture({
         )}
         <p className="text-xs" style={{ color: 'var(--txt-2)' }}>
           Total des lignes <strong style={{ color: 'var(--txt)' }}>{fmtEur(totalLignes)}</strong>
-          {estGlobale && synthese ? ` sur ${fmtEur(synthese.totalHTFinal)} au devis` : ''}
+          {base === null ? '' : ` sur ${fmtEur(base)} ${reference}`}
         </p>
       </div>
     </div>

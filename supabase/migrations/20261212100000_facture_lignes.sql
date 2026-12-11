@@ -46,10 +46,20 @@ CREATE POLICY facture_lignes_read ON public.facture_lignes
   FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.factures f WHERE f.id = facture_id));
 
+-- L'ecriture, elle, ne peut pas se contenter de deleguer : une sous-requete
+-- `EXISTS (SELECT 1 FROM factures ...)` est une LECTURE de factures, et les
+-- policies permissives de cette table se combinent en OR. Lire le budget
+-- (factures_scoped_read) aurait donc suffi a inserer, modifier et supprimer
+-- des lignes, alors que le meme compte ne peut pas toucher la facture.
+-- Le predicat reprend donc mot pour mot celui de factures_scoped_write.
 CREATE POLICY facture_lignes_write ON public.facture_lignes
   TO authenticated
-  USING      (EXISTS (SELECT 1 FROM public.factures f WHERE f.id = facture_id))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.factures f WHERE f.id = facture_id));
+  USING      (EXISTS (SELECT 1 FROM public.factures f
+                       WHERE f.id = facture_id
+                         AND public.can_edit_outil(f.project_id, 'budget')))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.factures f
+                       WHERE f.id = facture_id
+                         AND public.can_edit_outil(f.project_id, 'budget')));
 
 -- Aucune fonction creee, donc aucun REVOKE a ecrire et aucun compte a mettre
 -- a jour dans supabase/tests/securite.sql.

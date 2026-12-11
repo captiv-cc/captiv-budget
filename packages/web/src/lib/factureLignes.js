@@ -21,6 +21,16 @@ import { getBlocInfo } from './blocs'
 
 const round2 = (n) => Math.round(n * 100) / 100
 
+/**
+ * Ce que la ligne vaut reellement : Qonto facture quantite x prix unitaire,
+ * et la colonne « Qte » de l'editeur est libre. Sommer les `prix_ht` seuls
+ * laisserait passer une facture juste a l'ecran et fausse chez Qonto.
+ */
+const montantLigne = (l) => {
+  const q = l?.quantite === null || l?.quantite === undefined ? 1 : Number(l.quantite)
+  return (Number.isFinite(q) ? q : 1) * (Number(l?.prix_ht) || 0)
+}
+
 /** Montant en euros, pour une description destinee a etre lue. */
 const eur = (n) =>
   `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
@@ -57,7 +67,12 @@ export function lignesDepuisDevis(categories, lines, devis, synthese) {
         String(a.name || '').localeCompare(String(b.name || '')),
     )
     .map((cat) => {
-      const siennes = actives.filter((l) => l.category_id === cat.id)
+      // Trie par sort_order : la requete paginee trie sur `id`, qui est un
+      // uuid, donc sans ce tri la description part chez le client dans un
+      // ordre aleatoire, alors que l'editeur de devis affiche sort_order.
+      const siennes = actives
+        .filter((l) => l.category_id === cat.id)
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
       if (!siennes.length) return null
       return {
         titre: getBlocInfo(cat.name).label || cat.name,
@@ -143,6 +158,22 @@ export function ligneAcompte(facture, refDevis, pct) {
  * moins que le devis.
  */
 export function ecartLignes(lignes, totalHTFinal) {
-  const somme = round2((lignes || []).reduce((s, l) => s + (Number(l.prix_ht) || 0), 0))
+  const somme = round2((lignes || []).reduce((s, l) => s + montantLigne(l), 0))
   return round2(somme - round2(Number(totalHTFinal) || 0))
+}
+
+/**
+ * Montant que les lignes doivent egaler, selon la forme de la facture.
+ *
+ * `null` quand la comparaison n'a pas de sens : une globale sans devis de
+ * reference n'a rien a quoi se mesurer, et un bandeau d'ecart y serait un
+ * faux signal.
+ */
+export function baseEgalite(facture, synthese) {
+  if (!facture) return null
+  if (exigeEgaliteDevis(facture.type)) {
+    const total = Number(synthese?.totalHTFinal)
+    return Number.isFinite(total) ? total : null
+  }
+  return Number(facture.montant_ht) || 0
 }
