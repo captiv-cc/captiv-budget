@@ -47,5 +47,11 @@ CREATE POLICY "org_outils_prereglages_write" ON public.org_outils_prereglages
   USING (org_id = public.get_user_org_id() AND public.is_admin())
   WITH CHECK (org_id = public.get_user_org_id() AND public.is_admin());
 
+-- updated_at suit les modifications, comme sur projects (set_updated_at existe
+-- déjà dans le baseline : aucune fonction créée, donc aucun REVOKE à poser).
+CREATE TRIGGER org_outils_prereglages_updated_at
+  BEFORE UPDATE ON public.org_outils_prereglages
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 -- Aucune fonction créée ici : pas de REVOKE EXECUTE à poser, et le compte des
 -- fonctions ouvertes à anon dans supabase/tests/securite.sql ne bouge pas.
