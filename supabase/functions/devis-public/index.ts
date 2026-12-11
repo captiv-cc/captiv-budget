@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
   if (lotToken && typeof lotToken === 'string') {
     const { data: lot } = await supabase
       .from('devis_lots')
-      .select('id, title, project_id')
+      .select('id, title, numero, project_id')
       .eq('public_token', lotToken)
       .maybeSingle()
     if (!lot) return json({ error: 'not_found' }, 404)
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       .order('version_number', { ascending: false })
 
     return json({
-      lot: { title: lot.title },
+      lot: { title: lot.title, numero: lot.numero },
       project: lotProj
         ? { title: lotProj.title, ref_projet: lotProj.ref_projet, cover_url: lotProj.cover_url }
         : null,
@@ -213,6 +213,14 @@ Deno.serve(async (req) => {
     .eq('id', devis.project_id)
     .maybeSingle()
 
+  // Le lot porte le numero imprime sur le devis. Seul `numero` sort d'ici :
+  // c'est une reference que le client a deja sous les yeux sur son PDF.
+  const { data: lotDuDevis } = await supabase
+    .from('devis_lots')
+    .select('numero')
+    .eq('id', devis.lot_id)
+    .maybeSingle()
+
   let pdfUrl: string | null = null
   if (devis.pdf_snapshot_path) {
     const { data: signed } = await supabase.storage
@@ -322,6 +330,7 @@ Deno.serve(async (req) => {
       refused_reason: devis.refused_reason,
     },
     expired,
+    lot: { numero: lotDuDevis?.numero ?? null },
     project: proj
       ? { title: proj.title, ref_projet: proj.ref_projet, cover_url: proj.cover_url }
       : null,
