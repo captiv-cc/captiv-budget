@@ -7,7 +7,8 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : étapes 1 à 4 livrées le 11/12/2026, étapes 5 et 6 non commencées.**
+**État : étapes 1 à 4 livrées le 11/12/2026, modale de facture refaite le
+12/12/2026, étapes 5 et 6 non commencées.**
 
 **Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
 budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
@@ -154,6 +155,35 @@ Dans l'ordre, chaque étape rendant la suivante possible :
 4. ~~Budget réel refait : nature du tiers, deux vues, densité.~~ **Fait.**
 5. Attribution des coûts aux factures client.
 6. Page Compta globale.
+
+**Refonte de la modale de facture, 12/12/2026.** Hors de la numérotation des
+étapes : elle reprend ce que les étapes 1 à 4 avaient livré, après que Hugo a
+jugé le formulaire de création « une usine à gaz ».
+
+Ce qui est fait : trois écrans au lieu d'un. Poser une prévision en cinq
+champs, émettre sur un écran qui ne demande que ce que le client lira, et
+modifier, seul écran qui porte le bloc « chez Qonto » (numéro, lien, statut,
+date de règlement). Le montant se saisit dans les deux unités. Le bon de
+commande vit sur la facture et remonte au projet pour qui a les infos du
+projet en écriture, avec un message quand la base refuse. La corbeille arrive
+sur la page Comptabilité, réservée aux admins, et sa confirmation nomme le
+numéro Qonto et dit que supprimer ne retire que le suivi. Migrations
+`20261212200000_factures_bon_commande.sql` et
+`20261212200100_projects_bon_commande_projet_info.sql`, **non poussées en
+production**.
+
+Ce qui attend le chantier Qonto : l'émission reste manuelle, le bloc « à
+recopier » étant le seul pont. Rien ne part du Desk vers Qonto.
+
+Les deux risques connus :
+
+- **Une facture modifiée dans Qonto ne remonte pas.** Le Desk croit ce qu'il a
+  enregistré. Un montant corrigé chez Qonto laisse le Desk afficher l'ancien,
+  et personne n'est averti.
+- **`factures.tva_pct` coexiste avec `facture_lignes.tva_pct`.** Le TTC de la
+  facture est une colonne générée depuis le premier, les lignes portent le
+  second. Rien ne garantit qu'ils s'accordent : le contrôle d'écart compare
+  des HT, pas des taux.
 
 ### Ce que Hugo a écarté
 
@@ -543,9 +573,17 @@ sur le titre, pas une troncature silencieuse.
 
 ### Le plan de facturation
 
-Acompte, acomptes intermédiaires et solde se définissent **par un
-pourcentage saisi**, pas par un montant. Décision de Hugo du 11/12/2026.
+Acompte, acomptes intermédiaires et solde se définissent **dans les deux
+unités, aucune maîtresse** : on saisit des euros ou un pourcentage, l'autre
+champ suit. Décision de Hugo du 11/12/2026, plus tard dans la journée que la
+règle du seul pourcentage qui figurait ici, et qui ne vaut plus. Son exemple :
+« je veux un acompte de 10 KHT sur un devis à 17 783 € HT ».
 `devis.acompte_pct` sert de valeur de départ à l'acompte.
+
+Le reste à répartir se calcule **en euros exacts**, jamais en rejouant les
+pourcentages : leur arrondi au dixième donnait 7 788,95 € là où il restait
+7 783 €, et le solde préremplissait un montant que le reste affiché juste à
+côté contredisait.
 
 Le Desk affiche en permanence le reste à répartir et refuse d'émettre tant que
 la somme des pourcentages dépasse 100. En dessous de 100, il l'affiche sans
