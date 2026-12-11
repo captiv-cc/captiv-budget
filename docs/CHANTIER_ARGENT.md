@@ -7,13 +7,21 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : étape 1 livrée le 11/12/2026, étapes 2 à 6 non commencées.**
+**État : étapes 1 et 2 livrées le 11/12/2026, étapes 3 à 6 non commencées.**
 
-Les lots portent un numéro, l'acceptation fige le budget, le budget réel suit
-le devis figé, et le numéro s'imprime sur le PDF et les pages clientes. Les
-migrations `20261212090000_devis_lots_numero.sql` et
+**Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
+budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
+clientes. Les migrations `20261212090000_devis_lots_numero.sql` et
 `20261212091000_devis_lots_figeage.sql` sont passées en production, et la
-fonction Edge `devis-public` est déployée.
+fonction Edge `devis-public` est déployée. La PR est ouverte, pas encore
+fusionnée.
+
+**Étape 2.** Une facture porte ses lignes, dérivées du devis figé pour une
+globale, une seule ligne pour un acompte ou un solde. Le bloc « À recopier
+dans Qonto » sort l'en-tête (objet, délai, échéance) et chaque champ de chaque
+ligne au format Qonto. La migration `20261212100000_facture_lignes.sql` est
+passée en production. La PR est ouverte, basée sur celle de l'étape 1, donc à
+fusionner après elle.
 
 Reste non poussée : `20261211210000_fusion_fournisseur_cinecom.sql`, testée en
 local seulement, qui relève de l'étape 4.
@@ -37,7 +45,7 @@ Hugo sont donc déjà couverts côté données.
 Dans l'ordre, chaque étape rendant la suivante possible :
 
 1. ~~Numérotation des lots, figeage du budget à l'acceptation.~~ **Fait.**
-2. Lignes de facture et préparation Qonto.
+2. ~~Lignes de facture et préparation Qonto.~~ **Fait.**
 3. Factures hors projet, avec leur migration de sécurité.
 4. Budget réel refait : nature du tiers, deux vues, densité.
 5. Attribution des coûts aux factures client.
@@ -52,8 +60,40 @@ Dans l'ordre, chaque étape rendant la suivante possible :
   dépend de quand le client règle.
 - Bloquer un déverrouillage de devis déjà facturé. On avertit, on ne bloque pas.
 
+### Ce qui reste ouvert sur l'étape 2
+
+- **Le format de date attendu par Qonto n'est pas vérifié.** L'échéance sort
+  en `31/12/2026`. La spec fixe le point décimal des montants, pas les dates.
+  À confirmer à la première copie réelle.
+- **Huit défauts mineurs sont documentés et différés**, dont le seul visible
+  côté client : un acompte à un pourcentage non entier donne le titre
+  « Acompte 33.3 % », avec un point au lieu d'une virgule.
+- Aucun appel à l'API Qonto : la copie reste manuelle, par construction.
+- Une facture exige toujours un projet. Les factures hors projet sont
+  l'étape 3.
+
 ### Les pièges
 
+- **Une sous-requête `EXISTS` qui délègue la RLS est une LECTURE.** La policy
+  d'écriture de `facture_lignes` déléguait à celle de `factures` par
+  `EXISTS (SELECT 1 FROM factures WHERE id = facture_id)`. Les policies
+  permissives de `factures` se combinant en OR, `factures_scoped_read`
+  suffisait à satisfaire la sous-requête : **lire le budget donnait le droit
+  d'insérer, de modifier et de supprimer les lignes de n'importe quelle
+  facture visible**, alors que le même compte ne peut pas toucher la facture.
+  Trouvé en relecture le 11/12/2026, avant toute poussée. Une policy
+  d'écriture reprend le prédicat de l'écriture, jamais celui de la lecture.
+  Et un test qui ne compte que les policies et leurs rôles ne voit rien de
+  tout ça : `supabase/tests/facture_lignes.sql` a un cinquième cas qui pose un
+  prestataire en lecture seule et vérifie le comportement.
+- **Un contrôle de montant doit compter la quantité.** `ecartLignes` sommait
+  les `prix_ht` seuls alors que Qonto facture quantité × prix unitaire et que
+  la colonne « Qté » est libre. Une ligne « Qté 3, Prix HT 500 » valait 500
+  pour le Desk et 1 500 chez Qonto, sans un mot à l'écran.
+- **PostgREST n'a pas de transaction.** `remplacerLignes` insère d'abord et
+  supprime ensuite les ids relevés avant l'insert. Dans l'autre sens, une
+  coupure réseau ou un insert refusé laissait la facture sans aucune ligne.
+  Le pire cas laisse des doublons, qui se voient et se corrigent.
 - **Deux tables `matos` référencent `fournisseurs` en ON DELETE CASCADE.**
   Supprimer un fournisseur détruit des lignes de matériel sans aucun message.
   Toute fusion repointe avant de supprimer.
