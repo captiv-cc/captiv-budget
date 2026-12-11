@@ -112,6 +112,34 @@ export default function DevisEditor({ embedded = false }) {
   const isAccepted = devis?.status === 'accepte'
   const [unlockedEdit, setUnlockedEdit] = useState(false)
   const [unlockModal, setUnlockModal] = useState(false)
+
+  // Factures déjà posées sur le lot. Elles n'empêchent pas de déverrouiller,
+  // elles sont nommées dans la modale : modifier le devis ici ne les change
+  // pas, et c'est précisément ce qu'on veut rendre visible.
+  const [facturesDuLot, setFacturesDuLot] = useState([])
+  useEffect(() => {
+    if (!devis?.lot_id) {
+      setFacturesDuLot([])
+      return undefined
+    }
+    let annule = false
+    supabase
+      .from('factures')
+      .select('id, numero, type')
+      .eq('lot_id', devis.lot_id)
+      .then(({ data, error }) => {
+        if (annule) return
+        if (error) {
+          console.error('[facturesDuLot]', error)
+          setFacturesDuLot([])
+          return
+        }
+        setFacturesDuLot(data || [])
+      })
+    return () => {
+      annule = true
+    }
+  }, [devis?.lot_id])
   useEffect(() => {
     setUnlockedEdit(false)
     setUnlockModal(false)
@@ -1279,6 +1307,15 @@ export default function DevisEditor({ embedded = false }) {
                 ? `Le client a accepté la V${curV}. Pour changer le contenu, créez plutôt une V${nextV}.`
                 : `Le client a déjà reçu la V${curV}. Pour changer le contenu, créez plutôt une V${nextV}.`}
             </p>
+            {facturesDuLot.length > 0 && (
+              <p className="text-xs leading-relaxed mb-4" style={{ color: 'var(--orange)' }}>
+                Ce lot porte déjà {facturesDuLot.length} facture
+                {facturesDuLot.length > 1 ? 's' : ''} :{' '}
+                {facturesDuLot.map((f) => f.numero || `sans numéro (${f.type})`).join(', ')}.
+                Modifier le devis ici ne {facturesDuLot.length > 1 ? 'les' : 'la'} met pas à
+                jour.
+              </p>
+            )}
             <div className="flex items-center justify-end gap-2">
               <button onClick={() => setUnlockModal(false)} className="btn-ghost btn-sm">
                 Annuler

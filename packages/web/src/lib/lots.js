@@ -121,3 +121,15 @@ export function formatNumeroDevis(lot, devis) {
   const version = String(devis?.version_number || 1).padStart(2, '0')
   return `${lot.numero}-V${version}`
 }
+
+/**
+ * Phrase de la bannière qui propose de déplacer le budget d'un lot vers une
+ * version acceptée plus récente. Elle nomme les deux versions et dit ce que
+ * le budget fait aujourd'hui, sans tiret cadratin.
+ */
+export function messageDeplacementBudget(lot, devisFige, devisPlusRecent) {
+  if (!devisPlusRecent) return ''
+  const fige = formatNumeroDevis(lot, devisFige)
+  const recent = formatNumeroDevis(lot, devisPlusRecent)
+  return `Le budget de ce lot suit encore ${fige}. La version ${recent} a été acceptée depuis.`
+}
