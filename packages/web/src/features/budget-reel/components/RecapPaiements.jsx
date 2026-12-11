@@ -9,6 +9,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react'
+import { resolveTiers } from '../../../lib/tiers'
 import { ChevronDown, ChevronRight, Users, Building2 } from 'lucide-react'
 import { CATS_HUMAINS, fmtEur } from '../../../lib/cotisations'
 import TvaPicker from '../../../components/TvaPicker'
@@ -82,17 +83,26 @@ export default function RecapPaiements({
     const personLineIds = new Set(personGroups.flatMap((g) => g.lineIds))
     for (const line of lines) {
       if (personLineIds.has(line.id)) continue
-      const fId = line.fournisseur_id
-      if (!fId) continue
-      const f = fournisseurMap[fId]
-      if (!f) continue
+      // Avant, deux `continue` faisaient disparaitre la ligne : l'un quand
+      // elle n'avait pas de fournisseur, l'autre quand le fournisseur n'etait
+      // pas dans la liste lue. C'est ce qui ôtait les 30,00 € de l'Optique
+      // G-MASTER entre l'en-tete (2 990,17 €) et le recap (2 960,17 €), deux
+      // nombres affiches sur le meme ecran. Un chiffre juste ne disparait pas
+      // parce qu'une ligne n'a pas de tiers : resolveTiers le range sous
+      // « Sans tiers », qui se voit.
+      const tiers = resolveTiers(line, {
+        membreByLine,
+        fournisseurById: fournisseurMap,
+        contactById: {},
+        devisLineById: {},
+      })
       const cp = refCout(line, membreByLine[line.id])
       const lotKey = lotKeyForLine(line)
-      const key = `${fId}@${lotKey}`
+      const key = `${tiers.type}:${tiers.id || 'aucun'}@${lotKey}`
       if (!groups.has(key)) {
         groups.set(key, {
           key,
-          nom: f.nom,
+          nom: tiers.nom,
           lotId: lotKey === '__orphan__' ? null : lotKey,
           items: [],
         })
