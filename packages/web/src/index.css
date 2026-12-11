@@ -971,3 +971,50 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
   --t-section: 16px;
   --t-page: 20px;
 }
+
+/* ─── Rail global : ouverture au survol, en recouvrement ──────────────────────
+   Le rail (Layout.jsx) pèse 64 px dans le flux. Son panneau interne, en
+   position absolue, s'élargit à 200 px par-dessus le contenu : rien ne se
+   décale. L'ouverture n'existe que là où le survol existe (@media hover) ;
+   au doigt, le rail garde sa largeur et ses tooltips. Le focus clavier ouvre
+   comme le survol (:focus-visible, pour qu'un clic souris ne le garde pas
+   ouvert). */
+.rail-label {
+  display: none;
+}
+@media (hover: hover) {
+  .rail-panel {
+    transition: width 150ms ease;
+  }
+  .rail-panel:hover,
+  .rail-panel:has(:focus-visible) {
+    width: 200px;
+    z-index: 40;
+    overflow: hidden;
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.25);
+  }
+  .rail-panel:hover .rail-label,
+  .rail-panel:has(:focus-visible) .rail-label {
+    display: inline;
+  }
+  .rail-panel:hover .rail-item,
+  .rail-panel:has(:focus-visible) .rail-item {
+    justify-content: flex-start;
+    padding-left: 16px;
+  }
+  .rail-panel:hover .rail-item-avatar,
+  .rail-panel:has(:focus-visible) .rail-item-avatar {
+    padding-left: 8px;
+  }
+  /* Une fois ouvert, les libellés remplacent les tooltips. */
+  .rail-panel:hover .rail-tooltip,
+  .rail-panel:has(:focus-visible) .rail-tooltip {
+    display: none;
+  }
+}
+/* Tablette tactile : cibles de 44 px, le rail s'affiche dès 640 px. */
+@media (pointer: coarse) {
+  .rail-item {
+    min-height: 44px;
+  }
+}

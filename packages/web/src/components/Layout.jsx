@@ -1,5 +1,5 @@
 /**
- * Layout — Sidebar globale permanente (icon-only, 64px).
+ * Layout — Sidebar globale permanente (64px au repos, 200px au survol en recouvrement).
  *
  * Refonte UI-1 (avril 2026) : la sidebar globale est désormais **toujours
  * réduite en icon-only** (largeur fixe 64px). Plus de bouton toggle, plus de
@@ -63,15 +63,16 @@ const PROJECT_ROUTE_RE = /^\/projets\/[^/]+\//
 // ─── Composants ───────────────────────────────────────────────────────────────
 
 /**
- * Séparateur subtil entre groupes (remplace les labels "Base de données" /
- * "Finance" / "Admin" en mode icon-only permanent).
+ * Séparateur unique, posé avant le bloc Paramètres. Les autres groupes se
+ * distinguent par l'espacement seul.
  */
 function SidebarDivider() {
-  return <div className="mx-3 my-3" style={{ height: '1px', background: 'var(--brd-sub)' }} />
+  return <div className="mx-3 my-1" style={{ height: '1px', background: 'var(--brd-sub)' }} />
 }
 
 /**
- * Item nav icon-only avec tooltip au hover.
+ * Item nav : icône seule au repos avec tooltip. Quand le rail s'ouvre (survol
+ * ou focus clavier, voir .rail-panel dans index.css), le libellé s'affiche.
  */
 function SidebarLink({ to, icon: Icon, label }) {
   return (
@@ -79,7 +80,7 @@ function SidebarLink({ to, icon: Icon, label }) {
       <NavLink
         to={to}
         end={to === '/accueil'}
-        className="flex items-center justify-center rounded-lg py-2 text-sm font-medium transition-all duration-150"
+        className="rail-item flex items-center justify-center rounded-lg py-2 text-sm font-medium transition-colors duration-150"
         style={({ isActive }) =>
           isActive
             ? { background: 'var(--blue-bg)', color: 'var(--blue)' }
@@ -87,11 +88,12 @@ function SidebarLink({ to, icon: Icon, label }) {
         }
       >
         <Icon className="w-4 h-4 shrink-0" />
+        <span className="rail-label ml-3 text-xs whitespace-nowrap">{label}</span>
       </NavLink>
 
       {/* Tooltip flottant */}
       <span
-        className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+        className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
         style={{
           background: 'var(--bg-elev)',
           color: 'var(--txt)',
@@ -120,15 +122,16 @@ function SidebarSearchButton() {
     <div className="relative group">
       <button
         onClick={handleClick}
-        className="flex items-center justify-center rounded-lg w-full py-2 transition-colors"
+        className="rail-item flex items-center justify-center rounded-lg w-full py-2 transition-colors"
         style={{ color: 'var(--txt-2)' }}
         onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hov)')}
         onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
       >
-        <Search className="w-4 h-4" />
+        <Search className="w-4 h-4 shrink-0" />
+        <span className="rail-label ml-3 text-xs whitespace-nowrap">Rechercher (⌘K)</span>
       </button>
       <span
-        className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+        className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
         style={{
           background: 'var(--bg-elev)',
           color: 'var(--txt)',
@@ -202,13 +205,16 @@ export default function Layout() {
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg)' }}>
       {/* ── Sidebar globale — icon-only permanente (64px), cachée en <sm ─── */}
-      <aside
-        className="hidden sm:flex flex-col shrink-0 select-none w-16"
+      {/* L'aside garde 64px dans le flux : le contenu ne bouge jamais. C'est le
+          panneau interne, en absolu, qui s'élargit par-dessus (voir .rail-panel). */}
+      <aside className="hidden sm:block relative shrink-0 select-none w-16">
+       <div
+        className="rail-panel absolute inset-y-0 left-0 flex flex-col w-16"
         style={{
           background: 'var(--bg-side)',
           borderRight: '1px solid var(--brd-sub)',
         }}
-      >
+       >
         {/* Header — logo captiv. Hauteur alignée avec les banners des pages (57px).
             Le logo captiv-logo.png a un ratio wordmark ≈2,71:1 (1419×523). Dans
             une sidebar de 64px large (48px utiles après padding), une hauteur
@@ -235,12 +241,12 @@ export default function Layout() {
         </div>
 
         {/* Navigation — overflow visible pour laisser sortir les tooltips */}
-        <nav className="flex-1 px-2 py-2" style={{ overflow: 'visible' }}>
+        <nav className="flex-1 flex flex-col gap-2 px-2 py-2" style={{ overflow: 'visible' }}>
           {/* Recherche globale — placeholder pour la future fonctionnalité Cmd+K */}
           <SidebarSearchButton />
 
           {/* Principal (Accueil + Projets) */}
-          <div className="space-y-0.5 mt-2">
+          <div className="space-y-2">
             {NAV_MAIN.map((item) => (
               <SidebarLink key={item.to} {...item} />
             ))}
@@ -249,8 +255,7 @@ export default function Layout() {
           {/* Base de données — interne uniquement */}
           {showBddSection && (
             <>
-              <SidebarDivider />
-              <div className="space-y-0.5">
+              <div className="space-y-2">
                 {NAV_BDD.map((item) => (
                   <SidebarLink key={item.to} {...item} />
                 ))}
@@ -261,8 +266,7 @@ export default function Layout() {
           {/* Finance — admin & charge_prod uniquement */}
           {canSeeFinance && (
             <>
-              <SidebarDivider />
-              <div className="space-y-0.5">
+              <div className="space-y-2">
                 {NAV_FINANCE.map((item) => (
                   <SidebarLink key={item.to} {...item} />
                 ))}
@@ -273,8 +277,7 @@ export default function Layout() {
           {/* Embauches — admin uniquement (coût réel et marge) */}
           {isAdmin && (
             <>
-              <SidebarDivider />
-              <div className="space-y-0.5">
+              <div className="space-y-2">
                 {NAV_SOCIAL.map((item) => (
                   <SidebarLink key={item.to} {...item} />
                 ))}
@@ -286,7 +289,7 @@ export default function Layout() {
           {isAdmin && (
             <>
               <SidebarDivider />
-              <div className="space-y-0.5">
+              <div className="space-y-2">
                 {NAV_ADMIN.map((item) => (
                   <SidebarLink key={item.to} {...item} />
                 ))}
@@ -297,17 +300,27 @@ export default function Layout() {
 
         {/* User footer — avatar (tooltip = nom + rôle) + bouton logout en dessous */}
         <div className="px-2 py-3" style={{ borderTop: '1px solid var(--brd-sub)' }}>
-          <div className="flex flex-col items-center gap-1">
+          <div className="flex flex-col gap-1">
             {/* Avatar avec tooltip */}
             <div className="relative group">
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white"
-                style={{ background: 'linear-gradient(135deg, var(--blue-solid), var(--purple))' }}
-              >
-                <Initials name={profile?.full_name} />
+              <div className="rail-item rail-item-avatar flex items-center justify-center">
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white"
+                  style={{ background: 'linear-gradient(135deg, var(--blue-solid), var(--purple))' }}
+                >
+                  <Initials name={profile?.full_name} />
+                </div>
+                <span className="rail-label ml-3 min-w-0 text-xs whitespace-nowrap">
+                  <span className="block font-medium" style={{ color: 'var(--txt)' }}>
+                    {profile?.full_name || 'Utilisateur'}
+                  </span>
+                  <span className="block text-[11px]" style={{ color: 'var(--txt-3)' }}>
+                    {ROLE_LABELS[role] || role}
+                  </span>
+                </span>
               </div>
               <span
-                className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+                className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
                 style={{
                   background: 'var(--bg-elev)',
                   color: 'var(--txt)',
@@ -328,9 +341,8 @@ export default function Layout() {
               <button
                 onClick={handleOpenIcalDrawer}
                 aria-label="Mon planning iCal"
-                className="flex items-center justify-center rounded-md transition-all"
+                className="rail-item flex items-center justify-center rounded-md transition-all w-full"
                 style={{
-                  width: '32px',
                   height: '28px',
                   color: 'var(--txt-3)',
                   background: 'transparent',
@@ -344,10 +356,11 @@ export default function Layout() {
                   e.currentTarget.style.background = 'transparent'
                 }}
               >
-                <Share2 className="w-3.5 h-3.5" />
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="rail-label ml-3 text-xs whitespace-nowrap">Mon planning iCal</span>
               </button>
               <span
-                className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+                className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
                 style={{
                   background: 'var(--bg-elev)',
                   color: 'var(--txt)',
@@ -365,9 +378,8 @@ export default function Layout() {
               <button
                 onClick={() => navigate('/feedback')}
                 aria-label="Signaler un bug ou proposer une idée"
-                className="flex items-center justify-center rounded-md transition-all"
+                className="rail-item flex items-center justify-center rounded-md transition-all w-full"
                 style={{
-                  width: '32px',
                   height: '28px',
                   color: 'var(--txt-3)',
                   background: 'transparent',
@@ -381,10 +393,11 @@ export default function Layout() {
                   e.currentTarget.style.background = 'transparent'
                 }}
               >
-                <Megaphone className="w-3.5 h-3.5" />
+                <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                <span className="rail-label ml-3 text-xs whitespace-nowrap">Signaler un bug / une idée</span>
               </button>
               <span
-                className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+                className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
                 style={{
                   background: 'var(--bg-elev)',
                   color: 'var(--txt)',
@@ -400,9 +413,8 @@ export default function Layout() {
             <div className="relative group">
               <button
                 onClick={handleSignOut}
-                className="flex items-center justify-center rounded-md transition-all"
+                className="rail-item flex items-center justify-center rounded-md transition-all w-full"
                 style={{
-                  width: '32px',
                   height: '28px',
                   color: 'var(--txt-3)',
                   background: 'transparent',
@@ -416,10 +428,11 @@ export default function Layout() {
                   e.currentTarget.style.background = 'transparent'
                 }}
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span className="rail-label ml-3 text-xs whitespace-nowrap">Déconnexion</span>
               </button>
               <span
-                className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
+                className="rail-tooltip pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-100"
                 style={{
                   background: 'var(--bg-elev)',
                   color: 'var(--txt)',
@@ -432,6 +445,7 @@ export default function Layout() {
             </div>
           </div>
         </div>
+       </div>
       </aside>
 
       {/* ── Colonne principale : top bar mobile (hors projet) + main ────── */}
