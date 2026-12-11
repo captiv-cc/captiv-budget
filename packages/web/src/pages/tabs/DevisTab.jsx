@@ -433,9 +433,15 @@ export default function DevisTab() {
   async function deleteDevis(dvId, e) {
     e.preventDefault()
     e.stopPropagation()
+    // Le devis sur lequel un lot est figé mérite un mot : sa suppression met
+    // budget_fige_devis_id à NULL (ON DELETE SET NULL), donc le budget se
+    // remettrait à suivre le dernier accepté sans bannière ni confirmation.
+    const lotFige = lots.find((l) => l.budget_fige_devis_id === dvId)
     const ok = await confirm({
       title: 'Supprimer le devis',
-      message: 'Ce devis et toutes ses lignes seront supprimés définitivement.',
+      message: lotFige
+        ? `Ce devis et toutes ses lignes seront supprimés définitivement. Le budget réel du lot « ${lotFige.title} » est figé sur lui : il se remettra à suivre la dernière version acceptée, sans autre avertissement.`
+        : 'Ce devis et toutes ses lignes seront supprimés définitivement.',
       confirmLabel: 'Supprimer',
       danger: true,
     })
@@ -1135,7 +1141,9 @@ function LotAccordion({
       </div>
 
       {/* ── Le budget suit encore une version précédente ──────────────── */}
-      {devisPlusRecent && devisFige && (
+      {/* Rien à proposer sur un lot archivé : le figeage y reste comme trace,
+          et le rendu archivé ne passe pas onDeplacerBudget. */}
+      {!isArchived && devisPlusRecent && devisFige && (
         <div
           className="flex items-center gap-2 px-4 py-2 border-t"
           style={{ background: 'var(--orange-bg)', borderColor: 'var(--orange-brd)' }}

@@ -7,7 +7,7 @@ DECLARE
   v_org uuid;
   v_a   text;
   v_b   text;
-  v_per text := to_char(now(), 'YYYYMM');
+  v_per text := to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMM');
 BEGIN
   SELECT id INTO v_org FROM public.organisations LIMIT 1;
   IF v_org IS NULL THEN RAISE EXCEPTION 'Aucune organisation dans le jeu de test.'; END IF;
@@ -38,7 +38,7 @@ DECLARE
   v_org    uuid;
   v_n      text;
   v_avant  integer;
-  v_per    text := to_char(now(), 'YYYYMM');
+  v_per    text := to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMM');
   v_attendu text;
 BEGIN
   SELECT id INTO v_org FROM public.organisations LIMIT 1;
@@ -93,6 +93,48 @@ BEGIN
   RETURNING numero INTO v_num;
   IF v_num <> 'DE209901-042' THEN
     RAISE EXCEPTION 'Le numero impose a ete ecrase par %', v_num;
+  END IF;
+END $$;
+
+ROLLBACK;
+BEGIN;
+
+DO $$
+DECLARE
+  v_projet2 uuid;
+  v_num1    text;
+  v_num2    text;
+  v_per     text := to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMM');
+BEGIN
+  -- La sequence est comptee par organisation : deux organisations qui creent
+  -- leur premier lot le meme mois visent toutes les deux le -001. Si
+  -- l'unicite du numero est posee globalement, la seconde ne peut plus creer
+  -- un seul lot, et la numerotation retroactive de la migration echoue au
+  -- push des que la base porte deux organisations.
+  INSERT INTO public.organisations (id, legal_name)
+  VALUES ('99999999-9999-9999-9999-999999999999', 'ORG DE TEST NUMERO');
+  INSERT INTO public.projects (id, org_id, title)
+  VALUES ('88888888-8888-8888-8888-888888888888',
+          '99999999-9999-9999-9999-999999999999', 'Projet org deux')
+  RETURNING id INTO v_projet2;
+
+  INSERT INTO public.devis_lots (project_id, title)
+  VALUES (v_projet2, 'Premier lot de la seconde organisation')
+  RETURNING numero INTO v_num2;
+
+  IF v_num2 <> 'DE' || v_per || '-001' THEN
+    RAISE EXCEPTION 'La seconde organisation devrait repartir a 001, elle a eu %', v_num2;
+  END IF;
+
+  -- Et la premiere organisation continue sa propre suite sans etre genee.
+  INSERT INTO public.devis_lots (project_id, title)
+  VALUES ((SELECT id FROM public.projects
+            WHERE org_id <> '99999999-9999-9999-9999-999999999999' LIMIT 1),
+          'Lot suivant de la premiere organisation')
+  RETURNING numero INTO v_num1;
+
+  IF v_num1 = v_num2 THEN
+    RAISE EXCEPTION 'Les deux organisations ont recu le meme numero : %', v_num1;
   END IF;
 END $$;
 
