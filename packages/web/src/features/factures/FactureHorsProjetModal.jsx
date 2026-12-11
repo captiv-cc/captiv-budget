@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { notify } from '../../lib/notify'
 import { dateEcheance, today } from '../../lib/factureStatuts'
+import { montantFactureValide } from './clientNouveau'
 import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
 import { chargerLignes, remplacerLignes } from './lignesFactureData'
 import ChampsFacture from './ChampsFacture'
@@ -104,7 +105,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
       notify.error('Organisation introuvable')
       return
     }
-    if (montantHT <= 0) {
+    if (!montantFactureValide(form.montant_ht)) {
       notify.error('Le montant HT est obligatoire')
       return
     }
@@ -255,7 +256,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
           </button>
           <button
             onClick={enregistrer}
-            disabled={enCours || emissionRefusee || montantHT <= 0}
+            disabled={enCours || emissionRefusee || !montantFactureValide(form.montant_ht)}
             className="px-4 py-2 rounded-lg text-sm font-medium"
             style={{
               background: emissionRefusee || montantHT <= 0 ? 'var(--bg-elev)' : 'var(--blue-solid)',

@@ -86,9 +86,18 @@ export function dateEcheance(dateEnvoi, delai) {
 // Aujourd'hui en YYYY-MM-DD
 export const today = () => new Date().toISOString().split('T')[0]
 
-// Retourne true si la facture a une échéance dépassée (planifiée ou émise).
+/**
+ * Vrai quand le client est en retard de payer : la facture est partie et son
+ * echeance est passee.
+ *
+ * Une planifiee n'est pas partie, donc le client ne peut pas etre en retard
+ * de la payer. C'est nous qui sommes en retard de l'envoyer, ce qui est une
+ * autre affaire et ne se compte pas dans « En retard ». La fonction disait
+ * l'inverse de son propre commentaire, et les deux ecrans n'affichaient donc
+ * pas le meme chiffre sur une planifiee a l'echeance posee.
+ */
 export function isLate(facture) {
-  if (facture.statut === 'reglee' || facture.statut === 'annulee') return false
+  if (facture?.statut !== 'emise') return false
   const ech = facture.date_echeance || dateEcheance(facture.date_envoi, facture.delai_paiement)
   if (!ech) return false
   return new Date(ech) < new Date(today())

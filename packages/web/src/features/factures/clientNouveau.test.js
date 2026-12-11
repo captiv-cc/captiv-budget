@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { payloadClient } from './clientNouveau'
+import { payloadClient, montantFactureValide } from './clientNouveau'
 
 describe('payloadClient', () => {
   it('exige un nom commercial', () => {
@@ -30,5 +30,32 @@ describe('payloadClient', () => {
     expect(payloadClient({ nom_commercial: 'ACME', raison_sociale: '', email: '  ' }, 'org-1')).toEqual(
       { org_id: 'org-1', nom_commercial: 'ACME', raison_sociale: null, email: null },
     )
+  })
+})
+
+describe('montantFactureValide', () => {
+  it('accepte un montant positif', () => {
+    expect(montantFactureValide('450')).toBe(true)
+    expect(montantFactureValide(450)).toBe(true)
+  })
+
+  it('accepte un montant negatif, qui est un avoir', () => {
+    // Les deux modales refusaient l'une le negatif, l'autre rien du tout :
+    // aucun avoir n'etait possible hors projet, et un 0 € passait dans le
+    // projet. Un avoir est une facture a montant negatif, pas un cas tordu.
+    expect(montantFactureValide('-450')).toBe(true)
+    expect(montantFactureValide(-450)).toBe(true)
+  })
+
+  it('refuse zero, qui ne facture rien', () => {
+    expect(montantFactureValide('0')).toBe(false)
+    expect(montantFactureValide(0)).toBe(false)
+  })
+
+  it('refuse un montant absent ou illisible', () => {
+    expect(montantFactureValide('')).toBe(false)
+    expect(montantFactureValide(null)).toBe(false)
+    expect(montantFactureValide(undefined)).toBe(false)
+    expect(montantFactureValide('quarante')).toBe(false)
   })
 })

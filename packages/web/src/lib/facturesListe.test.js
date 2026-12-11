@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   categorieFacture,
   facturesDuFiltre,
+  facturesFacturees,
   nomClient,
   libelleProjet,
   CATEGORIES,
@@ -104,10 +105,66 @@ describe('facturesDuFiltre', () => {
 
   it('compte le retard a part de l emise, comme l onglet du projet', () => {
     expect(facturesDuFiltre(toutes, 'emise')).toEqual([A])
-    expect(facturesDuFiltre(toutes, 'retard')).toEqual([B, C])
+    expect(facturesDuFiltre(toutes, 'retard')).toEqual([B])
+  })
+
+  it('laisse une planifiee echue dans les planifiees', () => {
+    // Elle n'est pas partie chez le client, donc il n'est pas en retard de la
+    // payer : c'est a nous de l'envoyer.
+    expect(facturesDuFiltre(toutes, 'planifiee')).toEqual([C])
   })
 
   it('rend une liste vide pour un filtre inconnu plutot que tout', () => {
     expect(facturesDuFiltre(toutes, 'brouillon')).toEqual([])
+  })
+})
+
+describe('facturesFacturees', () => {
+  const emise = { statut: 'emise', montant_ttc: 1200 }
+  const retard = { statut: 'emise', date_echeance: '2020-01-01', montant_ttc: 600 }
+  const reglee = { statut: 'reglee', montant_ttc: 240 }
+  const planifiee = { statut: 'planifiee', montant_ttc: 9000 }
+  const annulee = { statut: 'annulee', montant_ttc: 5000 }
+
+  it('ne compte pas une planifiee comme facturee', () => {
+    // Une planifiee n'est pas partie : l'annoncer dans « Total facturé »
+    // gonflait le chiffre de factures que le client n'a jamais reçues.
+    expect(facturesFacturees([emise, retard, reglee, planifiee, annulee])).toEqual([
+      emise,
+      retard,
+      reglee,
+    ])
+  })
+
+  it('ne compte pas une annulee', () => {
+    expect(facturesFacturees([annulee])).toEqual([])
+  })
+
+  it('accepte une liste absente', () => {
+    expect(facturesFacturees()).toEqual([])
+  })
+})
+
+describe('le filtre « en attente » regroupe ce que le client doit', () => {
+  const aVenir = { statut: 'emise', date_echeance: '2099-01-01' }
+  const echue = { statut: 'emise', date_echeance: '2020-01-01' }
+  const planifiee = { statut: 'planifiee' }
+  const reglee = { statut: 'reglee' }
+  const toutes = [aVenir, echue, planifiee, reglee]
+
+  it('compte l emise a venir ET l emise echue', () => {
+    // Une facture echue reste due : l'exclure faisait dire 7 200 € a Compta
+    // quand l'onglet du projet disait 8 640 € sous le meme mot.
+    expect(facturesDuFiltre(toutes, 'attente')).toEqual([aVenir, echue])
+  })
+
+  it('n y met ni planifiee ni reglee', () => {
+    const liste = facturesDuFiltre(toutes, 'attente')
+    expect(liste).not.toContain(planifiee)
+    expect(liste).not.toContain(reglee)
+  })
+
+  it('la tuile et sa liste disent le meme nombre', () => {
+    expect(facturesDuFiltre(toutes, 'attente')).toHaveLength(2)
   })
 })

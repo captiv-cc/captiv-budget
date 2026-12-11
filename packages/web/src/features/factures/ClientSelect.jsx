@@ -24,9 +24,8 @@ const CHAMP = {
 }
 
 // 44 px : la hauteur tactile minimale sur telephone.
-const HAUTEUR = { minHeight: 44 }
 
-export default function ClientSelect({ value, onChange, lectureSeule = false }) {
+export default function ClientSelect({ value, onChange }) {
   const { org } = useAuth()
   const [clients, setClients] = useState([])
   const [creation, setCreation] = useState(false)
@@ -84,7 +83,10 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
 
   if (creation) {
     return (
-      <div className="rounded-lg p-3 space-y-2" style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}>
+      <div
+        className="rounded-lg p-3 space-y-2"
+        style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
+      >
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold" style={{ color: 'var(--txt)' }}>
             Nouveau client
@@ -105,14 +107,14 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
           onChange={(e) => setForm((f) => ({ ...f, nom_commercial: e.target.value }))}
           placeholder="Nom commercial"
           className="w-full rounded-lg px-2 text-xs outline-none"
-          style={{ ...CHAMP, ...HAUTEUR }}
+          style={CHAMP}
         />
         <input
           value={form.raison_sociale}
           onChange={(e) => setForm((f) => ({ ...f, raison_sociale: e.target.value }))}
           placeholder="Raison sociale"
           className="w-full rounded-lg px-2 text-xs outline-none"
-          style={{ ...CHAMP, ...HAUTEUR }}
+          style={CHAMP}
         />
         <input
           type="email"
@@ -120,7 +122,7 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
           onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
           placeholder="Email"
           className="w-full rounded-lg px-2 text-xs outline-none"
-          style={{ ...CHAMP, ...HAUTEUR }}
+          style={CHAMP}
         />
         <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
           Le SIRET, la TVA et l&apos;adresse se complètent dans l&apos;écran Clients.
@@ -131,7 +133,6 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
           disabled={enCours || !form.nom_commercial.trim()}
           className="w-full rounded-lg text-xs font-medium"
           style={{
-            ...HAUTEUR,
             background: form.nom_commercial.trim() ? 'var(--blue-solid)' : 'var(--bg-elev)',
             color: form.nom_commercial.trim() ? 'white' : 'var(--txt-3)',
             opacity: enCours ? 0.6 : 1,
@@ -148,9 +149,8 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
       <select
         value={value || ''}
         onChange={(e) => onChange?.(e.target.value || null)}
-        disabled={lectureSeule}
         className="flex-1 rounded-lg px-2 text-xs outline-none"
-        style={{ ...CHAMP, ...HAUTEUR }}
+        style={CHAMP}
       >
         <option value="">Aucun client</option>
         {clients.map((c) => (
@@ -159,18 +159,18 @@ export default function ClientSelect({ value, onChange, lectureSeule = false }) 
           </option>
         ))}
       </select>
-      {!lectureSeule && (
+      {
         <button
           type="button"
           onClick={() => setCreation(true)}
           className="flex items-center gap-1 px-2 rounded-lg text-xs shrink-0"
           title="Créer un client"
-          style={{ ...CHAMP, ...HAUTEUR, color: 'var(--txt-2)' }}
+          style={{ ...CHAMP, color: 'var(--txt-2)' }}
         >
           <Plus className="w-3.5 h-3.5" />
           Nouveau
         </button>
-      )}
+      }
     </div>
   )
 }

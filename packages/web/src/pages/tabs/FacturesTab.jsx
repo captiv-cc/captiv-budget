@@ -22,6 +22,7 @@ import CopieQonto from '../../features/factures/CopieQonto'
 import ChampsFacture from '../../features/factures/ChampsFacture'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
 import { ecartLignes, baseEgalite, libelleBase, emissionBloquee } from '../../lib/factureLignes'
+import { montantFactureValide } from '../../features/factures/clientNouveau'
 import {
   TYPES,
   STATUTS,
@@ -654,7 +655,13 @@ function FactureModal({
     setSelectedLotId(defaultLot)
 
     if (facture) {
-      setForm({ ...emptyForm, ...facture })
+      // Les null de la base deviennent des chaines vides : sans ça, un champ
+      // controle recevait value={null}, que React refuse (« value prop on
+      // input should not be null »), puis repassait non controle a la saisie.
+      const sansNull = Object.fromEntries(
+        Object.entries(facture).map(([k, v]) => [k, v === null ? '' : v]),
+      )
+      setForm({ ...emptyForm, ...sansNull })
       // Recalcul du % depuis le montant existant (devis de CE lot)
       const dHT = defaultLot ? refSynthByLot[defaultLot]?.totalHTFinal || 0 : 0
       setPct(dHT > 0 ? pctFacture(facture, dHT) : acomptePctDevis)
@@ -1096,7 +1103,7 @@ function FactureModal({
           )}
           <button
             onClick={handleSave}
-            disabled={saving || !form.montant_ht || bloque || emissionRefusee}
+            disabled={saving || !montantFactureValide(form.montant_ht) || bloque || emissionRefusee}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-50"
             style={{ background: 'var(--blue-solid)' }}
           >

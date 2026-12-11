@@ -14,6 +14,9 @@ import { isLate } from './factureStatuts'
 
 // Les quatre statuts de la base, plus le retard qui est derive et non stocke.
 // L'ordre est celui de l'urgence : il sert au classement de la page.
+/** Regroupement, pas categorie : « En attente » couvre emise + retard. */
+export const ATTENTE = 'attente'
+
 export const CATEGORIES = [
   { key: 'retard', label: 'En retard' },
   { key: 'emise', label: 'Émises' },
@@ -64,5 +67,21 @@ export function libelleProjet(facture) {
 export function facturesDuFiltre(factures, filtre) {
   const liste = factures || []
   if (filtre === 'all') return liste
+  // « attente » n'est pas une categorie mais un regroupement : tout ce que le
+  // client doit, echu ou pas. L'onglet Factures d'un projet compte ainsi, et
+  // les deux ecrans doivent dire le meme chiffre sous le meme mot.
+  if (filtre === ATTENTE) {
+    return liste.filter((f) => ['emise', 'retard'].includes(categorieFacture(f)))
+  }
   return liste.filter((f) => categorieFacture(f) === filtre)
+}
+
+/**
+ * Les factures reellement facturees : parties chez le client, reglees ou pas.
+ *
+ * Une planifiee n'est pas partie. La compter dans « Total facturé » gonflait
+ * le chiffre de factures que le client n'avait jamais reçues.
+ */
+export function facturesFacturees(factures) {
+  return (factures || []).filter((f) => f?.statut === 'emise' || f?.statut === 'reglee')
 }

@@ -58,3 +58,26 @@ describe('typeMeta', () => {
     expect(typeMeta('inconnu').key).toBe('acompte')
   })
 })
+
+describe('isLate ne parle que de ce que le client doit', () => {
+  it('tient une emise echue pour en retard', () => {
+    expect(isLate({ statut: 'emise', date_echeance: '2020-01-01' })).toBe(true)
+  })
+
+  it('ne tient PAS une planifiee echue pour en retard', () => {
+    // Une planifiee n'est pas partie chez le client : il ne peut pas etre en
+    // retard de la payer. C'est nous qui sommes en retard de l'envoyer, ce qui
+    // n'est pas la meme chose et ne se compte pas dans « En retard ».
+    expect(isLate({ statut: 'planifiee', date_echeance: '2020-01-01' })).toBe(false)
+  })
+
+  it('ne tient ni une reglee ni une annulee pour en retard', () => {
+    expect(isLate({ statut: 'reglee', date_echeance: '2020-01-01' })).toBe(false)
+    expect(isLate({ statut: 'annulee', date_echeance: '2020-01-01' })).toBe(false)
+  })
+
+  it('laisse tranquille une emise a venir ou sans echeance', () => {
+    expect(isLate({ statut: 'emise', date_echeance: '2099-01-01' })).toBe(false)
+    expect(isLate({ statut: 'emise' })).toBe(false)
+  })
+})

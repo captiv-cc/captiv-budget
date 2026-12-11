@@ -13,7 +13,7 @@
  * hors projet, elles, sont reservees aux admins par la RLS : un charge de
  * production ouvre cette page sans les voir.
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { notify } from '../lib/notify'
@@ -23,7 +23,9 @@ import { lireToutesLesPages } from '../lib/pagination'
 import { statutMeta, typeMeta, fmtDate, isLate, sortKey } from '../lib/factureStatuts'
 import {
   CATEGORIES,
+  ATTENTE,
   facturesDuFiltre,
+  facturesFacturees,
   nomClient,
   libelleProjet,
 } from '../lib/facturesListe'
@@ -276,6 +278,15 @@ export default function Compta() {
     }
   }, [])
 
+  // Classees une fois par chargement, et non a chaque rendu : les quatre
+  // tuiles, les six pastilles et les cinq sections appelaient la fonction
+  // quatorze fois, et chaque passe allouait une Date par facture.
+  const categories = useMemo(() => {
+    const parCle = {}
+    for (const { key } of CATEGORIES) parCle[key] = facturesDuFiltre(factures, key)
+    return parCle
+  }, [factures])
+
   useEffect(() => {
     load()
   }, [load])
@@ -297,17 +308,23 @@ export default function Compta() {
   // La tuile qui compte et le filtre qui affiche passent par la meme
   // fonction : « En attente » comptait emise + retard quand le clic filtrait
   // sur la seule emise, donc elle annonçait trois factures et en montrait une.
-  const parCategorie = (cle) => facturesDuFiltre(factures, cle)
+  //
+  const parCategorie = (cle) => categories[cle] || []
   const somme = (liste) => liste.reduce((s, f) => s + Number(f.montant_ttc || 0), 0)
 
-  const actives = factures.filter((f) => f.statut !== 'annulee')
+  // Facturees = parties chez le client. Une planifiee ne l'est pas, donc
+  // l'annoncer dans « Total facturé » gonflait le chiffre.
+  const facturees = facturesFacturees(factures)
   const reglees = parCategorie('reglee')
   // « En attente » : emise et pas encore echue. Le retard a sa propre tuile,
   // comme dans l'onglet Factures d'un projet, qui compte le seul statut emise.
-  const enAttente = parCategorie('emise')
+  // Tout ce que le client doit, echu ou pas, comme l'onglet Factures d'un
+  // projet : une facture echue reste due. Le retard garde sa tuile, qui en
+  // est un sous-ensemble.
+  const enAttente = facturesDuFiltre(factures, ATTENTE)
   const enRetard = parCategorie('retard')
 
-  const totalTTC = somme(actives)
+  const totalTTC = somme(facturees)
   const totalRegle = somme(reglees)
   const totalAttente = somme(enAttente)
   const totalRetard = somme(enRetard)
@@ -407,8 +424,8 @@ export default function Compta() {
             txt: 'var(--amber)',
             activeBg: 'rgba(245,158,11,.2)',
           }}
-          onClick={() => setFilter((f) => (f === 'emise' ? 'all' : 'emise'))}
-          active={filter === 'emise'}
+          onClick={() => setFilter((f) => (f === ATTENTE ? 'all' : ATTENTE))}
+          active={filter === ATTENTE}
         />
         <KpiCard
           label={`En retard (${enRetard.length} fact.)`}
