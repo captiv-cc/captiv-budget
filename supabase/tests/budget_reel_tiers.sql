@@ -286,4 +286,32 @@ BEGIN
   RAISE NOTICE 'OK  cas 7 : un compte authentifie cree une ligne, et le trigger la prerempli';
 END $$;
 
+-- ── Cas 8 : un nom de fournisseur est unique dans son organisation ────────
+-- Deux « CINECOM » dans la meme organisation, c'est de l'argent eparpille
+-- sous deux lignes de la vue par tiers, sans que rien ne le signale.
+DO $$
+DECLARE
+  v_org uuid := '11111111-1111-1111-1111-111111111111';
+  v_autre uuid;
+BEGIN
+  INSERT INTO public.fournisseurs (org_id, nom) VALUES (v_org, 'ESSAI UNICITE');
+
+  -- Le meme nom, a la casse et aux espaces de bord pres : refuse.
+  BEGIN
+    INSERT INTO public.fournisseurs (org_id, nom) VALUES (v_org, '  essai unicite ');
+    RAISE EXCEPTION 'Cas 8 : deux fournisseurs homonymes ont pu coexister dans une organisation.';
+  EXCEPTION WHEN unique_violation THEN
+    NULL; -- attendu
+  END;
+
+  -- Le meme nom dans une AUTRE organisation : accepte. Deux societes de
+  -- production peuvent travailler avec le meme loueur.
+  SELECT id INTO v_autre FROM public.organisations WHERE id <> v_org LIMIT 1;
+  IF v_autre IS NOT NULL THEN
+    INSERT INTO public.fournisseurs (org_id, nom) VALUES (v_autre, 'ESSAI UNICITE');
+  END IF;
+
+  RAISE NOTICE 'OK  cas 8 : un nom est unique par organisation, pas au-dela';
+END $$;
+
 ROLLBACK;
