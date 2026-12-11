@@ -19,6 +19,9 @@ import BlocQonto from './BlocQonto'
 import MontantFacture from './MontantFacture'
 import { chargerLignes } from './lignesFactureData'
 import { montantFactureValide } from './clientNouveau'
+import { ecrireBonCommandeProjet, messageBonCommande } from './bonCommandeProjet'
+import { supabase } from '../../lib/supabase'
+import { notify } from '../../lib/notify'
 import {
   ecartLignes,
   baseEgalite,
@@ -288,6 +291,17 @@ export default function FactureModal({
         bon_commande: form.bon_commande || null,
         notes: form.notes || null,
       }
+      // Le projet ne bouge que si la base le permet, et on le dit quand elle
+      // refuse : PostgREST rend zero ligne sans erreur dans ce cas.
+      const message = messageBonCommande(
+        await ecrireBonCommandeProjet(
+          supabase,
+          projectId,
+          form.bon_commande,
+          project?.bon_commande,
+        ),
+      )
+      if (message) notify.warn(message)
       await onSave(
         payload,
         facture?.id || idCree.current,

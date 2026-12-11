@@ -34,6 +34,9 @@ import {
   montantDepuisPct,
 } from '../../lib/planFacturation'
 import { montantFactureValide } from './clientNouveau'
+import { ecrireBonCommandeProjet, messageBonCommande } from './bonCommandeProjet'
+import { supabase } from '../../lib/supabase'
+import { notify } from '../../lib/notify'
 
 const fmtEur = (n) =>
   `${Number(n || 0).toLocaleString('fr-FR', {
@@ -157,6 +160,19 @@ export default function PrevisionModal({
     setSaving(true)
     setErreur('')
     try {
+      // La facture d'abord : c'est elle qu'on vient enregistrer. Le projet
+      // ensuite, et seulement s'il a le droit de bouger.
+      const verdict = await ecrireBonCommandeProjet(
+        supabase,
+        projectId,
+        bonCommande,
+        project?.bon_commande,
+      )
+      // La modale se ferme sur un enregistrement reussi : un message pose
+      // dans son pied n'aurait pas le temps d'etre lu. Il passe donc par une
+      // notification, qui survit a la fermeture.
+      const message = messageBonCommande(verdict)
+      if (message) notify.warn(message)
       await onSave(
         {
           project_id: projectId,
