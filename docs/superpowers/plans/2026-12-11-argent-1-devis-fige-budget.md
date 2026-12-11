@@ -56,7 +56,7 @@ Chacun reçoit son test dans la tâche qui porte le code.
 
 ---
 
-### Tâche 1 : la séquence et le numéro de lot
+### Task 1 : la séquence et le numéro de lot
 
 **Fichiers :**
 - Créer : `supabase/migrations/20261212090000_devis_lots_numero.sql`
@@ -150,7 +150,7 @@ git commit -m "feat(devis) — chaque lot porte un numéro"
 
 ---
 
-### Tâche 2 : le figeage, posé par la base
+### Task 2 : le figeage, posé par la base
 
 **Fichiers :**
 - Créer : `supabase/migrations/20261212091000_devis_lots_figeage.sql`
@@ -218,7 +218,7 @@ git commit -m "feat(devis) — l'acceptation fige le budget du lot, depuis la ba
 
 ---
 
-### Tâche 3 : `pickRefDevis` respecte le figeage
+### Task 3 : `pickRefDevis` respecte le figeage
 
 **Fichiers :**
 - Modifier : `packages/web/src/lib/lots.js:53-70`
@@ -305,7 +305,7 @@ git commit -m "feat(budget) — le budget réel suit le devis figé, pas le dern
 
 ---
 
-### Tâche 4 : l'interface affiche, confirme et avertit
+### Task 4 : l'interface affiche, confirme et avertit
 
 **Fichiers :**
 - Modifier : `packages/web/src/pages/tabs/DevisTab.jsx`

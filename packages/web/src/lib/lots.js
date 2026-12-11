@@ -83,3 +83,15 @@ export function groupDevisByLot(lots, devisList) {
   }
   return map
 }
+
+/**
+ * Numéro d'un devis, tel qu'il s'affiche : le numéro du lot suffixé de la
+ * version. Le numéro appartient au lot, la version au devis.
+ * Exemple : DE202612-001 en version 2 donne DE202612-001-V02.
+ * Rend une chaîne vide tant que le lot n'a pas de numéro.
+ */
+export function formatNumeroDevis(lot, devis) {
+  if (!lot?.numero) return ''
+  const version = String(devis?.version_number || 1).padStart(2, '0')
+  return `${lot.numero}-V${version}`
+}
