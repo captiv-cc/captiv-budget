@@ -70,7 +70,8 @@ const STORAGE_KEY = 'captiv:project-sidenav-collapsed'
 
 // ─── Groupes thématiques ──────────────────────────────────────────────────────
 // L'ordre définit l'ordre de rendu. Côté projet, le label ne sert plus que de
-// clé React : il n'est pas affiché. Il reste affiché côté tiroir global.
+// clé React : il n'est pas affiché. Les intertitres du tiroir global viennent
+// de globalNavSections, pas d'ici.
 export const GROUPS = [
   { label: 'Aperçu', keys: ['projet'] },
   { label: 'Commercial', keys: ['devis', 'factures'] },
