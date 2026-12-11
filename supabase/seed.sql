@@ -429,3 +429,10 @@ UPDATE projects
          )
        )
  WHERE id = '33333333-3333-3333-3333-333333333333';
+
+-- ── Outils par projet ───────────────────────────────────────────────────────
+-- Un préréglage pour « Événement ». Le projet de test garde outils_actifs à
+-- NULL (tout afficher), pour que la base locale montre les deux cas.
+INSERT INTO public.org_outils_prereglages (org_id, type_projet, outils)
+VALUES ('11111111-1111-1111-1111-111111111111', 'Événement',
+        ARRAY['projet', 'access', 'devis', 'equipe', 'logistique', 'deroule']);
