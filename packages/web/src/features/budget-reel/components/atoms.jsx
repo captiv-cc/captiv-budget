@@ -276,9 +276,9 @@ export function CelluleSelection({ active, cochee, onBasculer }) {
       <label className="flex h-full w-full items-center justify-center py-2 cursor-pointer">
         <input
           type="checkbox"
+          className="case-selection"
           checked={Boolean(cochee)}
           onChange={onBasculer}
-          style={{ width: 14, height: 14 }}
           aria-label="Sélectionner la ligne"
         />
       </label>

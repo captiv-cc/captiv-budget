@@ -1039,3 +1039,68 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
     min-height: 44px;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Les cases de la sélection groupée
+
+   Une case native se rend en carré blanc plein sur fond sombre : vingt-neuf
+   d'entre elles tiraient l'œil avant les montants, alors qu'elles ne servent
+   qu'au geste rare de la sélection. Au repos, un contour de la couleur des
+   bordures, sans fond. Elles se trouvent au survol, et ne deviennent pleines
+   qu'une fois cochées.
+   ───────────────────────────────────────────────────────────────────────── */
+.case-selection {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  margin: 0;
+  border: 1px solid var(--brd);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.case-selection:hover {
+  border-color: var(--txt-3);
+}
+
+.case-selection:checked,
+.case-selection:indeterminate {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+/* La coche : deux côtés d'un carré pivoté, pas une image à charger. */
+.case-selection:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 3px;
+  height: 6.5px;
+  border: solid #fff;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+/* À moitié remplie : un trait, pas une coche. */
+.case-selection:indeterminate::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 4.5px;
+  width: 7px;
+  height: 1.5px;
+  background: #fff;
+}
+
+.case-selection:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}

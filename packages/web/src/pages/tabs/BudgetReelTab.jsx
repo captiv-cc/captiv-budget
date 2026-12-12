@@ -1943,8 +1943,8 @@ function LotBlocsSection({
               {canEdit && !isBlocCollapsed && (
                 <input
                   type="checkbox"
-                  className="cursor-pointer"
-                  style={{ width: 14, height: 14 }}
+                  className="case-selection"
+
                   checked={lignesDuBloc.length > 0 && lignesDuBloc.every(handlers.estSelectionnee)}
                   ref={(el) => {
                     if (!el) return
