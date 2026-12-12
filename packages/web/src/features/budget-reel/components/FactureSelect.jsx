@@ -253,7 +253,17 @@ export default function FactureSelect({
 // Il reçoit le NOMBRE et appelle `onRattacher(factureId)`. Il ne sait pas quelles
 // lignes : c'est l'appelant qui constitue la liste, ce qui laisse une sélection
 // manuelle s'y brancher plus tard sans toucher à ce composant.
-export function RattacherGroupe({ nombre, factures = [], onRattacher, libelle }) {
+export function RattacherGroupe({
+  nombre,
+  factures = [],
+  onRattacher,
+  libelle,
+  // « pilule » (defaut) : petite, ronde, posee sur un en-tete de bloc.
+  // « bouton » : de la taille de ses voisins, dans la barre de selection, ou
+  // trois hauteurs et deux formes pour cinq controles faisaient desordre.
+  apparence = 'pilule',
+}) {
+  const enBouton = apparence === 'bouton'
   const [open, setOpen] = useState(false)
   const [coords, setCoords] = useState(null)
   const ref = useRef(null)
@@ -296,15 +306,21 @@ export function RattacherGroupe({ nombre, factures = [], onRattacher, libelle })
     <div ref={ref} style={{ position: 'relative' }}>
       <button
         onClick={ouvrir}
-        className="flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full transition-all"
+        className={
+          enBouton
+            ? 'flex items-center gap-1 text-xs font-semibold rounded-lg transition-all'
+            : 'flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full transition-all'
+        }
         style={{
           background: 'rgba(0,122,255,.10)',
           color: 'var(--blue)',
-          border: '1px solid rgba(0,122,255,.25)',
+          border: enBouton ? '1px solid transparent' : '1px solid rgba(0,122,255,.25)',
+          padding: enBouton ? '5px 10px' : undefined,
+          whiteSpace: enBouton ? 'nowrap' : undefined,
         }}
       >
         {libelle || `Rattacher ${nombre === 1 ? 'le coût' : `les ${nombre}`}`}
-        <ChevronDown size={10} />
+        <ChevronDown size={enBouton ? 12 : 10} style={enBouton ? { opacity: 0.6 } : undefined} />
       </button>
 
       {open && (

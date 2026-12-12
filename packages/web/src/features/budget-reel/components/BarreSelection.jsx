@@ -85,6 +85,7 @@ export default function BarreSelection({
         <span className="mx-1" style={{ width: 1, height: 18, background: 'var(--brd)' }} />
 
         <TiersSelect
+          apparence="bouton"
           libelle="Tiers"
           tiers={null}
           regime={null}
@@ -114,6 +115,7 @@ export default function BarreSelection({
           </span>
         ) : (
           <RattacherGroupe
+            apparence="bouton"
             nombre={aRattacher.length}
             factures={facturesDuLot}
             libelle="Facture"

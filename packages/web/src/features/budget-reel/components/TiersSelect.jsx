@@ -16,6 +16,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { normalizeSearch } from '../../../lib/searchUtils'
 import { natureParDefaut } from '../../../lib/tiers'
 import { memberName } from '../utils'
@@ -33,7 +34,13 @@ export default function TiersSelect({
   // par le choix ci-dessous ; renseigne quand le selecteur vit ailleurs,
   // comme dans la barre de selection, ou un bouton sans texte ne se voit pas.
   libelle,
+  // « cellule » (defaut) : transparent, sans bordure, il se fond dans la
+  // ligne. « bouton » : habille comme ses voisins, avec un chevron. Dans la
+  // barre de selection, le premier donnait du texte gris au milieu de quatre
+  // boutons, et on ne voyait pas qu'il s'ouvrait.
+  apparence = 'cellule',
 }) {
+  const enBouton = apparence === 'bouton'
   const [open, setOpen] = useState(false)
   // Où poser le menu à l'écran. Il se rend en « fixed » plutôt qu'en
   // « absolute » : son ancêtre de bloc porte overflow-hidden et celui du
@@ -154,7 +161,10 @@ export default function TiersSelect({
     // flex: 1 et minWidth: 0 : sans eux, ce conteneur est un enfant de flex
     // sans contenu quand aucun tiers n'est pose, donc large de zero, donc le
     // bouton en « width: 100% » fait zero pixel et rien ne peut etre clique.
-    <div ref={containerRef} style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+    <div
+      ref={containerRef}
+      style={{ position: 'relative', flex: enBouton ? '0 0 auto' : 1, minWidth: 0 }}
+    >
       <button
         onClick={() => {
           const r = containerRef.current?.getBoundingClientRect()
@@ -176,21 +186,23 @@ export default function TiersSelect({
           tiers?.id ? undefined : peutChoisirPersonne ? 'Choisir un tiers' : 'Choisir un fournisseur'
         }
         style={{
-          background: 'transparent',
-          border: 'none',
+          background: enBouton ? 'rgba(255,255,255,.06)' : 'transparent',
+          border: enBouton ? '1px solid var(--brd)' : 'none',
+          borderRadius: enBouton ? 8 : undefined,
           cursor: 'pointer',
-          padding: 0,
+          padding: enBouton ? '4px 10px' : 0,
           textAlign: 'left',
-          width: '100%',
+          width: enBouton ? undefined : '100%',
           fontSize: 12,
-          color: tiers?.id ? 'var(--txt)' : 'var(--txt-3)',
-          fontWeight: tiers?.id ? 500 : 400,
+          color: enBouton ? 'var(--txt)' : tiers?.id ? 'var(--txt)' : 'var(--txt-3)',
+          fontWeight: enBouton || tiers?.id ? 500 : 400,
           display: 'flex',
           alignItems: 'center',
           gap: 4,
           // Une cellule vide reste une cible : la hauteur d'une ligne de texte,
           // toute la largeur de la colonne.
-          minHeight: 18,
+          minHeight: enBouton ? undefined : 18,
+          whiteSpace: enBouton ? 'nowrap' : undefined,
         }}
       >
         <span
@@ -208,6 +220,7 @@ export default function TiersSelect({
               un tiers, et avec lui « appliquer a tout le bloc ». */}
           {tiers?.id ? tiers.nom : libelle || '\u00a0'}
         </span>
+        {enBouton && <ChevronDown size={12} style={{ flexShrink: 0, opacity: 0.6 }} />}
         {tiers?.id && (
           <span
             onClick={(e) => {
