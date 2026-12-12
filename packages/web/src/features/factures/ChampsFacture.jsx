@@ -22,7 +22,7 @@
  *   children     ce qui s'intercale avant les notes (lignes, copie Qonto)
  */
 import { fmtEur } from '../../lib/cotisations'
-import { dateEcheance, fmtDate, today,
+import { fmtDate, today,
   echeanceFacture,
 } from '../../lib/factureStatuts'
 

@@ -8,7 +8,7 @@
  */
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { statutMeta, STATUTS } from '../../lib/factureStatuts'
+import { STATUTS } from '../../lib/factureStatuts'
 import StatutBadge from './StatutBadge'
 
 export default function StatutDropdown({ statut, onSelect, disabled = false }) {

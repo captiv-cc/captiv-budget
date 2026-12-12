@@ -9,45 +9,28 @@
  *   - Mono-lot : tableau plat comme avant, pas de colonne lot, 1 jauge
  *   - Multi-lot : colonne Lot + chip couleur, filtre par lot, N jauges
  */
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { createPortal } from 'react-dom'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useProjet } from '../ProjetLayout'
 import { useProjectPermissions } from '../../hooks/useProjectPermissions'
 import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { fmtEur } from '../../lib/cotisations'
 import LotScopeSelector from '../../components/LotScopeSelector'
-import LignesFacture from '../../features/factures/LignesFacture'
-import CopieQonto from '../../features/factures/CopieQonto'
 import PrevisionModal from '../../features/factures/PrevisionModal'
 import ConfirmSuppression from '../../features/factures/ConfirmSuppression'
 import StatutDropdown from '../../features/factures/StatutDropdown'
-import StatutBadge from '../../features/factures/StatutBadge'
 import FactureModal from '../../features/factures/FactureModal'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
 import { refusChangementStatut } from '../../lib/factureLignes'
-import { montantFactureValide } from '../../features/factures/clientNouveau'
 import {
-  TYPES,
-  STATUTS,
   TYPE_COLORS,
-  statutMeta,
   typeMeta,
   fmtDate,
-  dateEcheance,
   today,
   isLate,
   sortKey,
   echeanceFacture,
 } from '../../lib/factureStatuts'
-import {
-  pctFacture,
-  resteARepartir,
-  pctDepart,
-  objetFacture,
-  blocageDepassement,
-} from '../../lib/planFacturation'
-import { refDevisClient } from '../../lib/lots'
 import {
   Receipt,
   Plus,
@@ -56,7 +39,6 @@ import {
   AlertTriangle,
   Pencil,
   Trash2,
-  X,
   Euro,
   TrendingUp,
   AlertCircle,
@@ -601,7 +583,7 @@ function LotFacturationGauge({
       <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-elev)' }}>
         <div
           className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${Math.min(100, pctFacture * 100)}%`, background: barCol }}
+          style={{ width: `${Math.min(100 * 100)}%`, background: barCol }}
         />
       </div>
       {totalFactureTTC > 0 && (
@@ -788,8 +770,11 @@ export default function FacturesTab() {
     const ka = sortKey(a)
     const kb = sortKey(b)
     if (ka !== kb) return ka - kb
-    const echA = a.date_echeance || dateEcheance(a.date_envoi, a.delai_paiement) || '9999-12-31'
-    const echB = b.date_echeance || dateEcheance(b.date_envoi, b.delai_paiement) || '9999-12-31'
+    // Meme source que l'affichage et que la base : calculer sur date_envoi,
+    // qui ne se saisit plus, mettait toutes les factures recentes au meme
+    // rang de tri.
+    const echA = echeanceFacture(a) || '9999-12-31'
+    const echB = echeanceFacture(b) || '9999-12-31'
     return echA.localeCompare(echB)
   })
   const actives = sorted.filter((f) => f.statut !== 'reglee' && f.statut !== 'annulee')

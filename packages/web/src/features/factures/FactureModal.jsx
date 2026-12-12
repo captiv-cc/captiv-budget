@@ -29,8 +29,7 @@ import {
   emissionBloquee,
   deriverLignes,
 } from '../../lib/factureLignes'
-import { TYPES, today, dateEcheance,
-  echeanceFacture,
+import { TYPES, today, echeanceFacture,
   delaiPaiement,
 } from '../../lib/factureStatuts'
 import {
@@ -182,9 +181,26 @@ export default function FactureModal({
     setForm((f) => ({
       ...f,
       tva_pct: newTva,
-      montant_ht:
-        newHT > 0 ? (montantDepuisPct(pctDepart(form.type, newAcpt), newHT) ?? '') : '',
+      // Un solde se calcule en euros exacts sur le nouveau lot, jamais par
+      // un pourcentage de depart : sur un lot deja solde, pctDepart
+      // proposait 1 120 € la ou il reste 0 €.
+      montant_ht: montantProposeLot(form.type, newHT, newAcpt, newLotId),
     }))
+  }
+
+  /**
+   * Le montant a proposer sur un lot donne : le reste en euros pour un
+   * solde, un pourcentage de depart pour le reste.
+   */
+  function montantProposeLot(type, totalLot, acompteLot, lotId) {
+    if (!(totalLot > 0)) return ''
+    if (type === 'solde') {
+      const autres = (factures || []).filter(
+        (f) => f.id !== facture?.id && (f.lot_id || null) === (lotId || null),
+      )
+      return montantSolde(autres, totalLot)
+    }
+    return montantDepuisPct(pctDepart(type, acompteLot), totalLot) ?? ''
   }
 
   function handleTypeChange(newType) {

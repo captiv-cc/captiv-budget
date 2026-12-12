@@ -259,10 +259,13 @@ export default function PrevisionModal({
               style={champStyle}
             >
               <option value="">Hors lot</option>
+              {/* devis_lots porte `archived`, pas `archived_at` : la
+                  condition etait toujours fausse et un lot archive se
+                  proposait comme un lot normal, sans marqueur. */}
               {lots.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.title}
-                  {l.archived_at ? ' (archivé)' : ''}
+                  {l.archived ? ' (archivé)' : ''}
                 </option>
               ))}
             </select>

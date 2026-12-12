@@ -20,7 +20,7 @@ import { notify } from '../lib/notify'
 import { useAuth } from '../contexts/AuthContext'
 import { fmtEur } from '../lib/cotisations'
 import { lireToutesLesPages } from '../lib/pagination'
-import { statutMeta, typeMeta, fmtDate, isLate, sortKey } from '../lib/factureStatuts'
+import { typeMeta, fmtDate, isLate, sortKey } from '../lib/factureStatuts'
 import {
   CATEGORIES,
   ATTENTE,

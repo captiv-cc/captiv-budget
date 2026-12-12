@@ -17,7 +17,7 @@ import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { notify } from '../../lib/notify'
-import { dateEcheance, today,
+import { today,
   echeanceFacture,
   delaiPaiement,
 } from '../../lib/factureStatuts'
