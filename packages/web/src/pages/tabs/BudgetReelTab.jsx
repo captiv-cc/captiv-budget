@@ -20,7 +20,8 @@ import {
 } from '../../lib/budgetReelTotaux'
 import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
-import { cleLigne } from '../../lib/selectionGroupee'
+import { cleLigne, lotsDeLaSelection } from '../../lib/selectionGroupee'
+import BarreSelection from '../../features/budget-reel/components/BarreSelection'
 import { notify } from '../../lib/notify'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
 import {
@@ -451,6 +452,25 @@ export default function BudgetReelTab() {
     return map
   }, [reel])
   const orphanAdditifs = additifsByLot.__orphan__ || []
+
+  /**
+   * Les lignes cochees, retrouvees depuis les cles.
+   *
+   * On part de la selection et non des lignes visibles : la selection est
+   * videe des que ce qui est visible change, donc tout ce qu'elle contient
+   * est a l'ecran par construction.
+   */
+  const lignesSelectionnees = useMemo(() => {
+    if (selection.size === 0) return []
+    const res = []
+    for (const l of lines) if (selection.has(cleLigne(l))) res.push(l)
+    for (const r of reel) {
+      if (!r.is_additif) continue
+      const a = { ...r, isAdditif: true }
+      if (selection.has(cleLigne(a))) res.push(a)
+    }
+    return res
+  }, [selection, lines, reel])
 
   // ── Filtres : une ligne passe si tous les filtres actifs sont satisfaits ─
   const lineMatchesFilters = useCallback(
@@ -1391,6 +1411,7 @@ export default function BudgetReelTab() {
     rattacherLeGroupe,
     estSelectionnee,
     basculerLigne,
+    lignesSelectionnees,
     basculerBloc,
     viderSelection,
   }
@@ -1544,6 +1565,20 @@ export default function BudgetReelTab() {
             canEdit={canEdit}
             estSelectionnee={estSelectionnee}
             basculerLigne={basculerLigne}
+          />
+        )}
+
+        {/* La barre des actions groupees. Elle ne parait qu'avec une selection,
+            et le lot unique de celle-ci decide des factures proposees. */}
+        {canEdit && (
+          <BarreSelection
+            nombre={lignesSelectionnees.length}
+            lignes={lignesSelectionnees}
+            reelByLine={reelByLine}
+            facturesDuLot={facturesDuLot(lotsDeLaSelection(lignesSelectionnees, reelByLine)[0])}
+            fournisseurs={fournisseurs}
+            membres={membres}
+            onVider={viderSelection}
           />
         )}
 
