@@ -251,6 +251,7 @@ export default function FactureHorsProjetModal({ open, facture, onClose, onSave 
               reference="la facture"
               entete={{
                 objet: form.objet || '',
+                bon_commande: form.bon_commande || '',
                 delai_paiement: form.delai_paiement,
                 date_echeance: echeanceFacture(form) || '',
               }}

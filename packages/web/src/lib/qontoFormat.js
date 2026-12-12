@@ -75,5 +75,8 @@ export function champsEnteteQonto(facture) {
     objet: String(facture?.objet ?? ''),
     delai: facture?.delai_paiement ? String(Number(facture.delai_paiement) || '') : '',
     echeance: dateFr(facture?.date_echeance),
+    // La reference du client. Sans elle sur la facture, une comptabilite qui
+    // l'exige la renvoie.
+    bonCommande: String(facture?.bon_commande ?? '').trim(),
   }
 }

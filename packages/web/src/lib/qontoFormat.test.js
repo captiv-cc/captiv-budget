@@ -54,15 +54,27 @@ describe('champsEnteteQonto', () => {
       objet: 'PROJET TEST-001 : Festival de test',
       delai: '30',
       echeance: '31/12/2026',
+      bonCommande: '',
     })
   })
 
   it('ne fabrique rien quand les champs manquent', () => {
-    expect(champsEnteteQonto({})).toEqual({ objet: '', delai: '', echeance: '' })
-    expect(champsEnteteQonto(null)).toEqual({ objet: '', delai: '', echeance: '' })
+    expect(champsEnteteQonto({})).toEqual({ objet: '', delai: '', echeance: '', bonCommande: '' })
+    expect(champsEnteteQonto(null)).toEqual({ objet: '', delai: '', echeance: '', bonCommande: '' })
   })
 
   it('laisse passer une date deja au format francais sans la retourner', () => {
     expect(champsEnteteQonto({ date_echeance: '31/12/2026' }).echeance).toBe('31/12/2026')
+  })
+})
+
+describe('champsEnteteQonto, bon de commande', () => {
+  it('sort le bon de commande comme champ a recopier', () => {
+    expect(champsEnteteQonto({ objet: 'X', bon_commande: 'PO26-077' }).bonCommande)
+      .toBe('PO26-077')
+  })
+
+  it('rend une chaine vide quand il n\'y en a pas', () => {
+    expect(champsEnteteQonto({ objet: 'X' }).bonCommande).toBe('')
   })
 })

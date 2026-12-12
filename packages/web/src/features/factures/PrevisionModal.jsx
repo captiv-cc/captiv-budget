@@ -172,7 +172,7 @@ export default function PrevisionModal({
             prevueLe,
             bonCommande,
           },
-          { objet: objetFacture(project), tvaPct: refDevis?.tva_rate },
+          { objet: objetFacture(project, bonCommande), tvaPct: refDevis?.tva_rate },
           facture,
         ),
         facture?.id || null,

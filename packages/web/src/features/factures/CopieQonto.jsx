@@ -63,6 +63,7 @@ function Champ({ label, valeur, contexte = '', inerte = false, copiee = false, o
 // L'en-tete, dans l'ordre ou Qonto le demande.
 const ENTETE = [
   { cle: 'objet', label: 'Objet' },
+  { cle: 'bonCommande', label: 'Bon de commande' },
   { cle: 'delai', label: 'Délai (j)' },
   { cle: 'echeance', label: 'Échéance' },
 ]

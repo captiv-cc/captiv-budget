@@ -36,6 +36,7 @@ import {
   pctDepuisMontant,
   pctDepart,
   objetFacture,
+  objetSuitBonCommande,
   resteARepartir,
   blocageDepassement,
   montantSolde,
@@ -157,7 +158,7 @@ export default function FactureModal({
       const initHT = dHT > 0 ? montantDepuisPct(pctDepart('acompte', acpt), dHT) : ''
       setForm({
         ...emptyForm,
-        objet: objetFacture(project),
+        objet: objetFacture(project, project?.bon_commande),
         montant_ht: initHT,
         tva_pct: Number(refDevisByLot[defaultLot]?.tva_rate) || 20,
         bon_commande: project?.bon_commande || '',
@@ -289,6 +290,19 @@ export default function FactureModal({
     // Le ref garantit l'unicite : cette liste n'est la que pour qu'eslint
     // voie ce dont l'effet depend vraiment.
   }, [open, lignesPretes, lignes.length, form.type, form.montant_ht, devisData]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Saisir le bon de commande complete l'objet, qui est ce que le client
+   * lit. `objetSuitBonCommande` ne touche pas a un objet ecrit a la main.
+   */
+  function handleBonCommande(e) {
+    const bc = e.target.value
+    setForm((f) => ({
+      ...f,
+      bon_commande: bc,
+      objet: objetSuitBonCommande(f.objet, project, f.bon_commande, bc),
+    }))
+  }
 
   async function handleSave() {
     setSaving(true)
@@ -447,6 +461,7 @@ export default function FactureModal({
           <ChampsFacture
             form={form}
             onChange={set}
+            onBonCommande={handleBonCommande}
             montantTTC={montantTTC}
             champType={
               <label className="block">
@@ -513,6 +528,7 @@ export default function FactureModal({
               }
               entete={{
                 objet: form.objet || '',
+                bon_commande: form.bon_commande || '',
                 delai_paiement: form.delai_paiement,
                 // Meme calcul qu'a l'enregistrement : l'echeance saisie, sinon
                 // celle qu'on deduit de la date d'envoi et du delai.

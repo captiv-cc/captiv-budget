@@ -4,6 +4,7 @@ import {
   resteARepartir,
   pctDepart,
   objetFacture,
+  objetSuitBonCommande,
   blocageDepassement,
   montantDepuisPct,
   pctDepuisMontant,
@@ -63,6 +64,64 @@ describe('pctDepart', () => {
 
   it('propose 100 pour une facture globale', () => {
     expect(pctDepart('globale', 30)).toBe(100)
+  })
+})
+
+describe('objetFacture, avec bon de commande', () => {
+  it('ajoute le bon de commande entre parentheses', () => {
+    expect(objetFacture({ ref_projet: '2612NICO', title: 'NICOLLIN' }, 'PO26-077'))
+      .toBe('PROJET 2612NICO : NICOLLIN (BC PO26-077)')
+  })
+
+  it("se passe de la reference projet, que la plupart des projets n'ont pas", () => {
+    expect(objetFacture({ title: 'CHECK IN x CDISCOUNT' }, 'PO26-077'))
+      .toBe('PROJET : CHECK IN x CDISCOUNT (BC PO26-077)')
+  })
+
+  it('ne met rien quand le bon de commande est vide', () => {
+    expect(objetFacture({ title: 'NICOLLIN' }, '')).toBe('PROJET : NICOLLIN')
+    expect(objetFacture({ title: 'NICOLLIN' }, null)).toBe('PROJET : NICOLLIN')
+  })
+
+  it('coupe les espaces autour du bon de commande', () => {
+    expect(objetFacture({ title: 'NICOLLIN' }, '  PO26-077  '))
+      .toBe('PROJET : NICOLLIN (BC PO26-077)')
+  })
+})
+
+describe('objetSuitBonCommande', () => {
+  const projet = { title: 'CHECK IN x CDISCOUNT' }
+
+  it("complete l'objet que personne n'a retouche", () => {
+    expect(
+      objetSuitBonCommande('PROJET : CHECK IN x CDISCOUNT', projet, '', 'PO26-077'),
+    ).toBe('PROJET : CHECK IN x CDISCOUNT (BC PO26-077)')
+  })
+
+  it('remplace un ancien bon de commande par le nouveau', () => {
+    expect(
+      objetSuitBonCommande(
+        'PROJET : CHECK IN x CDISCOUNT (BC PO26-001)', projet, 'PO26-001', 'PO26-077',
+      ),
+    ).toBe('PROJET : CHECK IN x CDISCOUNT (BC PO26-077)')
+  })
+
+  it("retire le bon de commande quand on l'efface", () => {
+    expect(
+      objetSuitBonCommande(
+        'PROJET : CHECK IN x CDISCOUNT (BC PO26-001)', projet, 'PO26-001', '',
+      ),
+    ).toBe('PROJET : CHECK IN x CDISCOUNT')
+  })
+
+  it('ne touche jamais a un objet ecrit a la main', () => {
+    expect(
+      objetSuitBonCommande('Prestation captation festival', projet, '', 'PO26-077'),
+    ).toBe('Prestation captation festival')
+  })
+
+  it('ne touche a rien hors projet, ou il n\'y a pas d\'objet calculable', () => {
+    expect(objetSuitBonCommande('Ma facture', null, '', 'PO26-077')).toBe('Ma facture')
   })
 })
 
