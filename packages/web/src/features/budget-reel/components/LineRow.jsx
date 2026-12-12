@@ -99,7 +99,10 @@ export default function LineRow({
           className="font-medium"
           style={{
             color: 'var(--txt)',
-            maxWidth: 160,
+            // 160 px était un reste de l'époque où la colonne Produit se calait
+            // sur son contenu. Elle a maintenant une largeur garantie et large,
+            // donc « Préparation, tourna… » se coupait devant 700 px de vide.
+            maxWidth: '100%',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -121,7 +124,10 @@ export default function LineRow({
                   background: 'var(--bg-elev)',
                   color: 'var(--txt-3)',
                   letterSpacing: '0.03em',
-                  maxWidth: 120,
+                  // Même raison que le nom du produit juste au-dessus : la
+                  // colonne a de la place, la description n'a plus à se couper
+                  // à 120 px. Elle garde son ellipse pour les cas longs.
+                  maxWidth: 420,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',

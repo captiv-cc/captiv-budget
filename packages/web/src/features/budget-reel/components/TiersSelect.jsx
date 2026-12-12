@@ -31,6 +31,12 @@ export default function TiersSelect({
   onApplyToBloc,
 }) {
   const [open, setOpen] = useState(false)
+  // Où poser le menu à l'écran. Il se rend en « fixed » plutôt qu'en
+  // « absolute » : son ancêtre de bloc porte overflow-hidden et celui du
+  // tableau overflow-x-auto, donc un menu rendu dans le flux était coupé net
+  // au bord du bloc dès qu'il s'ouvrait sur une ligne basse ou que la liste
+  // était longue.
+  const [coords, setCoords] = useState(null)
   const [query, setQuery] = useState('')
   const [bulk, setBulk] = useState(false)
   const inputRef = useRef(null)
@@ -65,8 +71,20 @@ export default function TiersSelect({
     function onDown(e) {
       if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false)
     }
+    // Le menu est posé une fois, en coordonnées d'écran : il ne suivrait pas sa
+    // ligne pendant un défilement, donc on le ferme plutôt que de le laisser
+    // flotter à côté d'une autre ligne.
+    function onScroll() {
+      setOpen(false)
+    }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+    }
   }, [open])
 
   function choisir(choix) {
@@ -96,21 +114,35 @@ export default function TiersSelect({
 
   const blocPersonnes = pers.length > 0 && (
     <Section titre="Personnes du projet">
-      {pers.map((m) => (
-        <Choix
-          key={m.id}
-          libelle={nomMembre(m)}
-          actif={tiers?.type === 'contact' && tiers.id === m.contact_id}
-          onClick={() =>
-            choisir({
-              type: 'contact',
-              id: m.contact_id,
-              nom: nomMembre(m),
-              nature: nature === 'societe' ? 'personne' : nature,
-            })
-          }
-        />
-      ))}
+      {pers.map((m) => {
+        // Un membre peut n'avoir aucune fiche contact : `projet_membres` porte
+        // un nom et un prénom, `contact_id` est nullable, et il reste vide tant
+        // que personne n'a créé la fiche. Le choisir posait alors
+        // `contact_id: null`, ce que `payloadTiers` traduit en « aucun tiers » :
+        // le clic ne faisait rien, et sur une ligne qui en portait déjà un, il
+        // l'effaçait. On le montre, désactivé, en disant pourquoi.
+        const sansFiche = !m.contact_id
+        return (
+          <Choix
+            key={m.id}
+            libelle={nomMembre(m)}
+            mention={sansFiche ? 'sans fiche contact' : undefined}
+            desactive={sansFiche}
+            actif={tiers?.type === 'contact' && tiers.id === m.contact_id}
+            onClick={
+              sansFiche
+                ? undefined
+                : () =>
+                    choisir({
+                      type: 'contact',
+                      id: m.contact_id,
+                      nom: nomMembre(m),
+                      nature: nature === 'societe' ? 'personne' : nature,
+                    })
+            }
+          />
+        )
+      })}
     </Section>
   )
 
@@ -120,7 +152,22 @@ export default function TiersSelect({
     // bouton en « width: 100% » fait zero pixel et rien ne peut etre clique.
     <div ref={containerRef} style={{ position: 'relative', flex: 1, minWidth: 0 }}>
       <button
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          const r = containerRef.current?.getBoundingClientRect()
+          if (r) {
+            const LARGEUR = 240
+            const HAUTEUR_MAX = 290
+            // Vers le haut quand le bas de l'écran ne laisse pas la place, et
+            // recalé à gauche quand la colonne est trop près du bord droit.
+            const versLeHaut = r.bottom + HAUTEUR_MAX > window.innerHeight && r.top > HAUTEUR_MAX
+            setCoords({
+              top: versLeHaut ? undefined : r.bottom + 4,
+              bottom: versLeHaut ? window.innerHeight - r.top + 4 : undefined,
+              left: Math.max(8, Math.min(r.left - 8, window.innerWidth - LARGEUR - 8)),
+            })
+          }
+          setOpen((o) => !o)
+        }}
         title={
           tiers?.id ? undefined : peutChoisirPersonne ? 'Choisir un tiers' : 'Choisir un fournisseur'
         }
@@ -176,9 +223,10 @@ export default function TiersSelect({
       {open && (
         <div
           style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: -8,
+            position: 'fixed',
+            top: coords?.top,
+            bottom: coords?.bottom,
+            left: coords?.left ?? 0,
             zIndex: 200,
             width: 240,
             background: 'var(--bg-surf)',
@@ -269,19 +317,25 @@ function Section({ titre, children }) {
   )
 }
 
-function Choix({ libelle, actif, onClick }) {
+function Choix({ libelle, actif, onClick, mention, desactive }) {
   return (
     <button
       onClick={onClick}
+      disabled={desactive}
+      title={desactive ? 'Créez sa fiche contact pour pouvoir le choisir ici' : undefined}
       className="w-full text-left px-3 py-1.5 text-xs"
       style={{
         background: actif ? 'var(--bg-el)' : 'transparent',
         border: 'none',
-        color: 'var(--txt)',
+        color: desactive ? 'var(--txt-3)' : 'var(--txt)',
         fontWeight: actif ? 600 : 400,
+        cursor: desactive ? 'not-allowed' : 'pointer',
       }}
     >
       {libelle}
+      {mention && (
+        <span style={{ color: 'var(--txt-3)', fontSize: 10, marginLeft: 6 }}>{mention}</span>
+      )}
     </button>
   )
 }

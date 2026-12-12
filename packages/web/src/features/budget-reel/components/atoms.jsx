@@ -105,6 +105,34 @@ export function Checkbox({ checked, onChange, color = 'blue' }) {
   )
 }
 
+/**
+ * Les largeurs des colonnes d'un bloc de budget réel.
+ *
+ * Chaque bloc est un `<table>` autonome dans sa carte. En `table-layout: auto`,
+ * chacun calait ses colonnes sur SON propre contenu : « Vendu HT » tombait à
+ * un endroit dans Équipe technique et à un autre dans Matériel image, et l'œil
+ * ne pouvait plus descendre une colonne d'un bloc à l'autre. Tant que les blocs
+ * étaient des cartes bordées, le décalage se lisait comme une séparation ; une
+ * fois les bordures retirées, il saute aux yeux.
+ *
+ * Les mêmes largeurs sur tous les tableaux, en `fixed`, les alignent. Produit
+ * n'a pas de largeur : en `fixed`, la colonne sans largeur prend le reste.
+ */
+export const COLONNES_BLOC = [
+  { cle: 'produit', label: 'Produit', align: 'left' },
+  { cle: 'tiers', label: 'Tiers', align: 'left', width: 170 },
+  { cle: 'vendu', label: 'Vendu HT', align: 'right', width: 110 },
+  { cle: 'cout', label: 'Coût prévu → réel', align: 'right', width: 215 },
+  { cle: 'statut', label: 'Statut', align: 'center', width: 56 },
+]
+
+/** Posé sur chaque `<table>` d'un bloc, pour que `fixed` ait de quoi répartir. */
+export const STYLE_TABLE_BLOC = {
+  fontSize: 12,
+  tableLayout: 'fixed',
+  minWidth: 150 + 170 + 110 + 215 + 56,
+}
+
 export function Th({ children, left, right, _center, style }) {
   return (
     <th

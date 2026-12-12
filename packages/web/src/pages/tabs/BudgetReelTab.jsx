@@ -31,7 +31,7 @@ import { calcLine, calcSynthese, CATS_HUMAINS, TAUX_DEFAUT, fmtEur } from '../..
 import { getBlocInfo } from '../../lib/blocs'
 import { Activity, Check, ChevronDown, ChevronRight, Plus, Package } from 'lucide-react'
 import { isIntermittentLike, refCout } from '../../features/budget-reel/utils'
-import { Th } from '../../features/budget-reel/components/atoms'
+import { Th, COLONNES_BLOC, STYLE_TABLE_BLOC } from '../../features/budget-reel/components/atoms'
 import KpiBar from '../../features/budget-reel/components/KpiBar'
 import LotScopeSelector from '../../components/LotScopeSelector'
 import VueSelector from '../../features/budget-reel/components/VueSelector'
@@ -1529,24 +1529,19 @@ function LotBlocsSection({
 
             {!isBlocCollapsed && (
               <div className="overflow-x-auto">
-                <table className="w-full" style={{ fontSize: 12 }}>
+                <table className="w-full" style={STYLE_TABLE_BLOC}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                      <Th left style={{ minWidth: 150 }}>
-                        Produit
-                      </Th>
-                      <Th left style={{ minWidth: 110 }}>
-                        Tiers
-                      </Th>
-                      <Th right style={{ minWidth: 90 }}>
-                        Vendu HT
-                      </Th>
-                      <Th right style={{ minWidth: 170 }}>
-                        Coût prévu → réel
-                      </Th>
-                      <Th center style={{ width: 56 }}>
-                        Statut
-                      </Th>
+                      {COLONNES_BLOC.map((c) => (
+                        <Th
+                          key={c.cle}
+                          left={c.align === 'left'}
+                          right={c.align === 'right'}
+                          style={c.width ? { width: c.width } : undefined}
+                        >
+                          {c.label}
+                        </Th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -1862,24 +1857,20 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
       </div>
       {!collapsed && (
         <div className="overflow-x-auto">
-          <table className="w-full" style={{ fontSize: 12 }}>
+          <table className="w-full" style={STYLE_TABLE_BLOC}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                <Th left style={{ minWidth: 150 }}>
-                  Produit
-                </Th>
-                <Th left style={{ minWidth: 110 }}>
-                  Tiers
-                </Th>
-                <Th right style={{ minWidth: 90 }}>
-                  Vendu HT
-                </Th>
-                <Th right style={{ minWidth: 170 }}>
-                  Coût réel
-                </Th>
-                <Th center style={{ width: 56 }}>
-                  Statut
-                </Th>
+                {COLONNES_BLOC.map((c) => (
+                  <Th
+                    key={c.cle}
+                    left={c.align === 'left'}
+                    right={c.align === 'right'}
+                    style={c.width ? { width: c.width } : undefined}
+                  >
+                    {/* Les additifs orphelins n'ont pas de prévu : seulement un réel. */}
+                    {c.cle === 'cout' ? 'Coût réel' : c.label}
+                  </Th>
+                ))}
               </tr>
             </thead>
             <tbody>
