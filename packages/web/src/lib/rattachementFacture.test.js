@@ -1,0 +1,135 @@
+import { describe, it, expect } from 'vitest'
+import {
+  facturesRattachables,
+  rattachementDeLaLigne,
+  lignesARattacher,
+  LIBELLE_STATUT_FACTURE,
+} from './rattachementFacture'
+
+const f1 = { id: 'f1', lot_id: 'lotA', statut: 'emise', numero: 'FA-001' }
+const f2 = { id: 'f2', lot_id: 'lotA', statut: 'planifiee', numero: 'FA-002' }
+const fAnnulee = { id: 'f9', lot_id: 'lotA', statut: 'annulee', numero: 'FA-009' }
+const fAutreLot = { id: 'f3', lot_id: 'lotB', statut: 'emise', numero: 'FB-001' }
+const fSansLot = { id: 'f4', lot_id: null, statut: 'emise', numero: 'FX-001' }
+
+describe('facturesRattachables', () => {
+  it('rend les factures du lot, sans les annulées', () => {
+    expect(facturesRattachables([f1, f2, fAnnulee, fAutreLot], 'lotA')).toEqual([f1, f2])
+  })
+
+  it("rend les factures sans lot quand la ligne n'a pas de lot", () => {
+    expect(facturesRattachables([f1, fSansLot], null)).toEqual([fSansLot])
+  })
+
+  it('rend une liste vide pour un lot sans facture', () => {
+    expect(facturesRattachables([f1, f2], 'lotVide')).toEqual([])
+  })
+
+  it('ne casse pas sans factures', () => {
+    expect(facturesRattachables(null, 'lotA')).toEqual([])
+  })
+})
+
+describe('rattachementDeLaLigne', () => {
+  it('rend le facture_id écrit, sans implicite', () => {
+    expect(rattachementDeLaLigne({ facture_id: 'f1' }, [f1, f2])).toEqual({
+      factureId: 'f1',
+      implicite: false,
+    })
+  })
+
+  it('rattache implicitement quand le lot n’a qu’une facture', () => {
+    expect(rattachementDeLaLigne({ facture_id: null }, [f1])).toEqual({
+      factureId: 'f1',
+      implicite: true,
+    })
+  })
+
+  it('ne rattache rien quand le lot en a deux', () => {
+    expect(rattachementDeLaLigne({ facture_id: null }, [f1, f2])).toEqual({
+      factureId: null,
+      implicite: false,
+    })
+  })
+
+  it('ne rattache rien quand le lot n’en a aucune', () => {
+    expect(rattachementDeLaLigne({ facture_id: null }, [])).toEqual({
+      factureId: null,
+      implicite: false,
+    })
+  })
+
+  it('cesse de rattacher implicitement dès qu’une seconde facture apparaît', () => {
+    const saisie = { facture_id: null }
+    expect(rattachementDeLaLigne(saisie, [f1]).implicite).toBe(true)
+    expect(rattachementDeLaLigne(saisie, [f1, f2]).implicite).toBe(false)
+  })
+
+  it('ignore une facture annulée dans le compte de l’implicite', () => {
+    // Vigilance nº1 : le lot a deux lignes de facture, mais une seule compte.
+    expect(rattachementDeLaLigne({ facture_id: null }, [f1, fAnnulee])).toEqual({
+      factureId: 'f1',
+      implicite: true,
+    })
+  })
+
+  it('garde le facture_id écrit même si la facture n’est plus dans la liste', () => {
+    // Vigilance nº2 : la facture a été supprimée ou est devenue illisible.
+    // L'écran doit dire « facture non visible », jamais retomber sur « Aucune ».
+    expect(rattachementDeLaLigne({ facture_id: 'disparue' }, [f1])).toEqual({
+      factureId: 'disparue',
+      implicite: false,
+    })
+  })
+
+  it('ne rattache rien sans saisie', () => {
+    expect(rattachementDeLaLigne(null, [f1])).toEqual({ factureId: null, implicite: false })
+  })
+})
+
+describe('lignesARattacher', () => {
+  const ligneA = { id: 'lA' }
+  const ligneB = { id: 'lB' }
+  const ligneC = { id: 'lC' }
+
+  it('ne compte que les lignes saisies', () => {
+    const reel = { lA: { montant_ht: 100, facture_id: null } }
+    const r = lignesARattacher([ligneA, ligneB], reel, [f1, f2])
+    expect(r.map((x) => x.id)).toEqual(['lA'])
+  })
+
+  it('ne compte pas une ligne déjà rattachée explicitement', () => {
+    const reel = {
+      lA: { montant_ht: 100, facture_id: 'f1' },
+      lB: { montant_ht: 50, facture_id: null },
+    }
+    const r = lignesARattacher([ligneA, ligneB], reel, [f1, f2])
+    expect(r.map((x) => x.id)).toEqual(['lB'])
+  })
+
+  it('compte une ligne rattachée seulement implicitement', () => {
+    // Un seul facture rattachable : la ligne est implicitement rattachée, mais
+    // rien n'est écrit, donc le bouton groupé doit pouvoir l'écrire.
+    const reel = { lC: { montant_ht: 80, facture_id: null } }
+    const r = lignesARattacher([ligneC], reel, [f1])
+    expect(r.map((x) => x.id)).toEqual(['lC'])
+  })
+
+  it('rend une liste vide sans rien', () => {
+    expect(lignesARattacher(null, null, null)).toEqual([])
+  })
+})
+
+describe('LIBELLE_STATUT_FACTURE', () => {
+  it('nomme les trois états rattachables', () => {
+    expect(LIBELLE_STATUT_FACTURE).toEqual({
+      planifiee: 'Prévue',
+      emise: 'Émise',
+      reglee: 'Réglée',
+    })
+  })
+
+  it("n'emploie pas de tiret cadratin", () => {
+    expect(Object.values(LIBELLE_STATUT_FACTURE).join(' ')).not.toContain('—')
+  })
+})
