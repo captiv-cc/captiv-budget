@@ -25,7 +25,7 @@ import StatutDropdown from '../../features/factures/StatutDropdown'
 import StatutBadge from '../../features/factures/StatutBadge'
 import FactureModal from '../../features/factures/FactureModal'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
-import { ecartLignes, baseEgalite, libelleBase, emissionBloquee } from '../../lib/factureLignes'
+import { refusChangementStatut } from '../../lib/factureLignes'
 import { montantFactureValide } from '../../features/factures/clientNouveau'
 import {
   TYPES,
@@ -38,6 +38,7 @@ import {
   today,
   isLate,
   sortKey,
+  echeanceFacture,
 } from '../../lib/factureStatuts'
 import {
   pctFacture,
@@ -64,6 +65,7 @@ import {
   ChevronRight,
   Package,
   CalendarPlus,
+  Send,
 } from 'lucide-react'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -185,6 +187,7 @@ function FactureLine({
   showLotCol,
   gridCols,
   onEdit,
+  onEmettre,
   onDelete,
   onChangeStatut,
   dim,
@@ -192,7 +195,13 @@ function FactureLine({
 }) {
   const type = typeMeta(facture.type)
   const tc = TYPE_COLORS[type.color] || TYPE_COLORS.blue
-  const ech = facture.date_echeance || dateEcheance(facture.date_envoi, facture.delai_paiement)
+  // Une planifiee n'est pas partie : ce qui compte est la date a laquelle on
+  // a prevu de l'emettre, saisie a l'ecran 1. L'onglet ne montrait que
+  // l'echeance, qu'une prevision n'a pas : « Prevue le 02/01/2027 » n'etait
+  // visible sur aucune liste du projet.
+  const planifiee = facture.statut === 'planifiee'
+  const ech = planifiee ? facture.date_emission : echeanceFacture(facture)
+  const libelleDate = planifiee ? 'prévue le' : 'échéance'
   const retard = isLate(facture)
   let joursRestants = null
   const actif = facture.statut === 'planifiee' || facture.statut === 'emise'
@@ -315,7 +324,7 @@ function FactureLine({
           )}
           {joursRestants === null && (
             <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
-              échéance
+              {libelleDate}
             </p>
           )}
         </div>
@@ -333,6 +342,22 @@ function FactureLine({
         <div className="flex items-center gap-1 justify-end">
           {canEdit && (
             <>
+              {/* Une prevision s'emet par l'ecran qui montre ce qui part :
+                  objet, delai, lignes. La pastille de statut, elle, saute
+                  cette relecture et laisse la date d'emission a la date
+                  prevue au lieu du jour du clic. */}
+              {planifiee && onEmettre && (
+                <button
+                  onClick={() => onEmettre(facture)}
+                  className="p-1.5 rounded-md transition-colors"
+                  title="Émettre cette facture"
+                  style={{ color: 'var(--blue)' }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              )}
               <button
                 onClick={() => onEdit(facture)}
                 className="p-1.5 rounded-md transition-colors"
@@ -435,7 +460,7 @@ function FactureLine({
           </div>
           <div className="text-right">
             <span className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--txt-3)' }}>
-              Échéance
+              {planifiee ? 'Prévue le' : 'Échéance'}
             </span>
             <span
               className="ml-1.5 font-medium"
@@ -463,6 +488,20 @@ function FactureLine({
         {/* Ligne 3 : actions (uniquement si canEdit) */}
         {canEdit && (
           <div className="flex items-center justify-end gap-1">
+            {planifiee && onEmettre && (
+              <button
+                onClick={() => onEmettre(facture)}
+                className="flex items-center gap-1 px-2 py-1 rounded-md text-xs"
+                style={{
+                  background: 'var(--bg-elev)',
+                  color: 'var(--blue)',
+                  border: '1px solid var(--brd-sub)',
+                }}
+              >
+                <Send className="w-3 h-3" />
+                Émettre
+              </button>
+            )}
             <button
               onClick={() => onEdit(facture)}
               className="flex items-center gap-1 px-2 py-1 rounded-md text-xs"
@@ -615,6 +654,8 @@ export default function FacturesTab() {
   const [modal, setModal] = useState(false)
   const [editing, setEditing] = useState(null)
   const [prevision, setPrevision] = useState(false)
+  // Vrai quand la modale sert a emettre une prevision, pas a la modifier.
+  const [emission, setEmission] = useState(false)
 
   /**
    * Le crayon ouvre l'ecran qui correspond a l'etat de la facture : une
@@ -624,8 +665,24 @@ export default function FacturesTab() {
    */
   function ouvrirFacture(fac) {
     setEditing(fac)
+    setEmission(false)
     if (fac?.statut === 'planifiee') setPrevision(true)
     else setModal(true)
+  }
+
+  /**
+   * Emettre une prevision : l'ecran 2, pre-rempli de ce qu'elle porte, le
+   * statut pose a « emise » et la date d'emission au JOUR DU CLIC et non a
+   * la date prevue.
+   *
+   * Sans ce chemin, le seul moyen d'emettre une prevision etait la pastille
+   * de statut, qui saute la relecture de l'objet, du delai et des lignes :
+   * exactement ce que l'ecran d'emission existe pour montrer.
+   */
+  function emettreFacture(fac) {
+    setEditing({ ...fac, statut: 'emise', date_emission: today() })
+    setEmission(true)
+    setModal(true)
   }
   const [deleting, setDeleting] = useState(null)
   // Refus de changement de statut depuis la pastille de la liste : { id, message }.
@@ -820,14 +877,8 @@ export default function FacturesTab() {
   async function verifierLignes(facture, statut) {
     if (!facture) return ''
     const lignes = await chargerLignes(facture.id).catch(() => null)
-    if (lignes === null) return "Les lignes n'ont pas pu être lues."
     const synthese = facture.lot_id ? refSynthByLot[facture.lot_id] : null
-    const base = baseEgalite(facture, synthese)
-    if (!emissionBloquee(statut, lignes, base, facture.statut)) return ''
-    const ecart = ecartLignes(lignes, base)
-    return `Les lignes totalisent ${fmtEur(Math.abs(ecart))} de ${
-      ecart < 0 ? 'moins' : 'plus'
-    } que ${libelleBase(facture, synthese) === 'au devis' ? 'le devis' : 'la facture'}.`
+    return refusChangementStatut(facture, lignes, synthese, statut)
   }
 
   async function handleDelete(id) {
@@ -1230,6 +1281,7 @@ export default function FacturesTab() {
                   onEdit={(fac) => {
                     ouvrirFacture(fac)
                   }}
+                  onEmettre={emettreFacture}
                   onDelete={handleDelete}
                   onChangeStatut={handleChangeStatut}
                 />
@@ -1274,6 +1326,7 @@ export default function FacturesTab() {
                         onEdit={(fac) => {
                           ouvrirFacture(fac)
                         }}
+                        onEmettre={emettreFacture}
                         onDelete={handleDelete}
                         onChangeStatut={handleChangeStatut}
                       />
@@ -1319,9 +1372,11 @@ export default function FacturesTab() {
         onClose={() => {
           setModal(false)
           setEditing(null)
+          setEmission(false)
         }}
         onSave={handleSave}
         facture={editing}
+        emission={emission}
         projectId={projectId}
         lots={lots}
         activeLots={activeLots}

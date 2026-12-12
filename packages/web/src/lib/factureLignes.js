@@ -16,7 +16,7 @@
  * formes est en jeu, pour que l'ecran n'affiche pas un bandeau d'ecart la ou
  * l'egalite n'a aucun sens.
  */
-import { calcLine, TAUX_DEFAUT } from './cotisations'
+import { calcLine, TAUX_DEFAUT, fmtEur } from './cotisations'
 import { applyCategoryDansMarge } from './devisLines'
 import { getBlocInfo } from './blocs'
 
@@ -269,4 +269,31 @@ export function deriverLignes(facture, devisData, synthese, refDevis, pct) {
   }
   if (!(Number(facture?.montant_ht) > 0)) return null
   return [ligneAcompte(facture, refDevis, pct)]
+}
+
+/**
+ * Le refus a opposer a un changement de statut, ou '' quand il passe.
+ *
+ * Le garde-fou vit ici et non dans un ecran : la pastille de statut existe
+ * a DEUX endroits, l'onglet Factures d'un projet et la page Comptabilite,
+ * et la seconde l'appliquait pas. Une globale dont les lignes avaient ete
+ * ramenees a 1 000 € au lieu de 1 600 se voyait refuser « Émise » dans le
+ * projet et l'obtenait dans la compta : le contournement exact du garde-fou
+ * que la modale pose.
+ *
+ * `lignes` a null signifie « pas pu les lire », ce qui n'est pas la meme
+ * chose qu'une facture sans lignes : on refuse plutot que de laisser passer
+ * sur une lecture ratee.
+ */
+export function refusChangementStatut(facture, lignes, synthese, statut) {
+  if (!facture) return ''
+  if (statut !== 'emise' && statut !== 'reglee') return ''
+  if (lignes === null || lignes === undefined) return "Les lignes n'ont pas pu être lues."
+  const base = baseEgalite(facture, synthese)
+  if (!emissionBloquee(statut, lignes, base, facture.statut)) return ''
+  const ecart = ecartLignes(lignes, base)
+  const quoi = libelleBase(facture, synthese) === 'au devis' ? 'le devis' : 'la facture'
+  return `Les lignes totalisent ${fmtEur(Math.abs(ecart))} de ${
+    ecart < 0 ? 'moins' : 'plus'
+  } que ${quoi}.`
 }

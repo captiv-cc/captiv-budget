@@ -8,6 +8,7 @@ import {
   libelleBase,
   emissionBloquee,
   deriverLignes,
+  refusChangementStatut,
 } from './factureLignes'
 import { titreTropLong } from './qontoFormat'
 import { calcSynthese, TAUX_DEFAUT } from './cotisations'
@@ -361,5 +362,37 @@ describe('ligneAcompte sans pourcentage calculable', () => {
   it('garde le pourcentage quand il existe, zero compris', () => {
     expect(ligneAcompte({ type: 'acompte', montant_ht: 0 }, '', 0).titre).toBe('Acompte 0 %')
     expect(ligneAcompte({ type: 'acompte', montant_ht: 300 }, '', 30).titre).toBe('Acompte 30 %')
+  })
+})
+
+describe('refusChangementStatut', () => {
+  const globale = { id: 'f1', type: 'globale', statut: 'planifiee', montant_ht: 1600 }
+
+  it('refuse de passer en emise quand les lignes ne tombent pas juste', () => {
+    // Le defaut trouve en relecture : la page Comptabilite changeait le
+    // statut sans ce controle, offrant le contournement exact du garde-fou
+    // que l'onglet du projet pose.
+    const m = refusChangementStatut(globale, [{ prix_ht: 1000, quantite: 1 }], null, 'emise')
+    expect(m).toContain('600,00')
+    expect(m).toContain('moins')
+  })
+
+  it('laisse passer quand elles tombent juste', () => {
+    expect(refusChangementStatut(globale, [{ prix_ht: 1600, quantite: 1 }], null, 'emise')).toBe('')
+  })
+
+  it('ne dit rien sur une annulation ou un retour en planifiee', () => {
+    expect(refusChangementStatut(globale, [{ prix_ht: 1000, quantite: 1 }], null, 'annulee')).toBe('')
+    expect(refusChangementStatut(globale, [{ prix_ht: 1000, quantite: 1 }], null, 'planifiee')).toBe('')
+  })
+
+  it('dit quand les lignes n ont pas pu etre lues', () => {
+    expect(refusChangementStatut(globale, null, null, 'emise')).toContain('pas pu être lues')
+  })
+
+  it('se mesure au devis quand il y en a un', () => {
+    const synthese = { totalHTFinal: 2000 }
+    const m = refusChangementStatut(globale, [{ prix_ht: 1600, quantite: 1 }], synthese, 'emise')
+    expect(m).toContain('le devis')
   })
 })

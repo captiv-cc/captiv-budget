@@ -59,6 +59,10 @@ export default function FactureModal({
   refSynthByLot,
   devisLinesByDevis,
   devisCatsByDevis,
+  // Vrai quand on emet une prevision : l'ecran est le meme, mais il ne
+  // « modifie » pas, il fait partir la facture. Le dire change ce que
+  // l'utilisateur croit etre en train de faire.
+  emission = false,
 }) {
   const [selectedLotId, setSelectedLotId] = useState(null)
 
@@ -352,7 +356,11 @@ export default function FactureModal({
         >
           <div className="min-w-0">
             <h2 className="font-semibold text-sm" style={{ color: 'var(--txt)' }}>
-              {facture ? 'Modifier la facture' : 'Nouvelle facture'}
+              {emission
+                ? 'Émettre la facture'
+                : facture
+                  ? 'Modifier la facture'
+                  : 'Nouvelle facture'}
             </h2>
             {devisHT > 0 && (
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--txt-3)' }}>
@@ -534,7 +542,13 @@ export default function FactureModal({
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-50"
             style={{ background: 'var(--blue-solid)' }}
           >
-            {saving ? 'Enregistrement…' : facture ? 'Enregistrer' : 'Créer la facture'}
+            {saving
+              ? 'Enregistrement…'
+              : emission
+                ? 'Émettre la facture'
+                : facture
+                  ? 'Enregistrer'
+                  : 'Créer la facture'}
           </button>
         </div>
       </div>

@@ -33,6 +33,8 @@ import { peutCreerHorsProjet } from '../lib/facturesDroits'
 import FactureHorsProjetModal from '../features/factures/FactureHorsProjetModal'
 import StatutDropdown from '../features/factures/StatutDropdown'
 import ConfirmSuppression from '../features/factures/ConfirmSuppression'
+import { refusChangementStatut } from '../lib/factureLignes'
+import { chargerLignes } from '../features/factures/lignesFactureData'
 import {
   Plus,
   Pencil,
@@ -314,6 +316,23 @@ export default function Compta() {
    * « Réglée » sans date n'apparaitrait nulle part dans l'encaisse.
    */
   async function changerStatut(facture, statut) {
+    // Le meme garde-fou que l'onglet du projet. Sans lui, cette page offrait
+    // le contournement exact de ce que la modale verrouille : une globale
+    // dont les lignes ne tombent pas juste se voyait refuser « Émise » dans
+    // le projet et l'obtenait ici.
+    //
+    // Les lignes ne sont pas en memoire sur cette page, on va les lire. La
+    // synthese du devis, elle, n'y est pas : baseEgalite retombe alors sur
+    // le montant de la facture, ce qui controle toujours que les lignes la
+    // totalisent.
+    if (statut === 'emise' || statut === 'reglee') {
+      const lignes = await chargerLignes(facture.id).catch(() => null)
+      const refus = refusChangementStatut(facture, lignes, null, statut)
+      if (refus) {
+        notify.error(`${refus} Corrigez-les depuis la facture.`)
+        return
+      }
+    }
     const patch = { statut }
     if (statut === 'reglee' && !facture.date_reglement) {
       patch.date_reglement = new Date().toISOString().slice(0, 10)
