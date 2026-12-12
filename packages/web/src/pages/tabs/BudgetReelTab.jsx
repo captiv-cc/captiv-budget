@@ -31,12 +31,14 @@ import { calcLine, calcSynthese, CATS_HUMAINS, TAUX_DEFAUT, fmtEur } from '../..
 import { getBlocInfo } from '../../lib/blocs'
 import { Activity, Check, ChevronDown, ChevronRight, Plus, Package } from 'lucide-react'
 import { isIntermittentLike, refCout } from '../../features/budget-reel/utils'
-import { Th } from '../../features/budget-reel/components/atoms'
+import { Th, COLONNES_BLOC, STYLE_TABLE_BLOC } from '../../features/budget-reel/components/atoms'
 import KpiBar from '../../features/budget-reel/components/KpiBar'
 import LotScopeSelector from '../../components/LotScopeSelector'
+import VueSelector from '../../features/budget-reel/components/VueSelector'
 import FiltersBar from '../../features/budget-reel/components/FiltersBar'
 import BlocFooter from '../../features/budget-reel/components/BlocFooter'
 import LineRow from '../../features/budget-reel/components/LineRow'
+import { partagerLesLignes } from '../../lib/budgetReelAffichage'
 import AdditifRow from '../../features/budget-reel/components/AdditifRow'
 import VueParTiers from '../../features/budget-reel/components/VueParTiers'
 
@@ -77,6 +79,11 @@ export default function BudgetReelTab() {
     [activeLots, refDevisByLot],
   )
   const isMultiLot = lotsWithRef.length > 1
+
+  // Les deux axes du budget reel. La vue par tiers s'affichait SOUS la vue par
+  // poste, toujours : la page montrait deux fois les memes couts, et il fallait
+  // la defiler en entier pour atteindre celle qu'on venait lire.
+  const [vue, setVue] = useState('poste')
   // IDs des devis de référence (un par lot signé)
   const refDevisIds = useMemo(
     () => lotsWithRef.map((l) => refDevisByLot[l.id].id),
@@ -865,6 +872,31 @@ export default function BudgetReelTab() {
     ],
   )
 
+  // Les KPI de chaque lot etaient calcules DANS le corps du rendu, un appel
+  // complet par lot et par rendu, en plus des deux memos qui encadrent celui-ci.
+  // Le moindre clic relancait l'ensemble, et la colonne de rattachement a venir
+  // ajoutera un parcours de plus. Memes dependances que globalKpis, parce que
+  // c'est la meme fonction.
+  const kpisParLot = useMemo(
+    () => {
+      const table = {}
+      for (const lot of lotsWithRef) table[lot.id] = computeKpis({ lotId: lot.id })
+      return table
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      lines,
+      reel,
+      reelByLine,
+      membreByLine,
+      lotsWithRef,
+      refDevisByLot,
+      catsByLot,
+      linesByLot,
+      additifsByLot,
+    ],
+  )
+
   // KPIs affichés dans la barre principale — dépendent du scope choisi par l'utilisateur
   const displayedKpis = useMemo(
     () => (kpiScope === '__all__' ? globalKpis : computeKpis({ lotId: kpiScope })),
@@ -987,6 +1019,26 @@ export default function BudgetReelTab() {
    * Et elle demande confirmation au-dela de TROIS lignes : repartir un total
    * reecrit des montants d'argent, sans annulation possible.
    */
+  /**
+   * Le cout reel d'UNE ligne, pose depuis la vue par tiers.
+   *
+   * Le total d'un tiers s'y modifiait deja, mais il se repartit au prorata sur
+   * toutes ses lignes. Quand une seule a bouge (une location negociee parce
+   * qu'on paie autre chose au meme prestataire), le prorata repartait l'ecart
+   * sur des lignes qui n'avaient pas change. Ici on ecrit la ligne visee, et
+   * rien d'autre.
+   *
+   * Aucune replication n'est necessaire : les deux vues lisent le meme etat
+   * `reel`, donc la vue par poste se met a jour en meme temps.
+   */
+  async function setMontantLigne(ligne, montant) {
+    if (!canEdit) return
+    if (!Number.isFinite(montant) || montant < 0) return
+    const champs = { montant_ht: montant }
+    if (ligne?.isAdditif) await updateAdditif(ligne.id, champs)
+    else await saveLineReel(ligne.id, champs)
+  }
+
   async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
 
@@ -1198,20 +1250,31 @@ export default function BudgetReelTab() {
           </div>
         )}
 
-        {/* ── Sélecteur de scope (masqué en mono-lot) ─────────────────────── */}
-        {isMultiLot && (
-          <LotScopeSelector
-            lotsWithRef={lotsWithRef}
-            scope={kpiScope}
-            onChange={setKpiScope}
-            lotColor={lotColor}
-          />
-        )}
+        {/* ── Axe de lecture, et scope de lot quand il y a de quoi choisir ── */}
+        {/* Le sélecteur de vue s'affiche toujours, celui de scope seulement en
+            multi-lot : les deux axes existent sur tous les projets, un seul lot
+            n'offre rien à sélectionner. */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <VueSelector vue={vue} onChange={setVue} />
+          {isMultiLot && (
+            <LotScopeSelector
+              lotsWithRef={lotsWithRef}
+              scope={kpiScope}
+              onChange={setKpiScope}
+              lotColor={lotColor}
+            />
+          )}
+        </div>
 
         {/* ── KpiBar — réactive au scope (agrégé par défaut) ────────────── */}
         <KpiBar global={displayedKpis} refDevis={displayedHeaderRefDevis} />
 
+        {/* ══ Vue par poste ══════════════════════════════════════════════ */}
+        {vue === 'poste' && (
+          <>
         {/* ── Filtres rapides ─────────────────────────────────────────────── */}
+        {/* Dans cette vue seulement : recapData suit le scope de lot, pas les
+            filtres rapides, donc ils n'agissent pas sur la vue par tiers. */}
         <FiltersBar
           filters={filters}
           counts={filterCounts}
@@ -1262,7 +1325,7 @@ export default function BudgetReelTab() {
             isMultiLot={isMultiLot}
             isCollapsed={isMultiLot ? Boolean(lotCollapsed[lot.id]) : false}
             onToggleCollapse={() => toggleLotCollapsed(lot.id)}
-            lotKpis={computeKpis({ lotId: lot.id })}
+            lotKpis={kpisParLot[lot.id]}
             handlers={handlers}
           />
         ))}
@@ -1277,13 +1340,19 @@ export default function BudgetReelTab() {
           />
         )}
 
-        {/* ── Récap Paiements (groupé par personne × lot / fournisseur × lot) — scope ── */}
-        <VueParTiers
-          lignes={lignesParTiers}
-          contexteTiers={contexteTiers}
-          canEdit={canEdit}
-          onSetGroupe={setGroupe}
-        />
+          </>
+        )}
+
+        {/* ══ Vue par tiers (groupée par personne × lot / fournisseur × lot) ══ */}
+        {vue === 'tiers' && (
+          <VueParTiers
+            lignes={lignesParTiers}
+            contexteTiers={contexteTiers}
+            canEdit={canEdit}
+            onSetGroupe={setGroupe}
+            onSetLigne={setMontantLigne}
+          />
+        )}
       </div>
       {/* /body */}
     </div>
@@ -1319,6 +1388,10 @@ function LotBlocsSection({
 }) {
   const color = lotColor(lot.id, orderedLots)
 
+  // Quels blocs ont leurs lignes sans coût dépliées. Par bloc, et pas remonté
+  // plus haut : c'est de l'affichage, personne d'autre n'en a besoin.
+  const [sansCoutDeplie, setSansCoutDeplie] = useState({})
+
   // Regroupe additifs par catégorie (via bloc_name) — les additifs sont rattachés
   // à une cat par leur bloc_name, pas par category_id
   function additifsForCat(cat) {
@@ -1331,13 +1404,26 @@ function LotBlocsSection({
   // Contenu des blocs (code migré de la version mono-lot, inchangé fonctionnellement)
   const blocsContent = (
     <>
-      {cats.map((cat) => {
+      {cats.map((cat, iCat) => {
         const allCatLines = linesForCat(cat.id)
         const allCatAdditifs = additifsForCat(cat)
         if (allCatLines.length === 0 && allCatAdditifs.length === 0) return null
         const catLines = allCatLines.filter(lineMatchesFilters)
         const catAdditifs = allCatAdditifs.filter(additifMatchesFilters)
         if (anyFilter && catLines.length === 0 && catAdditifs.length === 0) return null
+
+        // Les lignes saisies a zero se replient : elles sont traitees, elles ne
+        // coutent rien, elles n'ont plus rien a dire. Une ligne jamais saisie
+        // reste visible, elle : c'est du travail a faire, pas du bruit.
+        const partageSansCout = partagerLesLignes(catLines, reelByLine)
+        const sansCoutOuvert = Boolean(sansCoutDeplie[cat.id])
+        const lignesAffichees = sansCoutOuvert ? catLines : partageSansCout.visibles
+        // Le vendu se calcule avec la formule du reste de l'ecran, jamais une
+        // autre : un second calcul finirait par diverger du premier.
+        const venduReplie = partageSansCout.repliees.reduce((somme, l) => {
+          const c = calcLine(l)
+          return somme + c.prixVenteHT + c.chargesFacturees
+        }, 0)
 
         const blocInfo = getBlocInfo(cat.name)
         const isTermine = Boolean(blocTermine[cat.id])
@@ -1382,17 +1468,20 @@ function LotBlocsSection({
           allCatLines.length - catLines.length + (allCatAdditifs.length - catAdditifs.length)
 
         return (
+          /* Le bloc n'est plus une carte dans une carte dans une carte : il
+             perd sa bordure et son fond propres, et un filet le sépare du
+             suivant. Trois niveaux de bordures imbriquées, c'était trois fois
+             la même information. */
           <div
             key={cat.id}
             className="rounded-xl overflow-hidden"
-            style={{ border: '1px solid var(--brd)', background: 'var(--bg-surf)' }}
+            style={iCat > 0 ? { borderTop: '1px solid var(--brd-sub)', paddingTop: 4 } : undefined}
           >
             {/* En-tête bloc (cliquable pour replier/déplier) */}
             <div
               className="flex items-center gap-3 px-4 py-2.5"
               onClick={() => handlers.toggleBlocCollapsed(cat.id)}
               style={{
-                background: 'var(--bg-elev)',
                 borderBottom: isBlocCollapsed ? 'none' : '1px solid var(--brd-sub)',
                 cursor: 'pointer',
                 userSelect: 'none',
@@ -1407,20 +1496,15 @@ function LotBlocsSection({
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ background: blocInfo.color }}
               />
-              <span
-                className="text-[11px] font-bold uppercase tracking-widest flex-1"
-                style={{ color: blocInfo.color }}
-              >
+              {/* Du texte, pas des capitales colorées. Et le nombre de lignes
+                  toujours affiché, pas seulement quand le bloc est replié :
+                  c'est là qu'on le cherche. */}
+              <span className="text-xs font-semibold flex-1" style={{ color: 'var(--txt)' }}>
                 {blocInfo.label}
-                {isBlocCollapsed && (
-                  <span
-                    className="ml-2 normal-case tracking-normal"
-                    style={{ color: 'var(--txt-3)', fontWeight: 500, fontSize: 10 }}
-                  >
-                    · {allCatLines.length + allCatAdditifs.length} ligne
-                    {allCatLines.length + allCatAdditifs.length > 1 ? 's' : ''}
-                  </span>
-                )}
+                <span className="ml-2" style={{ color: 'var(--txt-3)', fontWeight: 400 }}>
+                  {allCatLines.length + allCatAdditifs.length} ligne
+                  {allCatLines.length + allCatAdditifs.length > 1 ? 's' : ''}
+                </span>
               </span>
               {nbEstimes >= 2 && (
                 <button
@@ -1466,24 +1550,19 @@ function LotBlocsSection({
 
             {!isBlocCollapsed && (
               <div className="overflow-x-auto">
-                <table className="w-full" style={{ fontSize: 12 }}>
+                <table className="w-full" style={STYLE_TABLE_BLOC}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                      <Th left style={{ minWidth: 150 }}>
-                        Produit
-                      </Th>
-                      <Th left style={{ minWidth: 110 }}>
-                        Tiers
-                      </Th>
-                      <Th right style={{ minWidth: 90 }}>
-                        Vendu HT
-                      </Th>
-                      <Th right style={{ minWidth: 170 }}>
-                        Coût prévu → réel
-                      </Th>
-                      <Th center style={{ width: 56 }}>
-                        Statut
-                      </Th>
+                      {COLONNES_BLOC.map((c) => (
+                        <Th
+                          key={c.cle}
+                          left={c.align === 'left'}
+                          right={c.align === 'right'}
+                          style={c.width ? { width: c.width } : undefined}
+                        >
+                          {c.label}
+                        </Th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -1492,7 +1571,7 @@ function LotBlocsSection({
                         (l) => !CATS_HUMAINS.includes(l.regime),
                       )
                       const emptyInBloc = blocFournLines.filter((l) => !l.fournisseur_id).length
-                      return catLines.map((line, idx) => {
+                      return lignesAffichees.map((line, idx) => {
                         const calc = calcLine(line)
                         const memb = membreByLine[line.id]
                         const entry = reelByLine[line.id]
@@ -1508,6 +1587,7 @@ function LotBlocsSection({
                           <LineRow
                             key={line.id}
                             line={line}
+                            lignesDuBloc={allCatLines}
                             prixVenteHT={venduHT}
                             coutPrevu={cp}
                             hasConvenu={hasConvenu}
@@ -1541,6 +1621,26 @@ function LotBlocsSection({
                         )
                       })
                     })()}
+
+                    {partageSansCout.repliees.length > 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSansCoutDeplie((p) => ({ ...p, [cat.id]: !sansCoutOuvert }))
+                            }
+                            className="flex items-center gap-1.5 text-[11px] transition-colors"
+                            style={{ color: 'var(--txt-3)' }}
+                          >
+                            <span style={{ fontSize: 10 }}>{sansCoutOuvert ? '▾' : '▸'}</span>
+                            {partageSansCout.repliees.length} ligne
+                            {partageSansCout.repliees.length > 1 ? 's' : ''} sans coût
+                            <span style={{ opacity: 0.6 }}>· {fmtEur(venduReplie)} vendus</span>
+                          </button>
+                        </td>
+                      </tr>
+                    )}
 
                     {catAdditifs.length > 0 && (
                       <tr>
@@ -1616,9 +1716,20 @@ function LotBlocsSection({
     </>
   )
 
-  // Mono-lot : pas d'accordéon, on renvoie directement les blocs en flux
+  // Mono-lot : pas d'accordéon, mais une carte quand même. Les blocs ont perdu
+  // la leur pour ne plus empiler trois bordures ; en multi-lot c'est la carte
+  // du lot qui les porte, et en mono-lot il n'y en a aucune. Sans celle-ci, six
+  // tableaux flotteraient à nu sur le fond de page, et c'est le cas de la
+  // majorité des projets.
   if (!isMultiLot) {
-    return <div className="space-y-5">{blocsContent}</div>
+    return (
+      <div
+        className="rounded-xl p-4 space-y-4"
+        style={{ border: '1px solid var(--brd)', background: 'var(--bg-surf)' }}
+      >
+        {blocsContent}
+      </div>
+    )
   }
 
   // Multi-lot : accordéon avec header coloré + mini-KPI lot
@@ -1767,24 +1878,20 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
       </div>
       {!collapsed && (
         <div className="overflow-x-auto">
-          <table className="w-full" style={{ fontSize: 12 }}>
+          <table className="w-full" style={STYLE_TABLE_BLOC}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                <Th left style={{ minWidth: 150 }}>
-                  Produit
-                </Th>
-                <Th left style={{ minWidth: 110 }}>
-                  Tiers
-                </Th>
-                <Th right style={{ minWidth: 90 }}>
-                  Vendu HT
-                </Th>
-                <Th right style={{ minWidth: 170 }}>
-                  Coût réel
-                </Th>
-                <Th center style={{ width: 56 }}>
-                  Statut
-                </Th>
+                {COLONNES_BLOC.map((c) => (
+                  <Th
+                    key={c.cle}
+                    left={c.align === 'left'}
+                    right={c.align === 'right'}
+                    style={c.width ? { width: c.width } : undefined}
+                  >
+                    {/* Les additifs orphelins n'ont pas de prévu : seulement un réel. */}
+                    {c.cle === 'cout' ? 'Coût réel' : c.label}
+                  </Th>
+                ))}
               </tr>
             </thead>
             <tbody>

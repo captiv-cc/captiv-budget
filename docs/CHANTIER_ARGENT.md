@@ -8,7 +8,8 @@ dans le Desk.
 ## 0. Où on en est
 
 **État : étapes 1 à 4 livrées le 11/12/2026, modale de facture refaite le
-12/12/2026, étapes 5 et 6 non commencées.**
+12/12/2026, allègement du budget réel livré le 12/12/2026, étape 5 conçue et
+non commencée, étape 6 non commencée.**
 
 **Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
 budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
@@ -151,8 +152,61 @@ Dans l'ordre, chaque étape rendant la suivante possible :
 2. ~~Lignes de facture et préparation Qonto.~~ **Fait.**
 3. ~~Factures hors projet, avec leur migration de sécurité.~~ **Fait.**
 4. ~~Budget réel refait : nature du tiers, deux vues, densité.~~ **Fait.**
-5. Attribution des coûts aux factures client.
+5. Attribution des coûts aux factures client. **Conçue le 12/12/2026**, voir
+   `docs/superpowers/specs/2026-12-12-budget-reel-allege-attribution-design.md`.
+   Sa première livraison, l'allègement de la page, est faite.
 6. Page Compta globale.
+
+**Allègement du budget réel, 12/12/2026.** Demandé par Hugo devant sa page
+CHECK IN x CDISCOUNT, et livré avant l'attribution, qui a besoin de la place.
+
+Deux mesures de structure. La vue par tiers passe derrière un sélecteur
+« Par poste / Par tiers » au lieu d'être empilée sous la vue par poste, ce que
+la section 7 décrivait déjà mais qui n'avait jamais été fait ; c'est la mesure
+qui retire à elle seule la moitié de la hauteur. Et les lignes saisies à zéro
+se replient derrière une ligne qui dit leur nombre et leur vendu.
+
+Huit mesures visuelles, sans toucher à une structure : une carte au lieu de
+trois, le badge de régime masqué quand il répète le même mot sur tout un bloc
+(sauf « Interne », qui change le calcul de la marge), le placeholder de tiers
+retiré, le coût prévu en gris et le réel en blanc, l'écart en pourcentage sur
+la même ligne, la coche de l'état « validé » en gris, les titres de bloc en
+texte avec leur nombre de lignes, et le pied de bloc sans gras ni capitales,
+mais avec ses huit nombres.
+
+Trois mesures ont été écartées après relecture, et leur prix est écrit dans la
+section 5.2 de la conception : masquer la colonne Statut supprimerait le seul
+endroit de cette vue où `paye` se bascule, le pied de bloc porte huit nombres
+et non trois, et un en-tête commun aux blocs n'était pas possible, chacun étant
+un tableau autonome.
+
+**Quatre défauts trouvés par Hugo à l'écran, le même jour.** Les colonnes ne
+s'alignaient pas d'un bloc à l'autre : chaque tableau calait les siennes sur
+son propre contenu, ce que les cartes bordées masquaient et que la carte unique
+a rendu criant. Des largeurs partagées en `table-layout: fixed` les alignent au
+pixel, sans en-tête commun ; `COLONNES_BLOC` et `STYLE_TABLE_BLOC`
+(`atoms.jsx`) sont la seule définition, et tout nouveau tableau de bloc doit
+les reprendre. La colonne Produit coupait au passage ses libellés à 160 px
+devant 740 px de vide, reste de l'époque où elle se calait sur son contenu.
+
+Le menu du sélecteur de tiers était coupé net au bord du bloc : il se rendait
+en `absolute` sous cinq ancêtres qui clippent, dont la carte en
+`overflow-hidden`. Il passe en `fixed`, positionné au clic, bascule vers le
+haut quand le bas de l'écran manque, et se ferme au défilement puisqu'il ne
+suit plus sa ligne. Le quatrième défaut, un membre sans fiche contact, est
+dans les pièges de cette section.
+
+**Le coût réel d'une ligne se pose aussi depuis la vue par tiers.** Le total
+d'un tiers s'y modifiait déjà, mais il se répartit au prorata sur toutes ses
+lignes, ce qui est faux quand une seule a bougé : une location négociée parce
+qu'on paie autre chose au même prestataire. Chaque sous-ligne prend donc son
+montant directement, et une ligne encore estimée part de son prévisionnel.
+Aucune réplication à écrire, les deux vues lisent le même état.
+
+`seed.sql` monte enfin des lignes de `budget_reel`, qu'il n'avait jamais eues :
+l'écran s'ouvrait vide sur la pile locale. Elles sont produites depuis
+`devis_lines` par la règle du code, et couvrent six cas, dont un bloc
+entièrement interne que le devis de test n'avait pas.
 
 **Refonte de la modale de facture, 12/12/2026.** Hors de la numérotation des
 étapes : elle reprend ce que les étapes 1 à 4 avaient livré, après que Hugo a
@@ -235,6 +289,20 @@ Les deux risques connus :
   supprime ensuite les ids relevés avant l'insert. Dans l'autre sens, une
   coupure réseau ou un insert refusé laissait la facture sans aucune ligne.
   Le pire cas laisse des doublons, qui se voient et se corrigent.
+- **Déplacer le budget vers un devis plus récent casse le lien des coûts.**
+  Trouvé le 12/12/2026 en concevant l'étape 5, pas encore corrigé.
+  `DevisTab.jsx` (`deplacerBudget`) et `lib/devisDuplicate.js` ré-affectent
+  `projet_membres.devis_line_id` mais **pas** `budget_reel.devis_line_id`.
+  Après un déplacement, les lignes de budget réel pointent sur les lignes de
+  l'ancien devis ; comme `reelByLine` est indexé sur `devis_line_id`, elles
+  **disparaissent des deux vues tout en existant en base** avec leur `lot_id`.
+  Le message de confirmation du déplacement promet pourtant que « les coûts
+  déjà saisis restent ».
+
+  À traiter **avant** l'étape 5. Avec un `facture_id` dessus, ces lignes
+  seraient comptées dans les coûts d'une facture sans être visibles nulle
+  part : exactement l'anti-objectif du rattachement invisible, par un chemin
+  que ce chantier n'a pas créé mais qu'il aggraverait.
 - **Deux tables `matos` référencent `fournisseurs` en ON DELETE CASCADE.**
   Supprimer un fournisseur détruit des lignes de matériel sans aucun message.
   Toute fusion repointe avant de supprimer.
@@ -250,6 +318,16 @@ Les deux risques connus :
   ils ne sont sautés que si ce texte est vide.
 - **La RLS de `factures` passe entièrement par `project_id`.** Une facture sans
   projet disparaît pour tout le monde, sans erreur. Voir section 6.
+- **Un membre de projet peut n'avoir aucune fiche `contacts`.**
+  `projet_membres.contact_id` est nullable, et il reste vide tant que personne
+  n'a créé la fiche. Le sélecteur de tiers du budget réel proposait ces
+  membres ; les choisir posait `contact_id: null`, que la base lit comme
+  « aucun tiers ». Le clic ne faisait rien, et sur une ligne qui en portait
+  déjà un, **il l'effaçait**. Ils apparaissent désormais grisés, avec la
+  raison (`TiersSelect.jsx`, 12/12/2026). **Hugo a tranché : la fiche ne se
+  crée pas depuis le budget réel.** C'est l'onglet Équipe, là où on rattache
+  une personne au projet, qui doit garantir la fiche ; tout écran qui lit
+  `contact_id` hérite sinon du même trou.
 - **Toute fonction créée est exécutable par `anon` par défaut.** Le `REVOKE`
   explicite est obligatoire, et `supabase/tests/securite.sql` compte.
 - **`TAUX_INTERM = 0.67`** dans `features/budget-reel/utils.js` est un
@@ -473,28 +551,33 @@ sur `budget_reel`, avec au plus une renseignée :
 
 ### Attribution des coûts
 
-Un coût peut se partager entre deux factures.
+**Cette section est périmée depuis le 12/12/2026.** Elle décrivait une table de
+liaison, parce qu'un coût pouvait se partager entre deux factures. Hugo a
+écarté le partage ce jour-là : « plus de partage entre deux factures ».
+
+Donc `budget_reel_affectations`, son `UNIQUE`, son montant par rattachement et
+son trigger d'invariant **n'existeront pas**. Une colonne les remplace :
 
 ```sql
-CREATE TABLE public.budget_reel_affectations (
-  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  budget_reel_id uuid NOT NULL REFERENCES public.budget_reel(id) ON DELETE CASCADE,
-  facture_id     uuid NOT NULL REFERENCES public.factures(id)    ON DELETE CASCADE,
-  montant_ht     numeric(10,2) NOT NULL CHECK (montant_ht > 0),
-  created_at     timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (budget_reel_id, facture_id)
-);
+ALTER TABLE public.budget_reel
+  ADD COLUMN facture_id uuid REFERENCES public.factures(id) ON DELETE SET NULL;
 ```
 
-Deux invariants, et ils ne sont pas de même nature :
+`SET NULL` et non `CASCADE` : supprimer une facture du Desk ne doit pas effacer
+la dépense, seulement son rattachement.
 
-- **Côté coût, invariant dur.** La somme affectée ne peut pas dépasser le
-  montant de la ligne. Trigger de contrôle.
+Ce qui survit de la section d'origine, et qui reste vrai :
+
 - **Côté facture, signal mou.** La somme des coûts rattachés à une facture
   **peut** la dépasser. C'est précisément ce que Hugo veut voir pour arbitrer
   entre acompte et solde. On l'affiche, on ne l'interdit pas.
+- Ce qui reste non affecté est visible, jamais silencieux. Mais en neutre, pas
+  en ambre : des coûts non rattachés sur un projet en cours sont un état sain,
+  et une pastille d'alerte crierait pendant tout le projet.
 
-Ce qui reste non affecté est visible, jamais silencieux.
+Et le rattachement se fait **depuis le budget réel**, là où les coûts arrivent,
+pas depuis un panneau ouvert d'un tiers ou d'une facture comme la section 7 le
+laissait entendre. Le détail est dans la conception du 12/12/2026.
 
 ### Factures hors projet
 
