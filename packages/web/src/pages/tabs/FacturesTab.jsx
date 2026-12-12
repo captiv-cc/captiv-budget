@@ -17,6 +17,18 @@ import { useProjectPermissions } from '../../hooks/useProjectPermissions'
 import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { fmtEur } from '../../lib/cotisations'
 import LotScopeSelector from '../../components/LotScopeSelector'
+import LignesFacture from '../../features/factures/LignesFacture'
+import CopieQonto from '../../features/factures/CopieQonto'
+import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
+import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
+import {
+  pctFacture,
+  resteARepartir,
+  pctDepart,
+  objetFacture,
+  blocageDepassement,
+} from '../../lib/planFacturation'
+import { refDevisClient } from '../../lib/lots'
 import {
   Receipt,
   Plus,
@@ -113,7 +125,7 @@ function typeMeta(key) {
 
 // Formater une date ISO en DD/MM/YYYY
 function fmtDate(d) {
-  if (!d) return '—'
+  if (!d) return ''
   const [y, m, day] = d.split('-')
   return `${day}/${m}/${y}`
 }
@@ -652,23 +664,20 @@ function FactureLine({
 }
 
 // ─── Modal création / édition ─────────────────────────────────────────────────
-function defaultPctForType(type, acomptePct) {
-  if (type === 'acompte') return acomptePct
-  if (type === 'solde') return 100 - acomptePct
-  if (type === 'globale') return 100
-  return acomptePct
-}
-
 function FactureModal({
   open,
   onClose,
   onSave,
   facture,
+  project,
   projectId,
+  factures,
   lots,
   activeLots,
   refDevisByLot,
   refSynthByLot,
+  devisLinesByDevis,
+  devisCatsByDevis,
 }) {
   const [selectedLotId, setSelectedLotId] = useState(null)
 
@@ -701,9 +710,15 @@ function FactureModal({
   }
 
   const [form, setForm] = useState(emptyForm)
+  const [lignes, setLignes] = useState([])
   const [pct, setPct] = useState(acomptePctDevis)
   const [saving, setSaving] = useState(false)
+  const [lignesPretes, setLignesPretes] = useState(true)
+  const [erreur, setErreur] = useState('')
   const lastEdited = useRef('pct')
+  // Id de la facture creee par un enregistrement qui a ensuite echoue : un
+  // second clic doit la mettre a jour, pas en creer une deuxieme.
+  const idCree = useRef(null)
 
   // Réinitialiser à l'ouverture
   useEffect(() => {
@@ -725,14 +740,31 @@ function FactureModal({
       setForm({ ...emptyForm, ...facture })
       // Recalcul du % depuis le montant existant (devis de CE lot)
       const dHT = defaultLot ? refSynthByLot[defaultLot]?.totalHTFinal || 0 : 0
-      const existingPct =
-        dHT > 0 ? Math.round((Number(facture.montant_ht) / dHT) * 1000) / 10 : acomptePctDevis
-      setPct(existingPct)
+      setPct(dHT > 0 ? pctFacture(facture, dHT) : acomptePctDevis)
+      setLignes([])
+      // Tant que les lignes ne sont pas revenues, `lignes` vaut [] : les
+      // ecrire effacerait celles de la facture pour un enregistrement qui ne
+      // voulait changer qu'une date. Le drapeau dit si elles sont connues.
+      setLignesPretes(false)
+      setErreur('')
+      chargerLignes(facture.id)
+        .then((l) => {
+          setLignes(l)
+          setLignesPretes(true)
+        })
+        .catch((e) => {
+          console.error('[chargerLignes]', e)
+          setErreur("Les lignes de cette facture n'ont pas pu être lues. Enregistrer ne les touchera pas.")
+        })
     } else {
-      const initPct = defaultPctForType('acompte', acomptePctDevis)
+      const initPct = pctDepart('acompte', acomptePctDevis)
       setPct(initPct)
       const initHT = devisHT > 0 ? Number(((devisHT * initPct) / 100).toFixed(2)) : ''
-      setForm({ ...emptyForm, montant_ht: initHT, tva_pct: tvaDev })
+      setForm({ ...emptyForm, objet: objetFacture(project), montant_ht: initHT, tva_pct: tvaDev })
+      setLignes([])
+      setLignesPretes(true)
+      setErreur('')
+      idCree.current = null
     }
     lastEdited.current = 'pct'
   }, [open, facture]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -746,7 +778,7 @@ function FactureModal({
     const newHT = newRefSynth?.totalHTFinal || 0
     const newAcpt = Number(newRefDevis?.acompte_pct) || 30
     const newTva = Number(newRefDevis?.tva_rate) || 20
-    const suggested = defaultPctForType(form.type, newAcpt)
+    const suggested = pctDepart(form.type, newAcpt)
     setPct(suggested)
     setForm((f) => ({
       ...f,
@@ -756,7 +788,7 @@ function FactureModal({
   }
 
   function handleTypeChange(newType) {
-    const suggested = defaultPctForType(newType, acomptePctDevis)
+    const suggested = pctDepart(newType, acomptePctDevis)
     setPct(suggested)
     const newHT = devisHT > 0 ? Number(((devisHT * suggested) / 100).toFixed(2)) : ''
     setForm((f) => ({ ...f, type: newType, montant_ht: newHT }))
@@ -787,6 +819,40 @@ function FactureModal({
   const montantHT = Number(form.montant_ht) || 0
   const montantTTC = montantHT * (1 + Number(form.tva_pct) / 100)
 
+  // Le reste a repartir compte les autres factures du lot PLUS celle qu'on
+  // est en train d'ecrire : c'est le total que Hugo doit voir pendant qu'il
+  // saisit, pas celui d'avant sa saisie.
+  const autresDuLot = (factures || []).filter(
+    (f) => f.lot_id === selectedLotId && f.id !== facture?.id,
+  )
+  const courante = { montant_ht: montantHT, statut: form.statut }
+  const plan = resteARepartir([...autresDuLot, courante], devisHT)
+  // Un lot deja au-dessus de 100 % sans cette facture garde ses modales
+  // utilisables : on l'avertit, on ne lui ferme pas l'enregistrement.
+  const bloque = blocageDepassement(autresDuLot, courante, devisHT)
+
+  // Les lignes d'un devis, telles que ProjetLayout les a deja chargees : la
+  // derivation part donc exactement des lignes qui ont produit la synthese.
+  const devisData =
+    refDevis && devisCatsByDevis?.[refDevis.id]
+      ? {
+          categories: devisCatsByDevis[refDevis.id],
+          lines: devisLinesByDevis?.[refDevis.id] || [],
+          devis: refDevis,
+        }
+      : null
+
+  // Une globale se mesure au devis fige, un acompte au montant qu'il annonce.
+  // Sans cette seconde mesure, changer le pourcentage apres avoir pose la
+  // ligne laissait la facture et sa ligne sur deux montants differents, sans
+  // rien a l'ecran.
+  const base = baseEgalite({ type: form.type, montant_ht: montantHT }, refSynth)
+  const ecart = base === null ? 0 : ecartLignes(lignes, base)
+  // Bloquer la copie vers Qonto sans bloquer l'emission laissait le
+  // garde-fou a mi-chemin : on pouvait marquer emise une facture dont les
+  // lignes se contredisent.
+  const emissionRefusee = emissionBloquee(form.statut, lignes, base)
+
   const quickPcts = [
     { label: `${acomptePctDevis}%`, val: acomptePctDevis, hint: 'acompte devis' },
     { label: `${100 - acomptePctDevis}%`, val: 100 - acomptePctDevis, hint: 'solde' },
@@ -796,6 +862,7 @@ function FactureModal({
 
   async function handleSave() {
     setSaving(true)
+    setErreur('')
     try {
       // devis_id déduit du refDevis du lot sélectionné (null si aucun devis)
       const devisIdForLot = selectedLotId ? refDevisByLot[selectedLotId]?.id || null : null
@@ -818,7 +885,15 @@ function FactureModal({
         date_reglement: form.date_reglement || null,
         notes: form.notes || null,
       }
-      await onSave(payload, facture?.id)
+      await onSave(payload, facture?.id || idCree.current, lignesPretes ? lignes : null, (nouvelId) => {
+        idCree.current = nouvelId
+      })
+    } catch (e) {
+      // Sans ce catch, un echec laissait la modale ouverte et muette, et un
+      // second clic sur une creation refaisait une facture : l'insert, lui,
+      // avait reussi.
+      console.error('[facture:enregistrer]', e)
+      setErreur(e?.message || "L'enregistrement a échoué. Rien n'a été modifié.")
     } finally {
       setSaving(false)
     }
@@ -832,7 +907,7 @@ function FactureModal({
       style={{ background: 'rgba(0,0,0,.6)' }}
     >
       <div
-        className="w-full max-w-lg rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-3xl rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
         style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
       >
         {/* Header */}
@@ -888,7 +963,7 @@ function FactureModal({
               }}
             >
               {/* Option « Hors lot » — facture sans contrat signé (acompte initial, à-valoir, ...) */}
-              <option value="">— Hors lot —</option>
+              <option value="">Hors lot</option>
               {/* Lots actifs */}
               {activeLots.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -1252,6 +1327,33 @@ function FactureModal({
             )}
           </div>
 
+          <LignesFacture
+            lignes={lignes}
+            onChange={setLignes}
+            facture={{ type: form.type, montant_ht: montantHT, tva_pct: Number(form.tva_pct) || 20 }}
+            devisData={devisData}
+            synthese={refSynth}
+            // refDevisClient retombe toujours sur une reference calculee :
+            // sans ce garde-fou, un acompte sur un lot sans devis annoncait
+            // au client « Sur devis DE2612XXX-V01 », qui n'existe pas.
+            refDevis={refDevis ? refDevisClient(selectedLot, refDevis, project) : ''}
+            pct={Number(pct) || 0}
+          />
+
+          <CopieQonto
+            lignes={lignes}
+            ecart={ecart}
+            reference={form.type === 'globale' ? 'le devis' : 'la facture'}
+            entete={{
+              objet: form.objet || '',
+              delai_paiement: form.delai_paiement,
+              // Meme calcul qu'a l'enregistrement : l'echeance saisie, sinon
+              // celle qu'on deduit de la date d'envoi et du delai.
+              date_echeance:
+                form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || '',
+            }}
+          />
+
           <label className="block">
             <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
               Notes internes
@@ -1284,9 +1386,31 @@ function FactureModal({
           >
             Annuler
           </button>
+          {erreur && (
+            <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
+              {erreur}
+            </p>
+          )}
+          {!erreur && emissionRefusee && (
+            <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
+              Les lignes ne tombent pas juste : cette facture ne peut pas passer en
+              « {form.statut === 'reglee' ? 'Réglée' : 'Émise'} ».
+            </p>
+          )}
+          {!erreur && !emissionRefusee && plan.depasse && (
+            <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
+              Les factures de ce lot totaliseraient {plan.pctTotal} % du devis.
+              {!bloque && ' Celle-ci n\u2019y change rien.'}
+            </p>
+          )}
+          {!erreur && !emissionRefusee && !plan.depasse && devisHT > 0 && (
+            <p className="text-xs mr-auto" style={{ color: 'var(--txt-3)' }}>
+              Reste à répartir sur ce lot : {plan.pctReste} %
+            </p>
+          )}
           <button
             onClick={handleSave}
-            disabled={saving || !form.montant_ht}
+            disabled={saving || !form.montant_ht || bloque || emissionRefusee}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-50"
             style={{ background: 'var(--blue-solid)' }}
           >
@@ -1390,7 +1514,8 @@ function LotFacturationGauge({ lot, lots, totalDevisHT, totalFactureHT, totalFac
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 export default function FacturesTab() {
-  const { projectId, lots, refDevisByLot, refSynthByLot } = useProjet()
+  const { project, projectId, lots, refDevisByLot, refSynthByLot, devisLinesByDevis, devisCatsByDevis } =
+    useProjet()
   // BUDGET-PERM (2026-04-20) — gating granulaire : l'onglet Factures est rattaché
   // à l'outil 'budget' (avec Budget réel + Dashboard). `canRead` ouvre la page,
   // `canEdit` conditionne création/édition/suppression/changement de statut.
@@ -1406,6 +1531,8 @@ export default function FacturesTab() {
   const [modal, setModal] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
+  // Refus de changement de statut depuis la pastille de la liste : { id, message }.
+  const [blocageStatut, setBlocageStatut] = useState(null)
   const [statutFilter, setStatutFilter] = useState(null)
   // Scope unifié (identique au Dashboard / Budget Réel) :
   //   '__all__' = Agrégé (tous lots + orphelins)
@@ -1541,24 +1668,68 @@ export default function FacturesTab() {
   const gridCols = showLotCol ? GRID_MULTI : GRID_SINGLE
 
   // ── Handlers ──────────────────────────────────────────────────────────────
-  async function handleSave(payload, id) {
+  async function handleSave(payload, id, lignes, signalerCreation) {
+    let factureId = id
     if (id) {
-      await supabase.from('factures').update(payload).eq('id', id)
+      const { error } = await supabase.from('factures').update(payload).eq('id', id)
+      // Sans ce controle, un update refuse laissait quand meme remplacer les
+      // lignes : la facture gardait ses anciens montants, pas ses lignes.
+      if (error) throw error
     } else {
-      await supabase.from('factures').insert(payload)
+      // On recupere l'id : les lignes s'y rattachent, et une facture creee
+      // sans ses lignes serait a reprendre a la main.
+      const { data, error } = await supabase.from('factures').insert(payload).select('id').single()
+      if (error) throw error
+      factureId = data?.id
+      // Annonce l'id AVANT d'ecrire les lignes : si cette ecriture echoue, la
+      // facture existe deja et la modale doit le savoir.
+      if (factureId) signalerCreation?.(factureId)
     }
+    // `lignes` vaut null quand la modale ne les a pas lues : il n'y a alors
+    // rien a ecrire, et surtout rien a effacer.
+    if (factureId && lignes) await remplacerLignes(factureId, lignes)
     setModal(false)
     setEditing(null)
     load()
   }
 
   async function handleChangeStatut(id, statut) {
+    // La pastille de la liste change le statut sans passer par la modale :
+    // sans ce controle, elle offrait le contournement exact du garde-fou que
+    // la modale pose. Les lignes ne sont pas en memoire ici, on va les lire.
+    if (statut === 'emise' || statut === 'reglee') {
+      const f = factures.find((x) => x.id === id)
+      const refus = await verifierLignes(f, statut)
+      if (refus) {
+        setBlocageStatut({ id, message: refus })
+        return
+      }
+    }
+    setBlocageStatut(null)
     const extra = statut === 'reglee' ? { date_reglement: today() } : {}
-    await supabase
+    const { error } = await supabase
       .from('factures')
       .update({ statut, ...extra })
       .eq('id', id)
+    if (error) {
+      setBlocageStatut({ id, message: error.message })
+      return
+    }
     setFactures((prev) => prev.map((f) => (f.id === id ? { ...f, statut, ...extra } : f)))
+  }
+
+  /** Rend un message si les lignes de la facture interdisent ce statut. */
+  async function verifierLignes(facture, statut) {
+    if (!facture) return ''
+    const lignes = await chargerLignes(facture.id).catch(() => null)
+    if (lignes === null) return "Les lignes n'ont pas pu être lues."
+    const synthese = facture.lot_id ? refSynthByLot[facture.lot_id] : null
+    const base = baseEgalite(facture, synthese)
+    if (!emissionBloquee(statut, lignes, base)) return ''
+    const ecart = ecartLignes(lignes, base)
+    return `Les lignes totalisent ${fmtEur(Math.abs(ecart))} de ${
+      ecart < 0 ? 'moins' : 'plus'
+    } que ${facture.type === 'globale' ? 'le devis' : 'la facture'}.`
   }
 
   async function handleDelete(id) {
@@ -1740,7 +1911,7 @@ export default function FacturesTab() {
           value={
             nbRetard > 0
               ? fmtEur(facturesEnRetard.reduce((s, f) => s + Number(f.montant_ttc || 0), 0))
-              : '—'
+              : ''
           }
           icon={nbRetard > 0 ? AlertTriangle : TrendingUp}
           color={
@@ -1857,6 +2028,24 @@ export default function FacturesTab() {
           <span />
         </div>
 
+        {blocageStatut && (
+          <div
+            className="mx-4 mt-3 rounded-lg px-3 py-2 text-xs flex items-start gap-2"
+            style={{ background: 'var(--red-bg)', color: 'var(--red)' }}
+          >
+            <span className="flex-1">
+              Statut inchangé. {blocageStatut.message} Ouvre la facture pour corriger ses lignes.
+            </span>
+            <button
+              type="button"
+              onClick={() => setBlocageStatut(null)}
+              className="shrink-0 underline"
+              style={{ color: 'var(--red)' }}
+            >
+              Fermer
+            </button>
+          </div>
+        )}
         {loading ? (
           <div
             className="flex items-center justify-center py-16 gap-2"
@@ -2036,6 +2225,10 @@ export default function FacturesTab() {
         activeLots={activeLots}
         refDevisByLot={refDevisByLot}
         refSynthByLot={refSynthByLot}
+        project={project}
+        factures={factures}
+        devisLinesByDevis={devisLinesByDevis}
+        devisCatsByDevis={devisCatsByDevis}
       />
     </div>
   )
