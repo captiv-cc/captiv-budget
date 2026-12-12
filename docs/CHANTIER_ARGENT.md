@@ -7,7 +7,7 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : étapes 1 et 2 livrées le 11/12/2026, étapes 3 à 6 non commencées.**
+**État : étapes 1 à 3 livrées le 11/12/2026, étapes 4 à 6 non commencées.**
 
 **Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
 budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
@@ -23,8 +23,35 @@ ligne au format Qonto. La migration `20261212100000_facture_lignes.sql` est
 passée en production. La PR est ouverte, basée sur celle de l'étape 1, donc à
 fusionner après elle.
 
-Reste non poussée : `20261211210000_fusion_fournisseur_cinecom.sql`, testée en
-local seulement, qui relève de l'étape 4.
+**Étape 3.** Une facture peut exister sans projet : elle porte son `org_id` et
+son `client_id`, et seuls les administrateurs la voient. C'était la décision de
+Hugo : une facture hors projet n'est rattachée à aucune équipe, donc aucune
+équipe n'a de raison de la voir, ni chargé de production, ni coordinateur. La
+migration `20261212110000_factures_hors_projet.sql` est passée en production.
+La page Compta a été réparée au passage : elle n'affichait qu'une facture sur
+cinq et annonçait 0 € en attente sur 2 400 € dus, parce qu'elle filtrait sur un
+vocabulaire de statuts que la base n'emploie pas.
+
+Deux choses à savoir avant de reprendre :
+
+- **`factures.org_id` porte un `DEFAULT get_user_org_id()`.** Il n'était pas
+  prévu, mais `NOT NULL` sans lui cassait toute création de facture :
+  `FacturesTab.jsx` insère un payload qui n'a jamais porté cette colonne. Le
+  défaut est la bonne valeur par construction, la RLS n'autorisant un compte à
+  créer une facture que dans sa propre organisation.
+- **`emissionBloquee` a changé de comportement pour l'onglet Factures déjà
+  livré.** L'étape 3 a repris `baseEgalite` pour qu'une globale sans devis de
+  référence se mesure à son propre montant. Conséquence : le contrôle d'écart
+  devient calculable là où il ne l'était pas. Il ne bloque plus que les
+  CHANGEMENTS de statut, sans quoi une facture déjà émise aux lignes fausses
+  devenait entièrement inmodifiable.
+
+Reste non poussées : `20261211210000_fusion_fournisseur_cinecom.sql`, qui
+relève de l'étape 4, et `20261212140000_factures_org_id_verrouille.sql`, qui
+ferme un défaut trouvé par la relecture de l'étape 3 (l'`org_id` d'une facture
+de projet était réinscriptible vers une autre organisation : pas une fuite, la
+lecture repassant par la branche projet, mais la colonne pouvait mentir).
+Toutes deux testées en local seulement.
 
 ### Ce qui est déjà là et qu'on garde
 
@@ -46,7 +73,7 @@ Dans l'ordre, chaque étape rendant la suivante possible :
 
 1. ~~Numérotation des lots, figeage du budget à l'acceptation.~~ **Fait.**
 2. ~~Lignes de facture et préparation Qonto.~~ **Fait.**
-3. Factures hors projet, avec leur migration de sécurité.
+3. ~~Factures hors projet, avec leur migration de sécurité.~~ **Fait.**
 4. Budget réel refait : nature du tiers, deux vues, densité.
 5. Attribution des coûts aux factures client.
 6. Page Compta globale.

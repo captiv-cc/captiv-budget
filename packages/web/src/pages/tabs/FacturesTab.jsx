@@ -19,8 +19,22 @@ import { fmtEur } from '../../lib/cotisations'
 import LotScopeSelector from '../../components/LotScopeSelector'
 import LignesFacture from '../../features/factures/LignesFacture'
 import CopieQonto from '../../features/factures/CopieQonto'
+import ChampsFacture from '../../features/factures/ChampsFacture'
 import { chargerLignes, remplacerLignes } from '../../features/factures/lignesFactureData'
-import { ecartLignes, baseEgalite, emissionBloquee } from '../../lib/factureLignes'
+import { ecartLignes, baseEgalite, libelleBase, emissionBloquee } from '../../lib/factureLignes'
+import { montantFactureValide } from '../../features/factures/clientNouveau'
+import {
+  TYPES,
+  STATUTS,
+  TYPE_COLORS,
+  statutMeta,
+  typeMeta,
+  fmtDate,
+  dateEcheance,
+  today,
+  isLate,
+  sortKey,
+} from '../../lib/factureStatuts'
 import {
   pctFacture,
   resteARepartir,
@@ -35,15 +49,12 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  Send,
-  CalendarClock,
   Pencil,
   Trash2,
   X,
   Euro,
   TrendingUp,
   AlertCircle,
-  Ban,
   ExternalLink,
   ChevronDown,
   ChevronRight,
@@ -51,52 +62,6 @@ import {
 } from 'lucide-react'
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
-const TYPES = [
-  { key: 'acompte', label: 'Acompte initial', color: 'blue' },
-  { key: 'acompte_intermediaire', label: 'Acompte intermédiaire', color: 'blue' },
-  { key: 'solde', label: 'Solde final', color: 'green' },
-  { key: 'globale', label: 'Facture globale', color: 'purple' },
-]
-
-// 4 statuts : planifiee → emise → reglee | annulee
-// "en_retard" est DÉRIVÉ (date_echeance < today && statut === 'emise'), non stocké
-const STATUTS = [
-  {
-    key: 'planifiee',
-    label: 'Planifiée',
-    icon: CalendarClock,
-    color: 'var(--txt-3)',
-    bg: 'var(--bg-elev)',
-  },
-  {
-    key: 'emise',
-    label: 'Émise',
-    icon: Send,
-    color: 'var(--blue)',
-    bg: 'var(--blue-bg)',
-  },
-  {
-    key: 'reglee',
-    label: 'Réglée',
-    icon: CheckCircle2,
-    color: 'var(--green)',
-    bg: 'var(--green-bg)',
-  },
-  {
-    key: 'annulee',
-    label: 'Annulée',
-    icon: Ban,
-    color: 'var(--txt-3)',
-    bg: 'var(--bg-elev)',
-  },
-]
-
-const TYPE_COLORS = {
-  blue:   { bg: 'var(--blue-bg)',   txt: 'var(--blue)' },
-  green:  { bg: 'var(--green-bg)',  txt: 'var(--green)' },
-  purple: { bg: 'var(--purple-bg)', txt: 'var(--purple)' },
-}
-
 // Palette déterministe par lot (indexé par l'ordre d'apparition dans lots[])
 const LOT_PALETTE = [
   '#3b82f6', // blue
@@ -113,52 +78,6 @@ function lotColor(lot, lots) {
   if (!lot) return 'var(--txt-3)'
   const idx = lots.findIndex((l) => l.id === lot.id)
   return LOT_PALETTE[((idx >= 0 ? idx : 0) + LOT_PALETTE.length) % LOT_PALETTE.length]
-}
-
-function statutMeta(key) {
-  return STATUTS.find((s) => s.key === key) || STATUTS[0]
-}
-
-function typeMeta(key) {
-  return TYPES.find((t) => t.key === key) || TYPES[0]
-}
-
-// Formater une date ISO en DD/MM/YYYY
-function fmtDate(d) {
-  if (!d) return ''
-  const [y, m, day] = d.split('-')
-  return `${day}/${m}/${y}`
-}
-
-// Calculer la date d'échéance
-function dateEcheance(dateEnvoi, delai) {
-  if (!dateEnvoi || !delai) return null
-  const d = new Date(dateEnvoi)
-  d.setDate(d.getDate() + Number(delai))
-  return d.toISOString().split('T')[0]
-}
-
-// Aujourd'hui en YYYY-MM-DD
-const today = () => new Date().toISOString().split('T')[0]
-
-// Retourne true si la facture a une échéance dépassée (planifiée ou émise).
-function isLate(facture) {
-  if (facture.statut === 'reglee' || facture.statut === 'annulee') return false
-  const ech = facture.date_echeance || dateEcheance(facture.date_envoi, facture.delai_paiement)
-  if (!ech) return false
-  return new Date(ech) < new Date(today())
-}
-
-// Clé de tri : 0=retard, 1=urgent(<7j), 2=émise normale, 3=planifiée, 9=réglée/annulée
-function sortKey(facture) {
-  if (facture.statut === 'reglee' || facture.statut === 'annulee') return 9
-  if (isLate(facture)) return 0
-  const ech = facture.date_echeance || dateEcheance(facture.date_envoi, facture.delai_paiement)
-  if (facture.statut === 'planifiee') return 3
-  if (!ech) return 2
-  const diff = (new Date(ech) - new Date(today())) / (1000 * 60 * 60 * 24)
-  if (diff <= 7) return 1
-  return 2
 }
 
 // ─── KPI Card ────────────────────────────────────────────────────────────────
@@ -201,7 +120,7 @@ function FilterChip({ label, count, active, onClick, color }) {
       onClick={onClick}
       className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all"
       style={{
-        background: active ? (color || 'var(--blue-solid)') : 'var(--bg-surf)',
+        background: active ? color || 'var(--blue-solid)' : 'var(--bg-surf)',
         color: active ? 'white' : color || 'var(--txt-2)',
         border: active ? '1px solid transparent' : '1px solid var(--brd-sub)',
       }}
@@ -247,10 +166,7 @@ function LotChip({ lot, lots, compact = false }) {
       style={{ background: `${color}1f`, color }}
       title={`Lot : ${lot.title}`}
     >
-      <span
-        className="w-1.5 h-1.5 rounded-full shrink-0"
-        style={{ background: color }}
-      />
+      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: color }} />
       {compact ? lot.title.slice(0, 12) : lot.title}
     </span>
   )
@@ -621,9 +537,11 @@ function FactureLine({
                   color: joursRestants <= 7 ? 'var(--amber)' : 'var(--txt-3)',
                 }}
               >
-                ({joursRestants === 0
-                  ? "auj."
-                  : `J${joursRestants > 0 ? '-' : '+'}${Math.abs(joursRestants)}`})
+                (
+                {joursRestants === 0
+                  ? 'auj.'
+                  : `J${joursRestants > 0 ? '-' : '+'}${Math.abs(joursRestants)}`}
+                )
               </span>
             )}
           </div>
@@ -737,7 +655,13 @@ function FactureModal({
     setSelectedLotId(defaultLot)
 
     if (facture) {
-      setForm({ ...emptyForm, ...facture })
+      // Les null de la base deviennent des chaines vides : sans ça, un champ
+      // controle recevait value={null}, que React refuse (« value prop on
+      // input should not be null »), puis repassait non controle a la saisie.
+      const sansNull = Object.fromEntries(
+        Object.entries(facture).map(([k, v]) => [k, v === null ? '' : v]),
+      )
+      setForm({ ...emptyForm, ...sansNull })
       // Recalcul du % depuis le montant existant (devis de CE lot)
       const dHT = defaultLot ? refSynthByLot[defaultLot]?.totalHTFinal || 0 : 0
       setPct(dHT > 0 ? pctFacture(facture, dHT) : acomptePctDevis)
@@ -754,7 +678,9 @@ function FactureModal({
         })
         .catch((e) => {
           console.error('[chargerLignes]', e)
-          setErreur("Les lignes de cette facture n'ont pas pu être lues. Enregistrer ne les touchera pas.")
+          setErreur(
+            "Les lignes de cette facture n'ont pas pu être lues. Enregistrer ne les touchera pas.",
+          )
         })
     } else {
       const initPct = pctDepart('acompte', acomptePctDevis)
@@ -851,7 +777,9 @@ function FactureModal({
   // Bloquer la copie vers Qonto sans bloquer l'emission laissait le
   // garde-fou a mi-chemin : on pouvait marquer emise une facture dont les
   // lignes se contredisent.
-  const emissionRefusee = emissionBloquee(form.statut, lignes, base)
+  // Le statut qu'avait la facture a l'ouverture : une facture deja emise
+  // n'est pas en train d'etre emise, donc son enregistrement ne se bloque pas.
+  const emissionRefusee = emissionBloquee(form.statut, lignes, base, facture?.statut)
 
   const quickPcts = [
     { label: `${acomptePctDevis}%`, val: acomptePctDevis, hint: 'acompte devis' },
@@ -885,9 +813,14 @@ function FactureModal({
         date_reglement: form.date_reglement || null,
         notes: form.notes || null,
       }
-      await onSave(payload, facture?.id || idCree.current, lignesPretes ? lignes : null, (nouvelId) => {
-        idCree.current = nouvelId
-      })
+      await onSave(
+        payload,
+        facture?.id || idCree.current,
+        lignesPretes ? lignes : null,
+        (nouvelId) => {
+          idCree.current = nouvelId
+        },
+      )
     } catch (e) {
       // Sans ce catch, un echec laissait la modale ouverte et muette, et un
       // second clic sur une creation refaisait une facture : l'insert, lui,
@@ -948,7 +881,10 @@ function FactureModal({
         <div className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
           {/* ── Sélecteur de LOT (toujours visible : permet « Hors lot ») ──── */}
           <label className="block">
-            <span className="text-[11px] font-medium inline-flex items-center gap-1" style={{ color: 'var(--txt-3)' }}>
+            <span
+              className="text-[11px] font-medium inline-flex items-center gap-1"
+              style={{ color: 'var(--txt-3)' }}
+            >
               <Package className="w-3 h-3" />
               Lot
             </span>
@@ -982,395 +918,152 @@ function FactureModal({
             </select>
           </label>
 
-          {/* Type + Numéro */}
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-                Type *
-              </span>
-              <select
-                value={form.type}
-                onChange={(e) => handleTypeChange(e.target.value)}
-                className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{
-                  background: 'var(--bg-elev)',
-                  border: '1px solid var(--brd)',
-                  color: 'var(--txt)',
-                }}
-              >
-                {TYPES.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-                N° Qonto
-              </span>
-              <input
-                type="text"
-                value={form.numero}
-                onChange={(e) => set('numero', e.target.value)}
-                placeholder="À remplir après émission"
-                className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{
-                  background: 'var(--bg-elev)',
-                  border: '1px solid var(--brd)',
-                  color: 'var(--txt)',
-                }}
-              />
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-              Objet
-            </span>
-            <input
-              type="text"
-              value={form.objet}
-              onChange={(e) => set('objet', e.target.value)}
-              placeholder="Ex : Acompte 30% – Production vidéo institutionnelle"
-              className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-              style={{
-                background: 'var(--bg-elev)',
-                border: '1px solid var(--brd)',
-                color: 'var(--txt)',
-              }}
-            />
-          </label>
-
-          <label className="block">
-            <span
-              className="text-[11px] font-medium inline-flex items-center gap-1"
-              style={{ color: 'var(--txt-3)' }}
-            >
-              <ExternalLink className="w-3 h-3" />
-              Lien Qonto
-              <span className="font-normal lowercase">, optionnel</span>
-            </span>
-            <input
-              type="url"
-              value={form.qonto_url}
-              onChange={(e) => set('qonto_url', e.target.value)}
-              placeholder="https://app.qonto.com/…"
-              className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-              style={{
-                background: 'var(--bg-elev)',
-                border: '1px solid var(--brd)',
-                color: 'var(--txt)',
-              }}
-            />
-          </label>
-
-          {/* ── Bloc montant — champs liés % ↔ HT ───────────────────────── */}
-          <div
-            className="rounded-xl p-4 space-y-3"
-            style={{ background: 'var(--bg-elev)', border: '1px solid var(--brd-sub)' }}
-          >
-            <p
-              className="text-[11px] font-bold uppercase tracking-wider"
-              style={{ color: 'var(--txt-3)' }}
-            >
-              Montant
-            </p>
-
-            {devisHT > 0 && (
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs whitespace-nowrap" style={{ color: 'var(--txt-3)' }}>
-                    % du total HT
-                  </span>
-                  <div className="flex gap-1 flex-wrap">
-                    {quickPcts.map((q) => (
-                      <button
-                        key={q.val}
-                        onClick={() => handlePctChange(q.val)}
-                        title={q.hint}
-                        className="px-2 py-0.5 rounded-md text-[11px] font-medium transition-all"
-                        style={
-                          Math.abs(Number(pct) - q.val) < 0.05
-                            ? { background: 'var(--blue-solid)', color: 'white' }
-                            : {
-                                background: 'var(--bg-surf)',
-                                color: 'var(--txt-3)',
-                                border: '1px solid var(--brd-sub)',
-                              }
-                        }
-                      >
-                        {q.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type="number"
-                      value={pct}
-                      onChange={(e) => handlePctChange(e.target.value)}
-                      step="1"
-                      min="0"
-                      max="100"
-                      placeholder="0"
-                      className="w-full rounded-lg pr-8 pl-3 py-2.5 text-sm font-semibold outline-none text-right"
-                      style={{
-                        background: 'var(--bg-surf)',
-                        border: '2px solid var(--blue)',
-                        color: 'var(--blue)',
-                      }}
-                    />
-                    <span
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-bold"
-                      style={{ color: 'var(--blue)' }}
-                    >
-                      %
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1" style={{ color: 'var(--txt-3)' }}>
-                    <span className="text-xs font-mono">↔</span>
-                  </div>
-                  <div className="relative flex-[2]">
-                    <input
-                      type="number"
-                      value={form.montant_ht}
-                      onChange={(e) => handleHTChange(e.target.value)}
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      className="w-full rounded-lg pr-8 pl-3 py-2.5 text-sm font-semibold outline-none"
-                      style={{
-                        background: 'var(--bg-surf)',
-                        border: '1px solid var(--brd)',
-                        color: 'var(--txt)',
-                      }}
-                    />
-                    <span
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium"
-                      style={{ color: 'var(--txt-3)' }}
-                    >
-                      HT
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {devisHT === 0 && (
-              <div className="relative">
-                <input
-                  type="number"
-                  value={form.montant_ht}
-                  onChange={(e) => setForm((f) => ({ ...f, montant_ht: e.target.value }))}
-                  step="0.01"
-                  min="0"
-                  placeholder="0.00"
-                  className="w-full rounded-lg pr-10 pl-3 py-2.5 text-sm font-semibold outline-none"
-                  style={{
-                    background: 'var(--bg-surf)',
-                    border: '1px solid var(--brd)',
-                    color: 'var(--txt)',
-                  }}
-                />
-                <span
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs"
-                  style={{ color: 'var(--txt-3)' }}
-                >
-                  € HT
-                </span>
-              </div>
-            )}
-
-            <div
-              className="flex items-center gap-3 pt-1"
-              style={{ borderTop: '1px solid var(--brd-sub)' }}
-            >
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-xs" style={{ color: 'var(--txt-3)' }}>
-                  TVA
-                </span>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={form.tva_pct}
-                    onChange={(e) => set('tva_pct', e.target.value)}
-                    step="0.5"
-                    min="0"
-                    max="100"
-                    className="w-16 text-right rounded-md px-2 py-1 text-xs outline-none"
-                    style={{
-                      background: 'var(--bg-surf)',
-                      border: '1px solid var(--brd-sub)',
-                      color: 'var(--txt-2)',
-                    }}
-                  />
-                  <span
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px]"
-                    style={{ color: 'var(--txt-3)' }}
-                  >
-                    %
-                  </span>
-                </div>
-              </div>
-              <div
-                className="flex-1 flex items-center justify-between rounded-lg px-3 py-1.5"
-                style={{
-                  background: 'var(--blue-bg)',
-                  border: '1px solid var(--blue-brd)',
-                }}
-              >
-                <span className="text-xs" style={{ color: 'var(--txt-3)' }}>
-                  Total TTC
-                </span>
-                <span className="text-sm font-bold" style={{ color: 'var(--blue)' }}>
-                  {fmtEur(montantTTC)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Dates */}
-          <div className="grid grid-cols-3 gap-3">
-            <label className="block">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-                Date émission
-              </span>
-              <input
-                type="date"
-                value={form.date_emission}
-                onChange={(e) => set('date_emission', e.target.value)}
-                className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{
-                  background: 'var(--bg-elev)',
-                  border: '1px solid var(--brd)',
-                  color: 'var(--txt)',
-                }}
-              />
-            </label>
-            <label className="block">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-                Date envoi
-              </span>
-              <input
-                type="date"
-                value={form.date_envoi}
-                onChange={(e) => set('date_envoi', e.target.value)}
-                className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{
-                  background: 'var(--bg-elev)',
-                  border: '1px solid var(--brd)',
-                  color: 'var(--txt)',
-                }}
-              />
-            </label>
-            <label className="block">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-                Délai paiement (j)
-              </span>
-              <input
-                type="number"
-                value={form.delai_paiement}
-                onChange={(e) => set('delai_paiement', e.target.value)}
-                min="0"
-                className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{
-                  background: 'var(--bg-elev)',
-                  border: '1px solid var(--brd)',
-                  color: 'var(--txt)',
-                }}
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-                Statut
-              </span>
-              <select
-                value={form.statut}
-                onChange={(e) => set('statut', e.target.value)}
-                className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{
-                  background: 'var(--bg-elev)',
-                  border: '1px solid var(--brd)',
-                  color: 'var(--txt)',
-                }}
-              >
-                {STATUTS.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {form.statut === 'reglee' && (
+          <ChampsFacture
+            form={form}
+            onChange={set}
+            montantTTC={montantTTC}
+            champType={
               <label className="block">
                 <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-                  Date règlement
+                  Type *
                 </span>
-                <input
-                  type="date"
-                  value={form.date_reglement}
-                  onChange={(e) => set('date_reglement', e.target.value)}
+                <select
+                  value={form.type}
+                  onChange={(e) => handleTypeChange(e.target.value)}
                   className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none"
                   style={{
                     background: 'var(--bg-elev)',
                     border: '1px solid var(--brd)',
                     color: 'var(--txt)',
                   }}
-                />
+                >
+                  {TYPES.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
               </label>
-            )}
-          </div>
+            }
+            blocPourcentage={
+              devisHT > 0 ? (
+                <>
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-xs whitespace-nowrap" style={{ color: 'var(--txt-3)' }}>
+                        % du total HT
+                      </span>
+                      <div className="flex gap-1 flex-wrap">
+                        {quickPcts.map((q) => (
+                          <button
+                            key={q.val}
+                            onClick={() => handlePctChange(q.val)}
+                            title={q.hint}
+                            className="px-2 py-0.5 rounded-md text-[11px] font-medium transition-all"
+                            style={
+                              Math.abs(Number(pct) - q.val) < 0.05
+                                ? { background: 'var(--blue-solid)', color: 'white' }
+                                : {
+                                    background: 'var(--bg-surf)',
+                                    color: 'var(--txt-3)',
+                                    border: '1px solid var(--brd-sub)',
+                                  }
+                            }
+                          >
+                            {q.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-          <LignesFacture
-            lignes={lignes}
-            onChange={setLignes}
-            facture={{ type: form.type, montant_ht: montantHT, tva_pct: Number(form.tva_pct) || 20 }}
-            devisData={devisData}
-            synthese={refSynth}
-            // refDevisClient retombe toujours sur une reference calculee :
-            // sans ce garde-fou, un acompte sur un lot sans devis annoncait
-            // au client « Sur devis DE2612XXX-V01 », qui n'existe pas.
-            refDevis={refDevis ? refDevisClient(selectedLot, refDevis, project) : ''}
-            pct={Number(pct) || 0}
-          />
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <input
+                          type="number"
+                          value={pct}
+                          onChange={(e) => handlePctChange(e.target.value)}
+                          step="1"
+                          min="0"
+                          max="100"
+                          placeholder="0"
+                          className="w-full rounded-lg pr-8 pl-3 py-2.5 text-sm font-semibold outline-none text-right"
+                          style={{
+                            background: 'var(--bg-surf)',
+                            border: '2px solid var(--blue)',
+                            color: 'var(--blue)',
+                          }}
+                        />
+                        <span
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm font-bold"
+                          style={{ color: 'var(--blue)' }}
+                        >
+                          %
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1" style={{ color: 'var(--txt-3)' }}>
+                        <span className="text-xs font-mono">↔</span>
+                      </div>
+                      <div className="relative flex-[2]">
+                        <input
+                          type="number"
+                          value={form.montant_ht}
+                          onChange={(e) => handleHTChange(e.target.value)}
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          className="w-full rounded-lg pr-8 pl-3 py-2.5 text-sm font-semibold outline-none"
+                          style={{
+                            background: 'var(--bg-surf)',
+                            border: '1px solid var(--brd)',
+                            color: 'var(--txt)',
+                          }}
+                        />
+                        <span
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium"
+                          style={{ color: 'var(--txt-3)' }}
+                        >
+                          HT
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : null
+            }
+          >
+            <LignesFacture
+              lignes={lignes}
+              onChange={setLignes}
+              facture={{
+                type: form.type,
+                montant_ht: montantHT,
+                tva_pct: Number(form.tva_pct) || 20,
+              }}
+              devisData={devisData}
+              synthese={refSynth}
+              // refDevisClient retombe toujours sur une reference calculee :
+              // sans ce garde-fou, un acompte sur un lot sans devis annoncait
+              // au client « Sur devis DE2612XXX-V01 », qui n'existe pas.
+              refDevis={refDevis ? refDevisClient(selectedLot, refDevis, project) : ''}
+              pct={Number(pct) || 0}
+            />
 
-          <CopieQonto
-            lignes={lignes}
-            ecart={ecart}
-            reference={form.type === 'globale' ? 'le devis' : 'la facture'}
-            entete={{
-              objet: form.objet || '',
-              delai_paiement: form.delai_paiement,
-              // Meme calcul qu'a l'enregistrement : l'echeance saisie, sinon
-              // celle qu'on deduit de la date d'envoi et du delai.
-              date_echeance:
-                form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || '',
-            }}
-          />
-
-          <label className="block">
-            <span className="text-[11px] font-medium" style={{ color: 'var(--txt-3)' }}>
-              Notes internes
-            </span>
-            <textarea
-              value={form.notes}
-              onChange={(e) => set('notes', e.target.value)}
-              rows={2}
-              placeholder="Commentaire, condition particulière…"
-              className="mt-1 w-full rounded-lg px-3 py-2 text-sm outline-none resize-none"
-              style={{
-                background: 'var(--bg-elev)',
-                border: '1px solid var(--brd)',
-                color: 'var(--txt)',
+            <CopieQonto
+              lignes={lignes}
+              ecart={ecart}
+              reference={
+                libelleBase({ type: form.type }, refSynth) === 'au devis' ? 'le devis' : 'la facture'
+              }
+              entete={{
+                objet: form.objet || '',
+                delai_paiement: form.delai_paiement,
+                // Meme calcul qu'a l'enregistrement : l'echeance saisie, sinon
+                // celle qu'on deduit de la date d'envoi et du delai.
+                date_echeance:
+                  form.date_echeance || dateEcheance(form.date_envoi, form.delai_paiement) || '',
               }}
             />
-          </label>
+          </ChampsFacture>
         </div>
 
         <div
@@ -1393,8 +1086,8 @@ function FactureModal({
           )}
           {!erreur && emissionRefusee && (
             <p className="text-xs mr-auto" style={{ color: 'var(--red)' }}>
-              Les lignes ne tombent pas juste : cette facture ne peut pas passer en
-              « {form.statut === 'reglee' ? 'Réglée' : 'Émise'} ».
+              Les lignes ne tombent pas juste : cette facture ne peut pas passer en «{' '}
+              {form.statut === 'reglee' ? 'Réglée' : 'Émise'} ».
             </p>
           )}
           {!erreur && !emissionRefusee && plan.depasse && (
@@ -1410,7 +1103,7 @@ function FactureModal({
           )}
           <button
             onClick={handleSave}
-            disabled={saving || !form.montant_ht || bloque || emissionRefusee}
+            disabled={saving || !montantFactureValide(form.montant_ht) || bloque || emissionRefusee}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-50"
             style={{ background: 'var(--blue-solid)' }}
           >
@@ -1423,7 +1116,14 @@ function FactureModal({
 }
 
 // ─── Mini-jauge "reste à facturer" par lot ──────────────────────────────────
-function LotFacturationGauge({ lot, lots, totalDevisHT, totalFactureHT, totalFactureTTC, totalRegle }) {
+function LotFacturationGauge({
+  lot,
+  lots,
+  totalDevisHT,
+  totalFactureHT,
+  totalFactureTTC,
+  totalRegle,
+}) {
   const reste = totalDevisHT - totalFactureHT
   const pctFacture = totalDevisHT > 0 ? totalFactureHT / totalDevisHT : 0
   const pctEncaisse = totalFactureTTC > 0 ? totalRegle / totalFactureTTC : 0
@@ -1474,8 +1174,7 @@ function LotFacturationGauge({ lot, lots, totalDevisHT, totalFactureHT, totalFac
           <span
             className="font-bold"
             style={{
-              color:
-                reste > 0.01 ? 'var(--amber)' : reste < -0.01 ? 'var(--red)' : 'var(--green)',
+              color: reste > 0.01 ? 'var(--amber)' : reste < -0.01 ? 'var(--red)' : 'var(--green)',
             }}
           >
             Reste : {fmtEur(reste)}
@@ -1514,8 +1213,15 @@ function LotFacturationGauge({ lot, lots, totalDevisHT, totalFactureHT, totalFac
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 export default function FacturesTab() {
-  const { project, projectId, lots, refDevisByLot, refSynthByLot, devisLinesByDevis, devisCatsByDevis } =
-    useProjet()
+  const {
+    project,
+    projectId,
+    lots,
+    refDevisByLot,
+    refSynthByLot,
+    devisLinesByDevis,
+    devisCatsByDevis,
+  } = useProjet()
   // BUDGET-PERM (2026-04-20) — gating granulaire : l'onglet Factures est rattaché
   // à l'outil 'budget' (avec Budget réel + Dashboard). `canRead` ouvre la page,
   // `canEdit` conditionne création/édition/suppression/changement de statut.
@@ -1725,11 +1431,11 @@ export default function FacturesTab() {
     if (lignes === null) return "Les lignes n'ont pas pu être lues."
     const synthese = facture.lot_id ? refSynthByLot[facture.lot_id] : null
     const base = baseEgalite(facture, synthese)
-    if (!emissionBloquee(statut, lignes, base)) return ''
+    if (!emissionBloquee(statut, lignes, base, facture.statut)) return ''
     const ecart = ecartLignes(lignes, base)
     return `Les lignes totalisent ${fmtEur(Math.abs(ecart))} de ${
       ecart < 0 ? 'moins' : 'plus'
-    } que ${facture.type === 'globale' ? 'le devis' : 'la facture'}.`
+    } que ${libelleBase(facture, synthese) === 'au devis' ? 'le devis' : 'la facture'}.`
   }
 
   async function handleDelete(id) {
@@ -1806,7 +1512,7 @@ export default function FacturesTab() {
             style={{ background: 'var(--blue-solid)' }}
             title={
               activeLots.length === 0
-                ? 'Créez d\'abord un lot dans l\'onglet Devis'
+                ? "Créez d'abord un lot dans l'onglet Devis"
                 : 'Nouvelle facture'
             }
           >
@@ -1818,37 +1524,61 @@ export default function FacturesTab() {
 
       {/* ── Body : padding latéral cohérent avec MaterielTab/LivrablesTab ── */}
       <div className="p-4 sm:p-6 space-y-5 flex-1">
-
-      {/* ── Notice lecture seule ──────────────────────────────────────────── */}
-      {!canEdit && (
-        <div
-          className="rounded-lg px-3 py-2 text-xs flex items-center gap-2"
-          style={{
-            background: 'var(--bg-elev)',
-            color: 'var(--txt-3)',
-            border: '1px solid var(--brd-sub)',
-          }}
-        >
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            Vous avez accès en lecture seule, demandez un accès édition pour saisir des factures.
-          </span>
-        </div>
-      )}
-
-      {/* ── Sélecteur de scope unifié (en tête, comme Dashboard / Budget Réel) ── */}
-      {isMultiLot && factures.length > 0 && (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <LotScopeSelector
-            lotsWithRef={activeLots}
-            scope={kpiScope === 'orphans' ? '__all__' : kpiScope}
-            onChange={setKpiScope}
-            lotColor={(lotId, ordered) => {
-              const lot = ordered.find((l) => l.id === lotId)
-              return lot ? lotColor(lot, lots) : 'var(--txt-3)'
+        {/* ── Notice lecture seule ──────────────────────────────────────────── */}
+        {!canEdit && (
+          <div
+            className="rounded-lg px-3 py-2 text-xs flex items-center gap-2"
+            style={{
+              background: 'var(--bg-elev)',
+              color: 'var(--txt-3)',
+              border: '1px solid var(--brd-sub)',
             }}
-          />
-          {hasOrphans && (
+          >
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Vous avez accès en lecture seule, demandez un accès édition pour saisir des factures.
+            </span>
+          </div>
+        )}
+
+        {/* ── Sélecteur de scope unifié (en tête, comme Dashboard / Budget Réel) ── */}
+        {isMultiLot && factures.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <LotScopeSelector
+              lotsWithRef={activeLots}
+              scope={kpiScope === 'orphans' ? '__all__' : kpiScope}
+              onChange={setKpiScope}
+              lotColor={(lotId, ordered) => {
+                const lot = ordered.find((l) => l.id === lotId)
+                return lot ? lotColor(lot, lots) : 'var(--txt-3)'
+              }}
+            />
+            {hasOrphans && (
+              <FilterChip
+                label="Hors lot"
+                count={countByLot.none}
+                active={kpiScope === 'orphans'}
+                onClick={() => setKpiScope(kpiScope === 'orphans' ? '__all__' : 'orphans')}
+                color="var(--txt-3)"
+              />
+            )}
+          </div>
+        )}
+        {/* Mono-lot : si des orphelins existent, on laisse un chip isolé */}
+        {!isMultiLot && hasOrphans && factures.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span
+              className="text-[10px] font-bold uppercase tracking-wider mr-1"
+              style={{ color: 'var(--txt-3)' }}
+            >
+              Lot
+            </span>
+            <FilterChip
+              label="Tous"
+              count={factures.length}
+              active={kpiScope === '__all__'}
+              onClick={() => setKpiScope('__all__')}
+            />
             <FilterChip
               label="Hors lot"
               count={countByLot.none}
@@ -1856,324 +1586,299 @@ export default function FacturesTab() {
               onClick={() => setKpiScope(kpiScope === 'orphans' ? '__all__' : 'orphans')}
               color="var(--txt-3)"
             />
-          )}
-        </div>
-      )}
-      {/* Mono-lot : si des orphelins existent, on laisse un chip isolé */}
-      {!isMultiLot && hasOrphans && factures.length > 0 && (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span
-            className="text-[10px] font-bold uppercase tracking-wider mr-1"
-            style={{ color: 'var(--txt-3)' }}
-          >
-            Lot
-          </span>
-          <FilterChip
-            label="Tous"
-            count={factures.length}
-            active={kpiScope === '__all__'}
-            onClick={() => setKpiScope('__all__')}
-          />
-          <FilterChip
-            label="Hors lot"
-            count={countByLot.none}
-            active={kpiScope === 'orphans'}
-            onClick={() => setKpiScope(kpiScope === 'orphans' ? '__all__' : 'orphans')}
-            color="var(--txt-3)"
-          />
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* ── KPIs ───────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard
-          label="Total facturé HT"
-          value={fmtEur(totalFactureHT)}
-          sub={`${fmtEur(totalFactureTTC)} TTC`}
-          icon={Euro}
-          color={{ bg: 'var(--blue-bg)', txt: 'var(--blue)' }}
-        />
-        <KpiCard
-          label="Encaissé"
-          value={fmtEur(totalRegle)}
-          sub={`${(pctEncaisse * 100).toFixed(0)} % du total`}
-          icon={CheckCircle2}
-          color={{ bg: 'var(--green-bg)', txt: 'var(--green)' }}
-        />
-        <KpiCard
-          label="En attente"
-          value={fmtEur(totalEnAttente)}
-          icon={Clock}
-          color={{ bg: 'var(--amber-bg)', txt: 'var(--amber)' }}
-        />
-        <KpiCard
-          label={nbRetard > 0 ? `${nbRetard} en retard` : 'Aucun retard'}
-          value={
-            nbRetard > 0
-              ? fmtEur(facturesEnRetard.reduce((s, f) => s + Number(f.montant_ttc || 0), 0))
-              : ''
-          }
-          icon={nbRetard > 0 ? AlertTriangle : TrendingUp}
-          color={
-            nbRetard > 0
-              ? { bg: 'var(--red-bg)', txt: 'var(--red)' }
-              : { bg: 'var(--green-bg)', txt: 'var(--green)' }
-          }
-        />
-      </div>
-
-      {/* ── Jauges "reste à facturer" : filtrées selon le scope ─────────────── */}
-      {activeLots.length > 0 && kpiScope !== 'orphans' && (
-        <div className="space-y-3">
-          {(kpiScope === '__all__'
-            ? activeLots
-            : activeLots.filter((l) => l.id === kpiScope)
-          ).map((lot) => {
-            const s = statsByLot[lot.id] || {
-              totalDevisHT: 0,
-              totalFactureHT: 0,
-              totalFactureTTC: 0,
-              totalRegle: 0,
+        {/* ── KPIs ───────────────────────────────────────────────────────────── */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <KpiCard
+            label="Total facturé HT"
+            value={fmtEur(totalFactureHT)}
+            sub={`${fmtEur(totalFactureTTC)} TTC`}
+            icon={Euro}
+            color={{ bg: 'var(--blue-bg)', txt: 'var(--blue)' }}
+          />
+          <KpiCard
+            label="Encaissé"
+            value={fmtEur(totalRegle)}
+            sub={`${(pctEncaisse * 100).toFixed(0)} % du total`}
+            icon={CheckCircle2}
+            color={{ bg: 'var(--green-bg)', txt: 'var(--green)' }}
+          />
+          <KpiCard
+            label="En attente"
+            value={fmtEur(totalEnAttente)}
+            icon={Clock}
+            color={{ bg: 'var(--amber-bg)', txt: 'var(--amber)' }}
+          />
+          <KpiCard
+            label={nbRetard > 0 ? `${nbRetard} en retard` : 'Aucun retard'}
+            value={
+              nbRetard > 0
+                ? fmtEur(facturesEnRetard.reduce((s, f) => s + Number(f.montant_ttc || 0), 0))
+                : ''
             }
-            // Si ce lot n'a ni devis ni factures, on masque sa jauge (rien à afficher)
-            if (s.totalDevisHT === 0 && s.totalFactureHT === 0) return null
-            return (
-              <LotFacturationGauge
-                key={lot.id}
-                lot={lot}
-                lots={lots}
-                totalDevisHT={s.totalDevisHT}
-                totalFactureHT={s.totalFactureHT}
-                totalFactureTTC={s.totalFactureTTC}
-                totalRegle={s.totalRegle}
-              />
-            )
-          })}
+            icon={nbRetard > 0 ? AlertTriangle : TrendingUp}
+            color={
+              nbRetard > 0
+                ? { bg: 'var(--red-bg)', txt: 'var(--red)' }
+                : { bg: 'var(--green-bg)', txt: 'var(--green)' }
+            }
+          />
         </div>
-      )}
 
-      {/* ── Filtres par statut ─────────────────────────────────────────────── */}
-      {factures.length > 0 && (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <FilterChip
-            label="Toutes"
-            count={counts.all}
-            active={statutFilter === null}
-            onClick={() => setStatutFilter(null)}
-          />
-          <FilterChip
-            label="Planifiées"
-            count={counts.planifiee}
-            active={statutFilter === 'planifiee'}
-            onClick={() => setStatutFilter(statutFilter === 'planifiee' ? null : 'planifiee')}
-            color="var(--txt-3)"
-          />
-          <FilterChip
-            label="Émises"
-            count={counts.emise}
-            active={statutFilter === 'emise'}
-            onClick={() => setStatutFilter(statutFilter === 'emise' ? null : 'emise')}
-            color="var(--blue)"
-          />
-          {counts.retard > 0 && (
+        {/* ── Jauges "reste à facturer" : filtrées selon le scope ─────────────── */}
+        {activeLots.length > 0 && kpiScope !== 'orphans' && (
+          <div className="space-y-3">
+            {(kpiScope === '__all__'
+              ? activeLots
+              : activeLots.filter((l) => l.id === kpiScope)
+            ).map((lot) => {
+              const s = statsByLot[lot.id] || {
+                totalDevisHT: 0,
+                totalFactureHT: 0,
+                totalFactureTTC: 0,
+                totalRegle: 0,
+              }
+              // Si ce lot n'a ni devis ni factures, on masque sa jauge (rien à afficher)
+              if (s.totalDevisHT === 0 && s.totalFactureHT === 0) return null
+              return (
+                <LotFacturationGauge
+                  key={lot.id}
+                  lot={lot}
+                  lots={lots}
+                  totalDevisHT={s.totalDevisHT}
+                  totalFactureHT={s.totalFactureHT}
+                  totalFactureTTC={s.totalFactureTTC}
+                  totalRegle={s.totalRegle}
+                />
+              )
+            })}
+          </div>
+        )}
+
+        {/* ── Filtres par statut ─────────────────────────────────────────────── */}
+        {factures.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap">
             <FilterChip
-              label="En retard"
-              count={counts.retard}
-              active={statutFilter === 'retard'}
-              onClick={() => setStatutFilter(statutFilter === 'retard' ? null : 'retard')}
-              color="var(--red)"
+              label="Toutes"
+              count={counts.all}
+              active={statutFilter === null}
+              onClick={() => setStatutFilter(null)}
             />
-          )}
-          <FilterChip
-            label="Réglées"
-            count={counts.reglee}
-            active={statutFilter === 'reglee'}
-            onClick={() => setStatutFilter(statutFilter === 'reglee' ? null : 'reglee')}
-            color="var(--green)"
-          />
-          {counts.annulee > 0 && (
             <FilterChip
-              label="Annulées"
-              count={counts.annulee}
-              active={statutFilter === 'annulee'}
-              onClick={() => setStatutFilter(statutFilter === 'annulee' ? null : 'annulee')}
+              label="Planifiées"
+              count={counts.planifiee}
+              active={statutFilter === 'planifiee'}
+              onClick={() => setStatutFilter(statutFilter === 'planifiee' ? null : 'planifiee')}
               color="var(--txt-3)"
             />
-          )}
-        </div>
-      )}
-
-      {/* ── Tableau ─────────────────────────────────────────────────────────── */}
-      <div
-        className="rounded-xl overflow-hidden"
-        style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
-      >
-        {/* Header de tableau (desktop uniquement — mobile utilise des cards
-            avec labels explicites par section). */}
-        <div
-          className="hidden sm:grid px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider"
-          style={{
-            gridTemplateColumns: gridCols,
-            background: 'var(--bg-elev)',
-            color: 'var(--txt-3)',
-            borderBottom: '1px solid var(--brd)',
-          }}
-        >
-          <span>Facture</span>
-          {showLotCol && <span>Lot</span>}
-          <span className="text-right">Montant HT</span>
-          <span className="text-right">Montant TTC</span>
-          <span className="text-center">Échéance</span>
-          <span className="text-center">Statut</span>
-          <span />
-        </div>
-
-        {blocageStatut && (
-          <div
-            className="mx-4 mt-3 rounded-lg px-3 py-2 text-xs flex items-start gap-2"
-            style={{ background: 'var(--red-bg)', color: 'var(--red)' }}
-          >
-            <span className="flex-1">
-              Statut inchangé. {blocageStatut.message} Ouvre la facture pour corriger ses lignes.
-            </span>
-            <button
-              type="button"
-              onClick={() => setBlocageStatut(null)}
-              className="shrink-0 underline"
-              style={{ color: 'var(--red)' }}
-            >
-              Fermer
-            </button>
+            <FilterChip
+              label="Émises"
+              count={counts.emise}
+              active={statutFilter === 'emise'}
+              onClick={() => setStatutFilter(statutFilter === 'emise' ? null : 'emise')}
+              color="var(--blue)"
+            />
+            {counts.retard > 0 && (
+              <FilterChip
+                label="En retard"
+                count={counts.retard}
+                active={statutFilter === 'retard'}
+                onClick={() => setStatutFilter(statutFilter === 'retard' ? null : 'retard')}
+                color="var(--red)"
+              />
+            )}
+            <FilterChip
+              label="Réglées"
+              count={counts.reglee}
+              active={statutFilter === 'reglee'}
+              onClick={() => setStatutFilter(statutFilter === 'reglee' ? null : 'reglee')}
+              color="var(--green)"
+            />
+            {counts.annulee > 0 && (
+              <FilterChip
+                label="Annulées"
+                count={counts.annulee}
+                active={statutFilter === 'annulee'}
+                onClick={() => setStatutFilter(statutFilter === 'annulee' ? null : 'annulee')}
+                color="var(--txt-3)"
+              />
+            )}
           </div>
         )}
-        {loading ? (
+
+        {/* ── Tableau ─────────────────────────────────────────────────────────── */}
+        <div
+          className="rounded-xl overflow-hidden"
+          style={{ background: 'var(--bg-surf)', border: '1px solid var(--brd)' }}
+        >
+          {/* Header de tableau (desktop uniquement — mobile utilise des cards
+            avec labels explicites par section). */}
           <div
-            className="flex items-center justify-center py-16 gap-2"
-            style={{ color: 'var(--txt-3)' }}
+            className="hidden sm:grid px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider"
+            style={{
+              gridTemplateColumns: gridCols,
+              background: 'var(--bg-elev)',
+              color: 'var(--txt-3)',
+              borderBottom: '1px solid var(--brd)',
+            }}
           >
-            <div
-              className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: 'var(--blue)', borderTopColor: 'transparent' }}
-            />
-            <span className="text-sm">Chargement…</span>
+            <span>Facture</span>
+            {showLotCol && <span>Lot</span>}
+            <span className="text-right">Montant HT</span>
+            <span className="text-right">Montant TTC</span>
+            <span className="text-center">Échéance</span>
+            <span className="text-center">Statut</span>
+            <span />
           </div>
-        ) : factures.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3">
+
+          {blocageStatut && (
             <div
-              className="w-12 h-12 rounded-xl flex items-center justify-center"
-              style={{ background: 'var(--bg-elev)' }}
+              className="mx-4 mt-3 rounded-lg px-3 py-2 text-xs flex items-start gap-2"
+              style={{ background: 'var(--red-bg)', color: 'var(--red)' }}
             >
-              <Receipt className="w-6 h-6" style={{ color: 'var(--txt-3)' }} />
+              <span className="flex-1">
+                Statut inchangé. {blocageStatut.message} Ouvre la facture pour corriger ses lignes.
+              </span>
+              <button
+                type="button"
+                onClick={() => setBlocageStatut(null)}
+                className="shrink-0 underline"
+                style={{ color: 'var(--red)' }}
+              >
+                Fermer
+              </button>
             </div>
-            <p className="text-sm font-medium" style={{ color: 'var(--txt-2)' }}>
-              Aucune facture
-            </p>
-            <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
-              {activeLots.length === 0
-                ? "Créez d'abord un lot dans l'onglet Devis"
-                : 'Planifiez une facture ici avant de l\'émettre dans Qonto'}
-            </p>
-            {canEdit && activeLots.length > 0 && (
+          )}
+          {loading ? (
+            <div
+              className="flex items-center justify-center py-16 gap-2"
+              style={{ color: 'var(--txt-3)' }}
+            >
+              <div
+                className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
+                style={{ borderColor: 'var(--blue)', borderTopColor: 'transparent' }}
+              />
+              <span className="text-sm">Chargement…</span>
+            </div>
+          ) : factures.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 gap-3">
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center"
+                style={{ background: 'var(--bg-elev)' }}
+              >
+                <Receipt className="w-6 h-6" style={{ color: 'var(--txt-3)' }} />
+              </div>
+              <p className="text-sm font-medium" style={{ color: 'var(--txt-2)' }}>
+                Aucune facture
+              </p>
+              <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
+                {activeLots.length === 0
+                  ? "Créez d'abord un lot dans l'onglet Devis"
+                  : "Planifiez une facture ici avant de l'émettre dans Qonto"}
+              </p>
+              {canEdit && activeLots.length > 0 && (
+                <button
+                  onClick={() => {
+                    setEditing(null)
+                    setModal(true)
+                  }}
+                  className="mt-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white"
+                  style={{ background: 'var(--blue-solid)' }}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Nouvelle facture
+                </button>
+              )}
+            </div>
+          ) : sorted.length === 0 ? (
+            <div className="flex items-center justify-center py-10 gap-2">
+              <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
+                Aucune facture ne correspond aux filtres
+              </p>
               <button
                 onClick={() => {
-                  setEditing(null)
-                  setModal(true)
+                  setStatutFilter(null)
+                  setKpiScope('__all__')
                 }}
-                className="mt-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white"
-                style={{ background: 'var(--blue-solid)' }}
+                className="text-xs px-2 py-0.5 rounded-md"
+                style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
               >
-                <Plus className="w-3.5 h-3.5" />
-                Nouvelle facture
+                Réinitialiser
               </button>
-            )}
-          </div>
-        ) : sorted.length === 0 ? (
-          <div className="flex items-center justify-center py-10 gap-2">
-            <p className="text-xs" style={{ color: 'var(--txt-3)' }}>
-              Aucune facture ne correspond aux filtres
-            </p>
-            <button
-              onClick={() => {
-                setStatutFilter(null)
-                setKpiScope('__all__')
-              }}
-              className="text-xs px-2 py-0.5 rounded-md"
-              style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
-            >
-              Réinitialiser
-            </button>
-          </div>
-        ) : (
-          <>
-            {actives.map((f) => (
-              <FactureLine
-                key={f.id}
-                facture={f}
-                lot={f.lot_id ? lotById[f.lot_id] : null}
-                lots={lots}
-                showLotCol={showLotCol}
-                gridCols={gridCols}
-                canEdit={canEdit}
-                onEdit={(fac) => {
-                  setEditing(fac)
-                  setModal(true)
-                }}
-                onDelete={handleDelete}
-                onChangeStatut={handleChangeStatut}
-              />
-            ))}
-
-            {finales.length > 0 && (
-              <>
-                <button
-                  onClick={() => setShowReglees((v) => !v)}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-[11px] font-medium transition-colors"
-                  style={{
-                    background: 'var(--bg-elev)',
-                    color: 'var(--txt-3)',
-                    borderTop: '1px solid var(--brd-sub)',
+            </div>
+          ) : (
+            <>
+              {actives.map((f) => (
+                <FactureLine
+                  key={f.id}
+                  facture={f}
+                  lot={f.lot_id ? lotById[f.lot_id] : null}
+                  lots={lots}
+                  showLotCol={showLotCol}
+                  gridCols={gridCols}
+                  canEdit={canEdit}
+                  onEdit={(fac) => {
+                    setEditing(fac)
+                    setModal(true)
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
-                >
-                  {showReglees ? (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  )}
-                  <span className="uppercase tracking-wide">
-                    Factures finalisées · {finales.length}
-                  </span>
-                  <span className="ml-auto" style={{ color: 'var(--txt-3)' }}>
-                    {showReglees ? 'Masquer' : 'Afficher'}
-                  </span>
-                </button>
-                {showReglees &&
-                  finales.map((f) => (
-                    <FactureLine
-                      key={f.id}
-                      facture={f}
-                      lot={f.lot_id ? lotById[f.lot_id] : null}
-                      lots={lots}
-                      showLotCol={showLotCol}
-                      gridCols={gridCols}
-                      dim
-                      canEdit={canEdit}
-                      onEdit={(fac) => {
-                        setEditing(fac)
-                        setModal(true)
-                      }}
-                      onDelete={handleDelete}
-                      onChangeStatut={handleChangeStatut}
-                    />
-                  ))}
-              </>
-            )}
-          </>
-        )}
-      </div>
+                  onDelete={handleDelete}
+                  onChangeStatut={handleChangeStatut}
+                />
+              ))}
 
-      </div>{/* /body */}
+              {finales.length > 0 && (
+                <>
+                  <button
+                    onClick={() => setShowReglees((v) => !v)}
+                    className="w-full flex items-center gap-2 px-4 py-2 text-[11px] font-medium transition-colors"
+                    style={{
+                      background: 'var(--bg-elev)',
+                      color: 'var(--txt-3)',
+                      borderTop: '1px solid var(--brd-sub)',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
+                  >
+                    {showReglees ? (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    )}
+                    <span className="uppercase tracking-wide">
+                      Factures finalisées · {finales.length}
+                    </span>
+                    <span className="ml-auto" style={{ color: 'var(--txt-3)' }}>
+                      {showReglees ? 'Masquer' : 'Afficher'}
+                    </span>
+                  </button>
+                  {showReglees &&
+                    finales.map((f) => (
+                      <FactureLine
+                        key={f.id}
+                        facture={f}
+                        lot={f.lot_id ? lotById[f.lot_id] : null}
+                        lots={lots}
+                        showLotCol={showLotCol}
+                        gridCols={gridCols}
+                        dim
+                        canEdit={canEdit}
+                        onEdit={(fac) => {
+                          setEditing(fac)
+                          setModal(true)
+                        }}
+                        onDelete={handleDelete}
+                        onChangeStatut={handleChangeStatut}
+                      />
+                    ))}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      {/* /body */}
 
       {/* Confirmation suppression */}
       {deleting && (

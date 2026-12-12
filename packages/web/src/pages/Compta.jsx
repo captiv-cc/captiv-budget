@@ -1,18 +1,41 @@
 /**
  * Page Compta — Vue globale de toutes les factures
- * Classement par urgence (retard → en_attente → envoyée → brouillon → réglée)
- * Accessible uniquement aux rôles finance (admin, charge_prod)
+ *
+ * Classement par urgence : retard (derive) → emise → planifiee → reglee →
+ * annulee. Ce sont les quatre statuts de la base plus le retard calcule, et
+ * non le vocabulaire que cette page s'etait ecrit (en_retard, en_attente,
+ * envoyee, brouillon, reglee), dont un seul mot existait vraiment : la page
+ * annonçait 0 € en attente sur 2 400 € dus et n'affichait que les reglees.
+ *
+ * Le vocabulaire vient de lib/factureStatuts, qui le tient de FacturesTab.
+ *
+ * Accessible uniquement aux roles finance (admin, charge_prod). Les factures
+ * hors projet, elles, sont reservees aux admins par la RLS : un charge de
+ * production ouvre cette page sans les voir.
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { notify } from '../lib/notify'
 import { useAuth } from '../contexts/AuthContext'
 import { fmtEur } from '../lib/cotisations'
+import { lireToutesLesPages } from '../lib/pagination'
+import { statutMeta, typeMeta, fmtDate, isLate, sortKey } from '../lib/factureStatuts'
 import {
+  CATEGORIES,
+  ATTENTE,
+  facturesDuFiltre,
+  facturesFacturees,
+  nomClient,
+  libelleProjet,
+} from '../lib/facturesListe'
+import { peutCreerHorsProjet } from '../lib/facturesDroits'
+import FactureHorsProjetModal from '../features/factures/FactureHorsProjetModal'
+import {
+  Plus,
+  Pencil,
   AlertTriangle,
   Clock,
-  Send,
-  FileText,
   CheckCircle2,
   TrendingUp,
   Euro,
@@ -22,55 +45,9 @@ import {
   Filter,
 } from 'lucide-react'
 
-// ─── Priorité de tri par statut ───────────────────────────────────────────────
-const STATUT_PRIORITY = {
-  en_retard: 0,
-  en_attente: 1,
-  envoyee: 2,
-  brouillon: 3,
-  reglee: 4,
-}
-
-const STATUTS_META = {
-  en_retard: {
-    label: 'En retard',
-    icon: AlertTriangle,
-    color: 'var(--red)',
-    bg: 'rgba(239,68,68,.12)',
-  },
-  en_attente: {
-    label: 'En attente',
-    icon: Clock,
-    color: 'var(--amber)',
-    bg: 'rgba(245,158,11,.12)',
-  },
-  envoyee: { label: 'Envoyée', icon: Send, color: 'var(--blue)', bg: 'rgba(59,130,246,.12)' },
-  brouillon: { label: 'Brouillon', icon: FileText, color: 'var(--txt-3)', bg: 'var(--bg-elev)' },
-  reglee: {
-    label: 'Réglée ✓',
-    icon: CheckCircle2,
-    color: 'var(--green)',
-    bg: 'rgba(0,200,117,.12)',
-  },
-}
-
-const TYPES_LABELS = {
-  acompte: 'Acompte',
-  acompte_intermediaire: 'Acompte inter.',
-  solde: 'Solde',
-  globale: 'Globale',
-}
-
-function fmtDate(d) {
-  if (!d) return '—'
-  const [y, m, day] = d.split('-')
-  return `${day}/${m}/${y}`
-}
-
 // ─── Badges ───────────────────────────────────────────────────────────────────
 function StatutBadge({ statut }) {
-  const meta = STATUTS_META[statut] || STATUTS_META.brouillon
-  const _Icon = meta.icon
+  const meta = statutMeta(statut)
   return (
     <span
       className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
@@ -120,10 +97,11 @@ function KpiCard({ label, value, sub, icon: Icon, color, onClick, active }) {
 }
 
 // ─── Ligne de facture ─────────────────────────────────────────────────────────
-function FactureLine({ facture }) {
-  const _meta = STATUTS_META[facture.statut] || STATUTS_META.brouillon
+function FactureLine({ facture, onEdit }) {
   const ech = facture.date_echeance
-  const isRetard = facture.statut === 'en_retard'
+  // Le retard est derive, jamais lu dans statut : la base ne le stocke pas.
+  const isRetard = isLate(facture)
+  const lienProjet = facture.project_id ? `/projets/${facture.project_id}/factures` : null
 
   return (
     <div
@@ -138,22 +116,28 @@ function FactureLine({ facture }) {
       {/* Projet + objet */}
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <Link
-            to={`/projets/${facture.project_id}/factures`}
-            className="text-xs font-semibold truncate hover:underline"
-            style={{ color: 'var(--blue)' }}
-          >
-            {facture.project_title || 'Projet sans nom'}
-          </Link>
-          {facture.client_name && (
+          {lienProjet ? (
+            <Link
+              to={lienProjet}
+              className="text-xs font-semibold truncate hover:underline"
+              style={{ color: 'var(--blue)' }}
+            >
+              {libelleProjet(facture)}
+            </Link>
+          ) : (
+            <span className="text-xs font-semibold truncate" style={{ color: 'var(--txt-2)' }}>
+              {libelleProjet(facture)}
+            </span>
+          )}
+          {nomClient(facture) && (
             <span className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-              · {facture.client_name}
+              · {nomClient(facture)}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2 mt-0.5">
           <p className="text-xs truncate" style={{ color: 'var(--txt-2)' }}>
-            {facture.objet || TYPES_LABELS[facture.type] || 'Facture'}
+            {facture.objet || typeMeta(facture.type).label}
           </p>
           {facture.numero && (
             <span className="text-[10px] font-mono shrink-0" style={{ color: 'var(--txt-3)' }}>
@@ -169,7 +153,7 @@ function FactureLine({ facture }) {
           className="text-[11px] px-2 py-0.5 rounded font-medium"
           style={{ background: 'var(--bg-elev)', color: 'var(--txt-2)' }}
         >
-          {TYPES_LABELS[facture.type] || facture.type}
+          {typeMeta(facture.type).label}
         </span>
       </div>
 
@@ -207,16 +191,33 @@ function FactureLine({ facture }) {
       {/* Statut + lien */}
       <div className="flex items-center justify-end gap-2">
         <StatutBadge statut={facture.statut} />
-        <Link
-          to={`/projets/${facture.project_id}/factures`}
-          className="p-1 rounded transition-colors"
-          title="Voir dans le projet"
-          style={{ color: 'var(--txt-3)' }}
-          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--txt)')}
-          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
+        {lienProjet ? (
+          <Link
+            to={lienProjet}
+            className="p-1 rounded transition-colors"
+            title="Voir dans le projet"
+            style={{ color: 'var(--txt-3)' }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--txt)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        ) : (
+          // Une facture hors projet n'a pas d'onglet projet ou la reprendre :
+          // sans ce bouton, elle ne serait plus modifiable apres sa creation.
+          onEdit && (
+            <button
+              onClick={() => onEdit(facture)}
+              className="p-1 rounded transition-colors"
+              title="Modifier cette facture"
+              style={{ color: 'var(--txt-3)' }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--txt)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--txt-3)')}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )
+        )}
       </div>
     </div>
   )
@@ -224,47 +225,67 @@ function FactureLine({ facture }) {
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 export default function Compta() {
-  const { canSeeFinance } = useAuth()
+  const { canSeeFinance, role } = useAuth()
+  // La page est ouverte aux roles finance, admin ET charge de production.
+  // Creer une facture hors projet ne l'est qu'aux admins, comme la RLS : la
+  // proposer a un charge de production lui ferait saisir une facture que la
+  // base refuserait, sans erreur lisible.
+  const peutCreer = peutCreerHorsProjet(role)
+  const [modale, setModale] = useState(null) // null | 'nouvelle' | la facture
   const [factures, setFactures] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('all') // 'all' | statut key
 
   const load = useCallback(async () => {
     setLoading(true)
-    // Jointure manuelle car pas de vue disponible
-    const { data: facs } = await supabase
-      .from('factures')
-      .select(
-        `
-        *,
-        projects (
-          id,
-          title,
-          clients ( nom_commercial )
-        )
-      `,
+    try {
+      // Paginee : PostgREST tronque a 1 000 lignes sans le dire. Et triee sur
+      // id, qui est unique : date_echeance est nullable et non unique, donc
+      // des lignes passeraient d'une page a l'autre, avec doublons et trous.
+      //
+      // Les deux sources de client : une facture hors projet porte le sien,
+      // une facture de projet le tient du projet.
+      const facs = await lireToutesLesPages((de, a) =>
+        supabase
+          .from('factures')
+          .select(
+            `*, projects ( id, title, clients ( nom_commercial ) ), clients ( nom_commercial )`,
+          )
+          .order('id')
+          .range(de, a),
       )
-      .order('date_echeance', { ascending: true })
 
-    const mapped = (facs || []).map((f) => ({
-      ...f,
-      project_title: f.projects?.title || '',
-      client_name: f.projects?.clients?.nom_commercial || '',
-    }))
+      // Classement par urgence, puis par echeance. sortKey est celui de
+      // l'onglet Factures d'un projet : les deux ecrans classent pareil.
+      const mapped = [...facs].sort((a, b) => {
+        const pa = sortKey(a)
+        const pb = sortKey(b)
+        if (pa !== pb) return pa - pb
+        if (!a.date_echeance) return 1
+        if (!b.date_echeance) return -1
+        return a.date_echeance.localeCompare(b.date_echeance)
+      })
 
-    // Tri par priorité statut, puis date échéance
-    mapped.sort((a, b) => {
-      const pa = STATUT_PRIORITY[a.statut] ?? 99
-      const pb = STATUT_PRIORITY[b.statut] ?? 99
-      if (pa !== pb) return pa - pb
-      if (!a.date_echeance) return 1
-      if (!b.date_echeance) return -1
-      return a.date_echeance.localeCompare(b.date_echeance)
-    })
-
-    setFactures(mapped)
-    setLoading(false)
+      setFactures(mapped)
+    } catch (e) {
+      // lireToutesLesPages leve, la ou `const { data }` ne levait jamais :
+      // sans ce rattrapage, setLoading(false) n'etait pas atteint et la page
+      // restait sur « Chargement… » avec quatre tuiles a 0,00 €, sans rien
+      // dire que les chiffres etaient faux plutot qu'a zero.
+      notify.error(e?.message || "Les factures n'ont pas pu être lues")
+    } finally {
+      setLoading(false)
+    }
   }, [])
+
+  // Classees une fois par chargement, et non a chaque rendu : les quatre
+  // tuiles, les six pastilles et les cinq sections appelaient la fonction
+  // quatorze fois, et chaque passe allouait une Date par facture.
+  const categories = useMemo(() => {
+    const parCle = {}
+    for (const { key } of CATEGORIES) parCle[key] = facturesDuFiltre(factures, key)
+    return parCle
+  }, [factures])
 
   useEffect(() => {
     load()
@@ -283,45 +304,43 @@ export default function Compta() {
   }
 
   // ── KPIs globaux ──────────────────────────────────────────────────────────
-  const actives = factures.filter((f) => f.statut !== 'brouillon')
-  const totalTTC = actives.reduce((s, f) => s + Number(f.montant_ttc || 0), 0)
-  const totalRegle = factures
-    .filter((f) => f.statut === 'reglee')
-    .reduce((s, f) => s + Number(f.montant_ttc || 0), 0)
-  const enAttente = factures
-    .filter((f) => ['envoyee', 'en_attente'].includes(f.statut))
-    .reduce((s, f) => s + Number(f.montant_ttc || 0), 0)
-  const enRetard = factures.filter((f) => f.statut === 'en_retard')
-  const totalRetard = enRetard.reduce((s, f) => s + Number(f.montant_ttc || 0), 0)
+  // Une facture annulee ne compte dans aucun total : elle n'est plus due.
+  // La tuile qui compte et le filtre qui affiche passent par la meme
+  // fonction : « En attente » comptait emise + retard quand le clic filtrait
+  // sur la seule emise, donc elle annonçait trois factures et en montrait une.
+  //
+  const parCategorie = (cle) => categories[cle] || []
+  const somme = (liste) => liste.reduce((s, f) => s + Number(f.montant_ttc || 0), 0)
+
+  // Facturees = parties chez le client. Une planifiee ne l'est pas, donc
+  // l'annoncer dans « Total facturé » gonflait le chiffre.
+  const facturees = facturesFacturees(factures)
+  const reglees = parCategorie('reglee')
+  // « En attente » : emise et pas encore echue. Le retard a sa propre tuile,
+  // comme dans l'onglet Factures d'un projet, qui compte le seul statut emise.
+  // Tout ce que le client doit, echu ou pas, comme l'onglet Factures d'un
+  // projet : une facture echue reste due. Le retard garde sa tuile, qui en
+  // est un sous-ensemble.
+  const enAttente = facturesDuFiltre(factures, ATTENTE)
+  const enRetard = parCategorie('retard')
+
+  const totalTTC = somme(facturees)
+  const totalRegle = somme(reglees)
+  const totalAttente = somme(enAttente)
+  const totalRetard = somme(enRetard)
 
   // ── Filtrage ──────────────────────────────────────────────────────────────
-  const displayed = filter === 'all' ? factures : factures.filter((f) => f.statut === filter)
+  const displayed = facturesDuFiltre(factures, filter)
 
-  // Grouper par section si filtre = all
+  // Grouper par section quand rien n'est filtre, dans l'ordre de CATEGORIES,
+  // qui est celui de l'urgence.
   const sections =
     filter === 'all'
-      ? [
-          {
-            key: 'urgent',
-            label: '🔴 En retard',
-            items: factures.filter((f) => f.statut === 'en_retard'),
-          },
-          {
-            key: 'attente',
-            label: '🟡 En attente',
-            items: factures.filter((f) => ['en_attente', 'envoyee'].includes(f.statut)),
-          },
-          {
-            key: 'brouillon',
-            label: '⚪ Brouillons',
-            items: factures.filter((f) => f.statut === 'brouillon'),
-          },
-          {
-            key: 'reglee',
-            label: '🟢 Réglées',
-            items: factures.filter((f) => f.statut === 'reglee'),
-          },
-        ].filter((s) => s.items.length > 0)
+      ? CATEGORIES.map((c) => ({
+          key: c.key,
+          label: c.label,
+          items: parCategorie(c.key),
+        })).filter((s) => s.items.length > 0)
       : null
 
   return (
@@ -336,26 +355,48 @@ export default function Compta() {
             Suivi global des factures · tous projets confondus
           </p>
         </div>
-        <button
-          onClick={load}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"
-          style={{
-            background: 'var(--bg-surf)',
-            border: '1px solid var(--brd)',
-            color: 'var(--txt-2)',
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--bg-surf)')}
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Actualiser
-        </button>
+        <div className="flex items-center gap-2">
+          {peutCreer && (
+            <button
+              onClick={() => setModale('nouvelle')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+              style={{ background: 'var(--blue-solid)', color: 'white' }}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Nouvelle facture hors projet
+            </button>
+          )}
+          <button
+            onClick={load}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors"
+            style={{
+              background: 'var(--bg-surf)',
+              border: '1px solid var(--brd)',
+              color: 'var(--txt-2)',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-elev)')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--bg-surf)')}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Actualiser
+          </button>
+        </div>
       </div>
+
+      <FactureHorsProjetModal
+        open={modale !== null}
+        facture={modale === 'nouvelle' ? null : modale}
+        onClose={() => setModale(null)}
+        onSave={() => {
+          setModale(null)
+          load()
+        }}
+      />
 
       {/* ── KPIs (cliquables pour filtrer) ─────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <KpiCard
-          label="Total facturé (envoyé)"
+          label="Total facturé"
           value={fmtEur(totalTTC)}
           icon={Euro}
           color={{
@@ -367,7 +408,7 @@ export default function Compta() {
           active={filter === 'all'}
         />
         <KpiCard
-          label={`Encaissé (${factures.filter((f) => f.statut === 'reglee').length} fact.)`}
+          label={`Encaissé (${reglees.length} fact.)`}
           value={fmtEur(totalRegle)}
           icon={CheckCircle2}
           color={{ bg: 'rgba(0,200,117,.12)', txt: 'var(--green)', activeBg: 'rgba(0,200,117,.2)' }}
@@ -375,16 +416,16 @@ export default function Compta() {
           active={filter === 'reglee'}
         />
         <KpiCard
-          label={`En attente (${factures.filter((f) => ['envoyee', 'en_attente'].includes(f.statut)).length} fact.)`}
-          value={fmtEur(enAttente)}
+          label={`En attente (${enAttente.length} fact.)`}
+          value={fmtEur(totalAttente)}
           icon={Clock}
           color={{
             bg: 'rgba(245,158,11,.12)',
             txt: 'var(--amber)',
             activeBg: 'rgba(245,158,11,.2)',
           }}
-          onClick={() => setFilter((f) => (f === 'en_attente' ? 'all' : 'en_attente'))}
-          active={filter === 'en_attente'}
+          onClick={() => setFilter((f) => (f === ATTENTE ? 'all' : ATTENTE))}
+          active={filter === ATTENTE}
         />
         <KpiCard
           label={`En retard (${enRetard.length} fact.)`}
@@ -395,8 +436,8 @@ export default function Compta() {
               ? { bg: 'rgba(239,68,68,.12)', txt: 'var(--red)', activeBg: 'rgba(239,68,68,.2)' }
               : { bg: 'rgba(0,200,117,.08)', txt: 'var(--green)' }
           }
-          onClick={() => setFilter((f) => (f === 'en_retard' ? 'all' : 'en_retard'))}
-          active={filter === 'en_retard'}
+          onClick={() => setFilter((f) => (f === 'retard' ? 'all' : 'retard'))}
+          active={filter === 'retard'}
         />
       </div>
 
@@ -408,26 +449,10 @@ export default function Compta() {
         </span>
         {[
           { key: 'all', label: `Toutes (${factures.length})` },
-          {
-            key: 'en_retard',
-            label: `En retard (${factures.filter((f) => f.statut === 'en_retard').length})`,
-          },
-          {
-            key: 'en_attente',
-            label: `En attente (${factures.filter((f) => f.statut === 'en_attente').length})`,
-          },
-          {
-            key: 'envoyee',
-            label: `Envoyées (${factures.filter((f) => f.statut === 'envoyee').length})`,
-          },
-          {
-            key: 'brouillon',
-            label: `Brouillons (${factures.filter((f) => f.statut === 'brouillon').length})`,
-          },
-          {
-            key: 'reglee',
-            label: `Réglées (${factures.filter((f) => f.statut === 'reglee').length})`,
-          },
+          ...CATEGORIES.map((c) => ({
+            key: c.key,
+            label: `${c.label} (${parCategorie(c.key).length})`,
+          })),
         ].map((p) => (
           <button
             key={p.key}
@@ -513,7 +538,7 @@ export default function Compta() {
                 <span className="text-right">Statut</span>
               </div>
               {sec.items.map((f) => (
-                <FactureLine key={f.id} facture={f} />
+                <FactureLine key={f.id} facture={f} onEdit={peutCreer ? setModale : null} />
               ))}
             </div>
           ))}
@@ -545,7 +570,9 @@ export default function Compta() {
               Aucune facture dans cette catégorie
             </p>
           ) : (
-            displayed.map((f) => <FactureLine key={f.id} facture={f} />)
+            displayed.map((f) => (
+              <FactureLine key={f.id} facture={f} onEdit={peutCreer ? setModale : null} />
+            ))
           )}
         </div>
       )}

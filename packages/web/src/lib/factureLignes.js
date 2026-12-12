@@ -190,13 +190,37 @@ export function ecartLignes(lignes, totalHTFinal) {
  * reference n'a rien a quoi se mesurer, et un bandeau d'ecart y serait un
  * faux signal.
  */
+/**
+ * Le total du devis fige, ou null s'il n'y en a pas. Number(null) vaut 0,
+ * qui est fini : sans ce garde, un lot dont la synthese ne porte pas de
+ * total ferait croire a un devis a 0 €.
+ */
+function totalDevis(synthese) {
+  const brut = synthese?.totalHTFinal
+  if (brut === null || brut === undefined || brut === '') return null
+  const total = Number(brut)
+  return Number.isFinite(total) ? total : null
+}
+
 export function baseEgalite(facture, synthese) {
   if (!facture) return null
   if (exigeEgaliteDevis(facture.type)) {
-    const total = Number(synthese?.totalHTFinal)
-    return Number.isFinite(total) ? total : null
+    const total = totalDevis(synthese)
+    if (total !== null) return total
   }
+  // Une globale sans devis de reference se mesure a son propre montant.
+  // Rendre null ici, c'est ne rien controler : une facture hors projet
+  // pourrait porter n'importe quelles lignes.
   return Number(facture.montant_ht) || 0
+}
+
+/**
+ * Comment nommer ce que les lignes doivent egaler, a l'ecran. Une facture
+ * hors projet n'a pas de devis : « au devis » y mentirait.
+ */
+export function libelleBase(facture, synthese) {
+  if (exigeEgaliteDevis(facture?.type) && totalDevis(synthese) !== null) return 'au devis'
+  return 'au montant de la facture'
 }
 
 /**
@@ -208,8 +232,13 @@ export function baseEgalite(facture, synthese) {
  * mi-chemin. Une facture SANS ligne n'est pas bloquee : toutes celles
  * d'avant cette etape en sont depourvues.
  */
-export function emissionBloquee(statut, lignes, base) {
+export function emissionBloquee(statut, lignes, base, statutInitial) {
   if (statut !== 'emise' && statut !== 'reglee') return false
+  // Une facture qui ne change pas de statut n'est pas en train d'etre emise.
+  // Bloquer son enregistrement rendait une globale deja emise aux lignes
+  // fausses entierement inmodifiable, dont les lignes qu'il fallait corriger,
+  // avec un message qui annonçait un passage qui n'avait pas lieu.
+  if (statut === statutInitial) return false
   if (!lignes?.length) return false
   if (base === null || base === undefined) return false
   return ecartLignes(lignes, base) !== 0
