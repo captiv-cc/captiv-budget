@@ -38,6 +38,7 @@ import VueSelector from '../../features/budget-reel/components/VueSelector'
 import FiltersBar from '../../features/budget-reel/components/FiltersBar'
 import BlocFooter from '../../features/budget-reel/components/BlocFooter'
 import LineRow from '../../features/budget-reel/components/LineRow'
+import { partagerLesLignes } from '../../lib/budgetReelAffichage'
 import AdditifRow from '../../features/budget-reel/components/AdditifRow'
 import VueParTiers from '../../features/budget-reel/components/VueParTiers'
 
@@ -1341,6 +1342,10 @@ function LotBlocsSection({
 }) {
   const color = lotColor(lot.id, orderedLots)
 
+  // Quels blocs ont leurs lignes sans coût dépliées. Par bloc, et pas remonté
+  // plus haut : c'est de l'affichage, personne d'autre n'en a besoin.
+  const [sansCoutDeplie, setSansCoutDeplie] = useState({})
+
   // Regroupe additifs par catégorie (via bloc_name) — les additifs sont rattachés
   // à une cat par leur bloc_name, pas par category_id
   function additifsForCat(cat) {
@@ -1360,6 +1365,19 @@ function LotBlocsSection({
         const catLines = allCatLines.filter(lineMatchesFilters)
         const catAdditifs = allCatAdditifs.filter(additifMatchesFilters)
         if (anyFilter && catLines.length === 0 && catAdditifs.length === 0) return null
+
+        // Les lignes saisies a zero se replient : elles sont traitees, elles ne
+        // coutent rien, elles n'ont plus rien a dire. Une ligne jamais saisie
+        // reste visible, elle : c'est du travail a faire, pas du bruit.
+        const partageSansCout = partagerLesLignes(catLines, reelByLine)
+        const sansCoutOuvert = Boolean(sansCoutDeplie[cat.id])
+        const lignesAffichees = sansCoutOuvert ? catLines : partageSansCout.visibles
+        // Le vendu se calcule avec la formule du reste de l'ecran, jamais une
+        // autre : un second calcul finirait par diverger du premier.
+        const venduReplie = partageSansCout.repliees.reduce((somme, l) => {
+          const c = calcLine(l)
+          return somme + c.prixVenteHT + c.chargesFacturees
+        }, 0)
 
         const blocInfo = getBlocInfo(cat.name)
         const isTermine = Boolean(blocTermine[cat.id])
@@ -1514,7 +1532,7 @@ function LotBlocsSection({
                         (l) => !CATS_HUMAINS.includes(l.regime),
                       )
                       const emptyInBloc = blocFournLines.filter((l) => !l.fournisseur_id).length
-                      return catLines.map((line, idx) => {
+                      return lignesAffichees.map((line, idx) => {
                         const calc = calcLine(line)
                         const memb = membreByLine[line.id]
                         const entry = reelByLine[line.id]
@@ -1563,6 +1581,26 @@ function LotBlocsSection({
                         )
                       })
                     })()}
+
+                    {partageSansCout.repliees.length > 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSansCoutDeplie((p) => ({ ...p, [cat.id]: !sansCoutOuvert }))
+                            }
+                            className="flex items-center gap-1.5 text-[11px] transition-colors"
+                            style={{ color: 'var(--txt-3)' }}
+                          >
+                            <span style={{ fontSize: 10 }}>{sansCoutOuvert ? '▾' : '▸'}</span>
+                            {partageSansCout.repliees.length} ligne
+                            {partageSansCout.repliees.length > 1 ? 's' : ''} sans coût
+                            <span style={{ opacity: 0.6 }}>· {fmtEur(venduReplie)} vendus</span>
+                          </button>
+                        </td>
+                      </tr>
+                    )}
 
                     {catAdditifs.length > 0 && (
                       <tr>
