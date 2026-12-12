@@ -207,6 +207,29 @@ export default function BudgetReelTab() {
   const [selection, setSelection] = useState(() => new Set())
   const estSelectionnee = useCallback((ligne) => selection.has(cleLigne(ligne)), [selection])
   const viderSelection = useCallback(() => setSelection(new Set()), [])
+  /**
+   * Coche ou decoche un bloc entier.
+   *
+   * Prend les lignes VISIBLES, jamais toutes celles du bloc : filtrer puis
+   * cocher l'en-tete doit donner ce qui est a l'ecran, sinon le filtre ne
+   * servirait a rien et on agirait sur des lignes qu'on ne voit pas.
+   *
+   * Tout coche si une seule manque, tout decoche sinon : c'est le geste
+   * attendu quand on en a decoche une par erreur.
+   */
+  const basculerBloc = useCallback((lignesVisibles) => {
+    const cles = (lignesVisibles || []).map(cleLigne)
+    setSelection((p) => {
+      const n = new Set(p)
+      const toutesDedans = cles.length > 0 && cles.every((c) => n.has(c))
+      for (const c of cles) {
+        if (toutesDedans) n.delete(c)
+        else n.add(c)
+      }
+      return n
+    })
+  }, [])
+
   const basculerLigne = useCallback((ligne) => {
     const cle = cleLigne(ligne)
     setSelection((p) => {
@@ -227,6 +250,22 @@ export default function BudgetReelTab() {
   const clearFilters = () =>
     setFilters({ estimees: false, nonPayees: false, ecart: false, additifs: false })
   const anyFilter = filters.estimees || filters.nonPayees || filters.ecart || filters.additifs
+
+  /**
+   * On n'agit jamais sur une ligne qu'on ne voit pas.
+   *
+   * Changer un filtre, de lot, replier un bloc ou un lot fait sortir des
+   * lignes de l'ecran. Sans ce vidage, on coche vingt-quatre lignes, on
+   * filtre, et l'action groupee ecrit sur des lignes que plus personne ne
+   * regarde.
+   *
+   * La version de devis n'est pas dans la liste : cet onglet n'a pas de
+   * selecteur de version, elle se change dans l'onglet Devis, ce qui remonte
+   * celui-ci et remet l'etat a zero de lui-meme.
+   */
+  useEffect(() => {
+    viderSelection()
+  }, [filters, kpiScope, blocCollapsed, lotCollapsed, viderSelection])
 
   // ── Chargement ────────────────────────────────────────────────────────────
   const load = useCallback(async () => {
@@ -1352,6 +1391,7 @@ export default function BudgetReelTab() {
     rattacherLeGroupe,
     estSelectionnee,
     basculerLigne,
+    basculerBloc,
     viderSelection,
   }
 
@@ -1607,6 +1647,12 @@ function LotBlocsSection({
         const blocInfo = getBlocInfo(cat.name)
         const isTermine = Boolean(blocTermine[cat.id])
         const isBlocCollapsed = Boolean(blocCollapsed[cat.id])
+        // Ce que la case d'en-tete coche : les lignes a l'ecran, pas toutes
+        // celles du bloc.
+        const lignesDuBloc = [
+          ...catLines,
+          ...catAdditifs.map((a) => ({ ...a, isAdditif: true })),
+        ]
 
         let venteBloc = 0
         let prevuBloc = 0
@@ -1678,6 +1724,28 @@ function LotBlocsSection({
               {/* Du texte, pas des capitales colorées. Et le nombre de lignes
                   toujours affiché, pas seulement quand le bloc est replié :
                   c'est là qu'on le cherche. */}
+              {/* La case du bloc : elle ne coche que ce qui est VISIBLE, donc
+                  catLines et catAdditifs apres filtrage, jamais allCatLines.
+                  A moitie remplie quand une partie seulement est cochee. */}
+              {canEdit && (
+                <input
+                  type="checkbox"
+                  className="cursor-pointer"
+                  style={{ width: 14, height: 14 }}
+                  checked={lignesDuBloc.length > 0 && lignesDuBloc.every(handlers.estSelectionnee)}
+                  ref={(el) => {
+                    if (!el) return
+                    const n = lignesDuBloc.filter(handlers.estSelectionnee).length
+                    el.indeterminate = n > 0 && n < lignesDuBloc.length
+                  }}
+                  onChange={(ev) => {
+                    ev.stopPropagation()
+                    handlers.basculerBloc(lignesDuBloc)
+                  }}
+                  onClick={(ev) => ev.stopPropagation()}
+                  aria-label={`Sélectionner le bloc ${blocInfo.label}`}
+                />
+              )}
               <span className="text-xs font-semibold flex-1" style={{ color: 'var(--txt)' }}>
                 {blocInfo.label}
                 <span className="ml-2" style={{ color: 'var(--txt-3)', fontWeight: 400 }}>
