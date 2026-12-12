@@ -115,9 +115,15 @@ export default function TiersSelect({
   )
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
+    // flex: 1 et minWidth: 0 : sans eux, ce conteneur est un enfant de flex
+    // sans contenu quand aucun tiers n'est pose, donc large de zero, donc le
+    // bouton en « width: 100% » fait zero pixel et rien ne peut etre clique.
+    <div ref={containerRef} style={{ position: 'relative', flex: 1, minWidth: 0 }}>
       <button
         onClick={() => setOpen((o) => !o)}
+        title={
+          tiers?.id ? undefined : peutChoisirPersonne ? 'Choisir un tiers' : 'Choisir un fournisseur'
+        }
         style={{
           background: 'transparent',
           border: 'none',
@@ -131,6 +137,9 @@ export default function TiersSelect({
           display: 'flex',
           alignItems: 'center',
           gap: 4,
+          // Une cellule vide reste une cible : la hauteur d'une ligne de texte,
+          // toute la largeur de la colonne.
+          minHeight: 18,
         }}
       >
         <span
@@ -142,13 +151,11 @@ export default function TiersSelect({
             whiteSpace: 'nowrap',
           }}
         >
-          {tiers?.id ? (
-            tiers.nom
-          ) : (
-            // Une cellule vide dit la meme chose qu'un « Tiers… » gris, sans
-            // le repeter sur chaque ligne qui n'en a pas encore.
-            <span />
-          )}
+          {/* Au repos la cellule est vide : « Tiers… » en gris sur chaque ligne
+              qui n'en a pas encore etait du bruit. Mais elle garde sa surface
+              et son infobulle, parce qu'elle reste le seul endroit ou se pose
+              un tiers, et avec lui « appliquer a tout le bloc ». */}
+          {tiers?.id ? tiers.nom : '\u00a0'}
         </span>
         {tiers?.id && (
           <span

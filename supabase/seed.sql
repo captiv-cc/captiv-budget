@@ -644,6 +644,23 @@ ON CONFLICT DO NOTHING;
 -- ── Les coûts réels ─────────────────────────────────────────────────────────
 -- Un facteur par catégorie, pour que les écarts tombent des deux côtés : la
 -- page doit montrer des économies comme des dépassements, pas seulement l'un.
+--
+-- Les facteurs sortent du seuil de 10 % au-delà duquel `LineRow` affiche le
+-- pourcentage, celui du filtre « écart > 10 % ». À +7 %, le dépassement de
+-- l'équipe technique existait en base sans jamais s'afficher, et la branche
+-- rouge du composant n'était exercée par aucune ligne.
+--
+-- La base de chaque montant est le COÛT PRÉVU tel que `calcLine` le calcule,
+-- et il n'a pas la même formule selon le régime :
+--
+--   Intermittent Technicien et Artiste  tarif_ht × quantité × nb × 1,67
+--                                       `cout_ht` est IGNORÉ, et le brut est
+--                                       chargé à 67 % (TAUX_DEFAUT)
+--   tous les autres régimes             cout_ht × quantité × nb
+--
+-- Prendre `cout_ht` pour tout le monde, comme le faisait la première version
+-- de ce seed, donnait des coûts réels valant 40 % du prévu sur l'équipe
+-- technique : six économies de 57 % là où le facteur annonçait +7 %.
 INSERT INTO public.budget_reel
   (project_id, devis_line_id, lot_id, bloc_name, regime, description,
    montant_ht, tva_rate, valide, paye, is_additif, date)
@@ -654,17 +671,18 @@ SELECT
   c.name,
   l.regime,
   l.produit,
-  CASE c.name
-    -- tout saisi, avec un écart dans chaque sens
-    WHEN 'Matériel image'     THEN ROUND(l.cout_ht * l.quantite * l.nb * 0.88, 2)
-    WHEN 'Équipe technique'   THEN ROUND(l.cout_ht * l.quantite * l.nb * 1.07, 2)
-    WHEN 'Production interne' THEN ROUND(l.cout_ht * l.quantite * l.nb * 1.00, 2)
-    -- deux lignes sur cinq restent à zéro : le repli doit les ramasser
-    WHEN 'Son et lumière'     THEN CASE WHEN l.sort_order IN (14, 16) THEN 0
-                                        ELSE ROUND(l.cout_ht * l.quantite * l.nb * 0.95, 2) END
-    -- tout à zéro : le repli ne doit pas vider le bloc
-    WHEN 'Frais de tournage'  THEN 0
-  END,
+  ROUND(
+    CASE c.name
+      -- tout saisi, avec un écart dans chaque sens
+      WHEN 'Matériel image'     THEN coutPrevu.v * 0.88
+      WHEN 'Équipe technique'   THEN coutPrevu.v * 1.15
+      WHEN 'Production interne' THEN coutPrevu.v * 1.00
+      -- deux lignes sur cinq restent à zéro : le repli doit les ramasser
+      WHEN 'Son et lumière'     THEN CASE WHEN l.sort_order IN (14, 16) THEN 0
+                                          ELSE coutPrevu.v * 0.95 END
+      -- tout à zéro : le repli ne doit pas vider le bloc
+      WHEN 'Frais de tournage'  THEN 0
+    END, 2),
   20,
   -- withAutoValide : un montant écrit confirme la ligne. Une saisie à zéro est
   -- une saisie, donc elle est confirmée elle aussi.
@@ -674,6 +692,14 @@ SELECT
   '2026-12-01'
 FROM public.devis_lines l
 JOIN public.devis_categories c ON c.id = l.category_id
+-- Le coût prévu, par la règle de `calcLine` et non par une formule à soi.
+CROSS JOIN LATERAL (
+  SELECT CASE
+    WHEN l.regime IN ('Intermittent Technicien', 'Intermittent Artiste')
+      THEN l.tarif_ht * l.quantite * COALESCE(l.nb, 1) * 1.67
+    ELSE COALESCE(l.cout_ht, 0) * l.quantite * COALESCE(l.nb, 1)
+  END AS v
+) AS coutPrevu
 WHERE l.devis_id = '44444444-0000-0000-0000-000000000010'
   -- Post-production est volontairement absente : ses lignes n'ont aucune ligne
   -- de budget reel, donc elles sont « a faire », ce qui n'est pas « sans cout ».

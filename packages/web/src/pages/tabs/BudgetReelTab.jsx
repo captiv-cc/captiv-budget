@@ -1700,9 +1700,20 @@ function LotBlocsSection({
     </>
   )
 
-  // Mono-lot : pas d'accordéon, on renvoie directement les blocs en flux
+  // Mono-lot : pas d'accordéon, mais une carte quand même. Les blocs ont perdu
+  // la leur pour ne plus empiler trois bordures ; en multi-lot c'est la carte
+  // du lot qui les porte, et en mono-lot il n'y en a aucune. Sans celle-ci, six
+  // tableaux flotteraient à nu sur le fond de page, et c'est le cas de la
+  // majorité des projets.
   if (!isMultiLot) {
-    return <div className="space-y-5">{blocsContent}</div>
+    return (
+      <div
+        className="rounded-xl p-4 space-y-4"
+        style={{ border: '1px solid var(--brd)', background: 'var(--bg-surf)' }}
+      >
+        {blocsContent}
+      </div>
+    )
   }
 
   // Multi-lot : accordéon avec header coloré + mini-KPI lot
