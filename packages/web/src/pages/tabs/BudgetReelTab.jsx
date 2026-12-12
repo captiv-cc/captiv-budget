@@ -26,6 +26,7 @@ import {
   facturesRattachables,
   lignesARattacher,
   rattachementDeLaLigne,
+  identiteFacture,
 } from '../../lib/rattachementFacture'
 import { Link } from 'react-router-dom'
 import { useProjet } from '../ProjetLayout'
@@ -781,12 +782,22 @@ export default function BudgetReelTab() {
         // rattachementDeLaLigne, et pas un simple test sur facture_id : un
         // lot a facture unique rattache implicitement, et compter ces lignes
         // comme non rattachees annoncerait un travail qui n'existe pas.
+        //
+        // estCoutExterne, comme resteRegler trois lignes plus haut et comme
+        // « Couts rattaches » cote Factures : l'interne ne sort pas de la
+        // societe, donc il n'y a rien a rattacher a une facture. Sans ce
+        // filtre, la barre annoncait « Non rattache 5 910 € », on rattachait
+        // tout, et la page Factures ajoutait 0 € : deux nombres qu'on ne
+        // pouvait pas reconcilier.
         // e.lot_id, et non line.lot_id : une ligne de devis ne porte pas de
         // lot, c'est la saisie du reel qui le porte. Avec line.lot_id, en
         // scope global chaque ligne tombait sur les factures SANS lot, dont
         // il n'y en a qu'une, donc tout paraissait implicitement rattache et
         // le compteur restait a zero.
-        if (!rattachementDeLaLigne(e, facturesDuLot(e.lot_id ?? null)).factureId) {
+        if (
+          estCoutExterne(line.regime) &&
+          !rattachementDeLaLigne(e, facturesDuLot(e.lot_id ?? null)).factureId
+        ) {
           nonRattache += e.montant_ht || 0
         }
       } else {
@@ -803,7 +814,10 @@ export default function BudgetReelTab() {
       coutReelConfirme += a.montant_ht || 0
       coutReelProjete += a.montant_ht || 0
       if (!a.paye && estCoutExterne(a.regime)) resteRegler += a.montant_ht || 0
-      if (!rattachementDeLaLigne(a, facturesDuLot(a.lot_id ?? null)).factureId) {
+      if (
+        estCoutExterne(a.regime) &&
+        !rattachementDeLaLigne(a, facturesDuLot(a.lot_id ?? null)).factureId
+      ) {
         nonRattache += a.montant_ht || 0
       }
       tvaRecuperable += ((a.montant_ht || 0) * (Number(a.tva_rate) || 0)) / 100
@@ -1149,8 +1163,10 @@ export default function BudgetReelTab() {
       return
     }
     if (cibles.length > 3) {
-      const nom = factureId
-        ? factures.find((f) => f.id === factureId)?.numero || 'cette facture'
+      const cible = factureId ? factures.find((f) => f.id === factureId) : null
+      const ident = cible ? identiteFacture(cible) : null
+      const nom = ident
+        ? `${ident.titre}${ident.detail ? ` (${ident.detail})` : ''}`
         : 'aucune facture'
       if (!window.confirm(`Rattacher ${cibles.length} coûts à ${nom} ?`)) return
     }
@@ -1464,6 +1480,7 @@ export default function BudgetReelTab() {
             updateAdditif={updateAdditif}
             deleteAdditif={deleteAdditif}
             facturesSansLot={facturesDuLot(null)}
+            toutesFactures={factures}
             canEdit={canEdit}
           />
         )}
@@ -1782,6 +1799,7 @@ function LotBlocsSection({
                             facturesDuLot={facturesDuLot(lot.id)}
                             toutesFactures={factures}
                             lotDeLaLigne={lot.id}
+                            nomDuLot={lot.title}
                             onSelectFacture={
                               canEdit
                                 ? (id) => handlers.setFactureLigne({ id: line.id }, id)
@@ -1833,6 +1851,7 @@ function LotBlocsSection({
                         onDelete={() => handlers.deleteAdditif(a.id)}
                         facturesDuLot={facturesDuLot(a.lot_id ?? null)}
                         toutesFactures={factures}
+                        nomDuLot={a.lot_id ? lot.title : null}
                         onSelectFacture={
                           canEdit
                             ? (id) =>
@@ -1905,6 +1924,21 @@ function LotBlocsSection({
         className="rounded-xl p-4 space-y-4"
         style={{ border: '1px solid var(--brd)', background: 'var(--bg-surf)' }}
       >
+        {/* Le bouton de rattachement du lot, qui vit sinon dans l'en-tete de
+            l'accordeon. Le mono-lot n'a pas d'accordeon, donc sans cette
+            barre le cas le plus courant, qui est la majorite des projets,
+            n'aurait que les boutons de bloc : cinq menus a ouvrir la ou un
+            seul suffit. Meme piege que le selecteur de vue, rendu sous
+            isMultiLot a ses debuts. */}
+        {canEdit && lignesARattacher(lignesDuLot, reelByLine, null).length > 0 && (
+          <div className="flex justify-end">
+            <RattacherGroupe
+              nombre={lignesARattacher(lignesDuLot, reelByLine, null).length}
+              factures={facturesDuLot(lot.id)}
+              onRattacher={(id) => handlers.rattacherLeGroupe(lignesDuLot, id)}
+            />
+          </div>
+        )}
         {blocsContent}
       </div>
     )
@@ -2025,6 +2059,7 @@ function OrphanAdditifsSection({
   // Ces additifs n'ont pas de lot : leurs cibles sont les factures du projet
   // sans lot, deja filtrees par le parent.
   facturesSansLot,
+  toutesFactures,
   canEdit,
 }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -2112,6 +2147,7 @@ function OrphanAdditifsSection({
                       onChange={(f) => updateAdditif(a.id, f)}
                       onDelete={() => deleteAdditif(a.id)}
                       facturesDuLot={facturesSansLot}
+                      toutesFactures={toutesFactures}
                       onSelectFacture={
                         canEdit
                           ? (id) => updateAdditif(a.id, { facture_id: id || null })

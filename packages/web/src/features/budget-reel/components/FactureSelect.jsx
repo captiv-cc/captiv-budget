@@ -13,14 +13,59 @@ import { ChevronDown } from 'lucide-react'
 import {
   LIBELLE_STATUT_FACTURE,
   mentionDuRattachement,
+  identiteFacture,
+  nomCourtFacture,
 } from '../../../lib/rattachementFacture'
 
-const LARGEUR = 260
-const HAUTEUR_MAX = 300
+const LARGEUR = 300
+const HAUTEUR_MAX = 320
 
-/** Le nom court d'une facture : son numéro, sinon son objet, sinon son type. */
-function nomFacture(f) {
-  return f?.numero || f?.objet || f?.type || 'Facture'
+/**
+ * Une option du menu : le type en clair, le numéro et le montant dessous,
+ * l'état à droite.
+ *
+ * Avant, chaque option affichait `numero || objet || type`. Les factures pas
+ * encore émises n'ont pas de numéro, donc elles tombaient toutes sur l'objet,
+ * qui est le nom du projet : trois acomptes sous le même nom tronqué.
+ */
+function OptionFacture({ facture, choisie, onClick }) {
+  const { titre, detail } = identiteFacture(facture)
+  return (
+    <button
+      onClick={onClick}
+      className="w-full text-left px-3 py-1.5"
+      style={{
+        background: choisie ? 'var(--bg-elev)' : 'transparent',
+        border: 'none',
+        display: 'flex',
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        gap: 8,
+      }}
+    >
+      <span style={{ minWidth: 0 }}>
+        <span
+          style={{
+            display: 'block',
+            color: 'var(--txt)',
+            fontSize: 12,
+            fontWeight: choisie ? 600 : 400,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {titre}
+        </span>
+        {detail && (
+          <span style={{ display: 'block', color: 'var(--txt-3)', fontSize: 10 }}>{detail}</span>
+        )}
+      </span>
+      <span style={{ color: 'var(--txt-3)', fontSize: 10, flexShrink: 0 }}>
+        {LIBELLE_STATUT_FACTURE[facture.statut] || facture.statut}
+      </span>
+    </button>
+  )
 }
 
 export default function FactureSelect({
@@ -33,6 +78,9 @@ export default function FactureSelect({
   // manquant ou a une suppression, alors qu'elle est la, dans un autre lot.
   toutesFactures = [],
   lotDeLaLigne = null,
+  // Le titre du lot, pour l'en-tete du menu. Il repond a « de quel lot
+  // parle-t-on » une seule fois, au lieu de l'ecrire sur chaque ligne.
+  nomDuLot = null,
   canEdit = false,
   onSelect,
 }) {
@@ -70,7 +118,7 @@ export default function FactureSelect({
 
   if (factures.length === 0 && !factureId) {
     return (
-      <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>aucune facture sur ce lot</span>
+      <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>aucune facture rattachable</span>
     )
   }
 
@@ -116,7 +164,7 @@ export default function FactureSelect({
         }}
       >
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {choisie ? nomFacture(choisie) : posseSansFacture ? ' ' : ' '}
+          {choisie ? nomCourtFacture(choisie) : ' '}
           {mention && (
             <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>
               {choisie ? ' ' : ''}
@@ -144,6 +192,20 @@ export default function FactureSelect({
           }}
         >
           <div style={{ maxHeight: HAUTEUR_MAX - 40, overflowY: 'auto' }}>
+            {/* Le lot se dit une fois, en en-tete, plutot que sur chaque
+                ligne : toutes les factures proposees sont celles du lot de
+                la ligne, donc le repeter serait du bruit. */}
+            <div
+              className="px-3 pt-2 pb-1"
+              style={{
+                color: 'var(--txt-3)',
+                fontSize: 10,
+                textTransform: 'uppercase',
+                letterSpacing: '.06em',
+              }}
+            >
+              {nomDuLot ? `Factures du lot ${nomDuLot}` : 'Factures hors lot'}
+            </div>
             <button
               onClick={() => {
                 setOpen(false)
@@ -151,7 +213,7 @@ export default function FactureSelect({
               }}
               className="w-full text-left px-3 py-1.5 text-xs"
               style={{
-                background: !factureId ? 'var(--bg-el)' : 'transparent',
+                background: !factureId ? 'var(--bg-elev)' : 'transparent',
                 border: 'none',
                 color: 'var(--txt-3)',
               }}
@@ -159,30 +221,15 @@ export default function FactureSelect({
               Aucune
             </button>
             {factures.map((f) => (
-              <button
+              <OptionFacture
                 key={f.id}
+                facture={f}
+                choisie={f.id === factureId}
                 onClick={() => {
                   setOpen(false)
                   onSelect?.(f.id)
                 }}
-                className="w-full text-left px-3 py-1.5 text-xs"
-                style={{
-                  background: f.id === factureId ? 'var(--bg-el)' : 'transparent',
-                  border: 'none',
-                  color: 'var(--txt)',
-                  fontWeight: f.id === factureId ? 600 : 400,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                }}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {nomFacture(f)}
-                </span>
-                <span style={{ color: 'var(--txt-3)', fontSize: 10, flexShrink: 0 }}>
-                  {LIBELLE_STATUT_FACTURE[f.statut] || f.statut}
-                </span>
-              </button>
+              />
             ))}
           </div>
         </div>
@@ -274,31 +321,28 @@ export function RattacherGroupe({ nombre, factures = [], onRattacher }) {
             overflowY: 'auto',
           }}
         >
+          <div
+            className="px-3 pt-2 pb-1"
+            style={{
+              color: 'var(--txt-3)',
+              fontSize: 10,
+              textTransform: 'uppercase',
+              letterSpacing: '.06em',
+            }}
+          >
+            Rattacher à
+          </div>
           {factures.map((f) => (
-            <button
+            <OptionFacture
               key={f.id}
+              facture={f}
+              choisie={false}
               onClick={(ev) => {
                 ev.stopPropagation()
                 setOpen(false)
                 onRattacher?.(f.id)
               }}
-              className="w-full text-left px-3 py-1.5 text-xs"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--txt)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 8,
-              }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {nomFacture(f)}
-              </span>
-              <span style={{ color: 'var(--txt-3)', fontSize: 10, flexShrink: 0 }}>
-                {LIBELLE_STATUT_FACTURE[f.statut] || f.statut}
-              </span>
-            </button>
+            />
           ))}
         </div>
       )}

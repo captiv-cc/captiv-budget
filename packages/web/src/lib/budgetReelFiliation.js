@@ -108,7 +108,12 @@ export function messageDeplacement({
 }) {
   let phrase = `Le budget réel passera sur ${devis}. `
 
-  if (nSuivent === 0) {
+  if (nSuivent === 0 && nOrphelins > 0) {
+    // Ne jamais rassurer ici. C'est l'etat de tous les devis dupliques avant
+    // que la filiation soit gardee : il y a tout a perdre, et le retour n'est
+    // pas propose, puisqu'on ne deplace que vers une version plus recente.
+    phrase += 'Aucun coût ne pourra suivre.'
+  } else if (nSuivent === 0) {
     phrase += "Aucun coût n'est encore saisi, seul le prévisionnel change."
   } else if (nSuivent === 1) {
     phrase +=

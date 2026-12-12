@@ -43,6 +43,7 @@ export default function LineRow({
   facturesDuLot,
   toutesFactures,
   lotDeLaLigne,
+  nomDuLot,
   onSelectFacture,
 }) {
   const [editing, setEditing] = useState(false)
@@ -190,6 +191,7 @@ export default function LineRow({
               factures={facturesDuLot || []}
               toutesFactures={toutesFactures || []}
               lotDeLaLigne={lotDeLaLigne}
+              nomDuLot={nomDuLot}
               canEdit={Boolean(onSelectFacture)}
               onSelect={(id) => onSelectFacture?.(id)}
             />

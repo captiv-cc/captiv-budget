@@ -7,6 +7,7 @@
 import { X } from 'lucide-react'
 import { InlineInput, InlineNumberInput, StatusToggle } from './atoms'
 import FactureSelect from './FactureSelect'
+import { rattachementDeLaLigne } from '../../../lib/rattachementFacture'
 
 export default function AdditifRow({
   entry: a,
@@ -16,6 +17,7 @@ export default function AdditifRow({
   // Deja filtrees par facturesRattachables, pour le lot de l additif.
   facturesDuLot,
   toutesFactures,
+  nomDuLot,
   onSelectFacture,
 }) {
   return (
@@ -47,11 +49,12 @@ export default function AdditifRow({
       <td className="px-3 py-1.5">
         <span className="inline-flex items-center w-full">
           <FactureSelect
-            factureId={a.facture_id || null}
-            implicite={false}
+            factureId={rattachementDeLaLigne(a, facturesDuLot).factureId}
+            implicite={rattachementDeLaLigne(a, facturesDuLot).implicite}
             factures={facturesDuLot || []}
             toutesFactures={toutesFactures || []}
             lotDeLaLigne={a.lot_id ?? null}
+            nomDuLot={nomDuLot}
             canEdit={Boolean(onSelectFacture)}
             onSelect={(id) => onSelectFacture?.(id)}
           />

@@ -56,6 +56,23 @@ describe('planifierReaffectation', () => {
 
 
 describe('messageDeplacement', () => {
+  it('ne rassure pas quand aucun coût ne peut suivre', () => {
+    // Le cas de TOUS les devis de production : dupliques avant que la
+    // filiation soit gardee, donc aucun ne suit. Dire « Aucun cout n'est
+    // encore saisi » au moment ou 26 580 € vont devenir invisibles est le
+    // contraire de ce qu'il faut lire avant de confirmer.
+    const m = messageDeplacement({
+      nSuivent: 0,
+      nOrphelins: 24,
+      eurosOrphelins: 26580.08,
+      devis: 'DE202612-001-V02',
+      formatEuros: (n) => `${n} €`,
+    })
+    expect(m).not.toContain("Aucun coût n'est encore saisi")
+    expect(m).toContain('Aucun coût ne pourra suivre')
+    expect(m).toContain('24 coûts')
+  })
+
   it('accorde le singulier', () => {
     const m = messageDeplacement({ nSuivent: 1, nOrphelins: 0, eurosOrphelins: 0, devis: 'V02' })
     expect(m).toContain('Le coût déjà saisi sera rattaché à la ligne correspondante')

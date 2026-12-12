@@ -17,6 +17,7 @@ import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { notify } from '../../lib/notify'
 import { confirm, prompt } from '../../lib/confirm'
 import { planifierReaffectation, messageDeplacement } from '../../lib/budgetReelFiliation'
+import { lireToutesLesPages } from '../../lib/pagination'
 import { duplicateDevisVersion } from '../../lib/devisDuplicate'
 import { fmtEur, fmtPct } from '../../lib/cotisations'
 import {
@@ -285,19 +286,32 @@ export default function DevisTab() {
 
     // Les lignes de la version cible et celles des versions traversées : un
     // saut de la V1 à la V3 remonte la filiation en deux temps.
+    // Paginees, et triees sur l'id, qui est unique : PostgREST tronque a
+    // 1 000 lignes sans le dire, et un lot garni sur trois ou quatre versions
+    // les depasse. Une ligne cible tronquee ferait classer ses couts en
+    // orphelins, donc disparaitre, ce qui est exactement le bug que ce code
+    // repare.
     const idsDuLot = (devisByLot[lot.id] || []).map((d) => d.id)
-    const { data: lignesDuLot } = await supabase
-      .from('devis_lines')
-      .select('id, devis_id, source_line_id')
-      .in('devis_id', idsDuLot.length ? idsDuLot : [devisCible.id])
+    const lignesDuLot = await lireToutesLesPages((de, a) =>
+      supabase
+        .from('devis_lines')
+        .select('id, devis_id, source_line_id')
+        .in('devis_id', idsDuLot.length ? idsDuLot : [devisCible.id])
+        .order('id', { ascending: true })
+        .range(de, a),
+    )
 
     const cibles = (lignesDuLot || []).filter((l) => l.devis_id === devisCible.id)
     const autres = (lignesDuLot || []).filter((l) => l.devis_id !== devisCible.id)
 
-    const { data: coutsDuLot } = await supabase
-      .from('budget_reel')
-      .select('id, devis_line_id, is_additif, montant_ht')
-      .eq('lot_id', lot.id)
+    const coutsDuLot = await lireToutesLesPages((de, a) =>
+      supabase
+        .from('budget_reel')
+        .select('id, devis_line_id, is_additif, montant_ht')
+        .eq('lot_id', lot.id)
+        .order('id', { ascending: true })
+        .range(de, a),
+    )
 
     const plan = planifierReaffectation(coutsDuLot, cibles, autres)
 
@@ -320,6 +334,7 @@ export default function DevisTab() {
     // Les coûts d'abord : si le lot bascule et qu'une ré-affectation échoue
     // ensuite, l'écran se vide. Dans l'autre sens, un échec laisse le lot sur
     // l'ancienne version, où tout s'affiche encore.
+    let deplaces = 0
     for (const { reelId, versLigne } of plan.aDeplacer) {
       const { error: errReel } = await supabase
         .from('budget_reel')
@@ -327,9 +342,21 @@ export default function DevisTab() {
         .eq('id', reelId)
       if (errReel) {
         console.error('[deplacerBudget] réaffectation', errReel)
-        notify.error('Les coûts n\'ont pas pu suivre : le budget n\'a pas été déplacé')
+        // Dire ce qui a bouge, pas seulement ce qui n'a pas bouge. Les
+        // premiers couts pointent deja sur la version cible pendant que le
+        // lot reference encore l'ancienne, donc ils ont disparu de l'ecran.
+        // Relancer les rattrape : la regle saute ceux qui sont deja en place.
+        notify.error(
+          deplaces === 0
+            ? "Les coûts n'ont pas pu suivre : le budget n'a pas été déplacé."
+            : `Interrompu après ${deplaces} coût${deplaces > 1 ? 's' : ''} sur ` +
+              `${plan.aDeplacer.length}. Le budget n'a pas été déplacé, et ces ` +
+              `${deplaces > 1 ? 'coûts ne s\'affichent plus' : 'coût ne s\'affiche plus'} ` +
+              `tant que vous ne relancez pas.`,
+        )
         return
       }
+      deplaces += 1
     }
 
     const { data, error } = await supabase

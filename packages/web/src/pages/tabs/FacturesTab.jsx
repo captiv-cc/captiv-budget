@@ -282,7 +282,7 @@ function FactureLine({
           {couts ? (
             <>
               <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-                Coûts {fmtEur(Number(couts.couts_externes) || 0)}
+                Coûts rattachés {fmtEur(Number(couts.couts_externes) || 0)}
                 {Number(couts.couts_internes) > 0 && (
                   <span> dont {fmtEur(Number(couts.couts_internes))} interne</span>
                 )}
@@ -730,18 +730,21 @@ export default function FacturesTab() {
     const liste = data || []
     setFactures(liste)
 
-    const ids = liste.map((f) => f.id)
-    if (ids.length > 0) {
-      const { data: agg } = await supabase
+    // Filtree sur le projet et paginee, plutot que sur la liste des
+    // identifiants : quelques milliers d'UUID dans l'URL butent sur la
+    // longueur maximale d'une query string, et PostgREST tronque a 1 000
+    // lignes sans le dire.
+    const agg = await lireToutesLesPages((de, a) =>
+      supabase
         .from('v_facture_couts')
         .select('facture_id, couts_externes, couts_internes, nb_lignes')
-        .in('facture_id', ids)
-      const table = {}
-      for (const l of agg || []) table[l.facture_id] = l
-      setCoutsParFacture(table)
-    } else {
-      setCoutsParFacture({})
-    }
+        .eq('project_id', projectId)
+        .order('facture_id', { ascending: true })
+        .range(de, a),
+    )
+    const table = {}
+    for (const l of agg || []) table[l.facture_id] = l
+    setCoutsParFacture(table)
     setLoading(false)
   }, [projectId])
 

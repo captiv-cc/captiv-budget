@@ -4,6 +4,8 @@ import {
   rattachementDeLaLigne,
   lignesARattacher,
   mentionDuRattachement,
+  identiteFacture,
+  nomCourtFacture,
   LIBELLE_STATUT_FACTURE,
 } from './rattachementFacture'
 
@@ -174,6 +176,14 @@ describe('mentionDuRattachement', () => {
     )
   })
 
+  it('ne parle pas de lot pour une ligne qui n’en a pas', () => {
+    // Un additif orphelin : ses cibles sont les factures du projet sans lot,
+    // donc « seule facture du lot » nommerait un lot qui n'existe pas.
+    expect(mentionDuRattachement({ facture: fSansLot, lotDeLaLigne: null, implicite: true })).toBe(
+      'seule facture hors lot',
+    )
+  })
+
   it("n'emploie pas de tiret cadratin", () => {
     const toutes = [
       mentionDuRattachement({ facture: null, factureId: 'x' }),
@@ -182,6 +192,75 @@ describe('mentionDuRattachement', () => {
       mentionDuRattachement({ facture: f1, lotDeLaLigne: 'lotA', implicite: true }),
     ].join(' ')
     expect(toutes).not.toContain('\u2014')
+  })
+})
+
+describe('identiteFacture', () => {
+  // fmtEur pose une espace fine insécable avant l'euro, et c'est lui qui en
+  // décide, pas ce test : on compare le contenu, pas l'espacement.
+  const sansFines = (t) => t.replace(/[\u202f\u00a0]/g, ' ')
+
+  it('nomme le type, et met le numéro et le montant en détail', () => {
+    expect(
+      identiteFacture({
+        type: 'acompte_intermediaire',
+        numero: 'F-2026-0042',
+        montant_ht: 6000,
+      }),
+    ).toMatchObject({ titre: 'Acompte intermédiaire' })
+    expect(
+      sansFines(
+        identiteFacture({
+          type: 'acompte_intermediaire',
+          numero: 'F-2026-0042',
+          montant_ht: 6000,
+        }).detail,
+      ),
+    ).toBe('F-2026-0042 · 6 000,00 €')
+  })
+
+  it('se passe du numéro quand la facture n’est pas encore émise', () => {
+    // Le cas qui a motivé ce changement : sans numéro, le menu retombait sur
+    // l'objet, qui est le nom du projet, donc le même sur toutes les factures.
+    const r = identiteFacture({ type: 'acompte', numero: null, montant_ht: 12000 })
+    expect(r.titre).toBe('Acompte')
+    expect(sansFines(r.detail)).toBe('12 000,00 €')
+  })
+
+  it('nomme le solde et la globale avec le vocabulaire de la page Factures', () => {
+    expect(identiteFacture({ type: 'solde', montant_ht: 8000 }).titre).toBe('Solde')
+    expect(identiteFacture({ type: 'globale', montant_ht: 1600 }).titre).toBe('Facture globale')
+  })
+
+  it("n'affiche jamais l'objet, qui est le même pour tout le projet", () => {
+    const r = identiteFacture({
+      type: 'acompte',
+      numero: null,
+      objet: 'PROJET TEST-001 : Festival de test',
+      montant_ht: 2000,
+    })
+    expect(r.titre).toBe('Acompte')
+    expect(r.detail).not.toContain('Festival')
+  })
+
+  it('ne casse pas sans facture', () => {
+    expect(identiteFacture(null)).toEqual({ titre: 'Facture', detail: '' })
+  })
+})
+
+describe('nomCourtFacture', () => {
+  it('rend le numéro quand il existe', () => {
+    expect(nomCourtFacture({ type: 'solde', numero: 'F-2026-0031' })).toBe('F-2026-0031')
+  })
+
+  it('rend le type quand la facture n’a pas de numéro', () => {
+    expect(nomCourtFacture({ type: 'acompte', numero: null })).toBe('Acompte')
+  })
+
+  it("ne rend jamais l'objet", () => {
+    expect(nomCourtFacture({ type: 'acompte', objet: 'PROJET TEST-001 : Festival' })).toBe(
+      'Acompte',
+    )
   })
 })
 

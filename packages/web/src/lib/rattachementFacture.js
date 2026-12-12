@@ -15,6 +15,9 @@
 // pas une écriture : tant que personne ne choisit, rien n'est posé.
 // ════════════════════════════════════════════════════════════════════════════
 
+import { TYPES } from './factureStatuts'
+import { fmtEur } from './cotisations'
+
 /** Les trois états d'une facture à laquelle on peut rattacher un coût. */
 export const LIBELLE_STATUT_FACTURE = {
   planifiee: 'Prévue',
@@ -132,6 +135,56 @@ export function mentionDuRattachement({
   if (!facture) return null
   if (facture.statut === 'annulee') return 'facture annulée'
   if ((facture.lot_id ?? null) !== (lotDeLaLigne ?? null)) return 'hors lot'
-  if (implicite) return 'seule facture du lot'
+  // Une ligne sans lot (un additif orphelin) vise les factures du projet sans
+  // lot : parler « du lot » nommerait un lot qui n'existe pas.
+  if (implicite) return lotDeLaLigne ? 'seule facture du lot' : 'seule facture hors lot'
   return null
+}
+
+/**
+ * De quelle facture on parle : son type, puis son numero et son montant.
+ *
+ * Le menu affichait `numero || objet || type`. Une facture pas encore emise
+ * n'a pas de numero, donc il retombait sur l'objet, qui vaut
+ * « PROJET TEST-001 : Festival de test » sur TOUTES les factures du projet,
+ * tronque a la largeur du menu. Trois acomptes se presentaient sous le meme
+ * nom, et choisir revenait a deviner.
+ *
+ * Ce qui identifie vraiment une facture pour celui qui la lit, c'est son
+ * type : un acompte, un solde, une globale. Le numero vient apres, et il
+ * n'existe qu'une fois la facture emise. Le montant les departage quand deux
+ * acomptes se suivent.
+ *
+ * Le vocabulaire vient de `factureStatuts.TYPES`, celui de la page Factures.
+ * L'y reprendre plutot que de le redefinir est ce qui garantit que les deux
+ * ecrans nomment la meme chose pareil. C'est aussi pourquoi ce module, pur
+ * par ailleurs, importe un fichier qui porte des icones : une seule source
+ * vaut mieux qu'une purete de facade.
+ *
+ * @param {{type?: string, numero?: string|null, montant_ht?: number}|null} facture
+ * @returns {{titre: string, detail: string}}
+ */
+export function identiteFacture(facture) {
+  if (!facture) return { titre: 'Facture', detail: '' }
+
+  const titre = TYPES.find((t) => t.key === facture.type)?.label || 'Facture'
+
+  const morceaux = []
+  if (facture.numero) morceaux.push(facture.numero)
+  if (facture.montant_ht != null) morceaux.push(fmtEur(Number(facture.montant_ht)))
+
+  return { titre, detail: morceaux.join(' · ') }
+}
+
+/**
+ * Le nom court d'une facture, pour la cellule refermee : son numero, et a
+ * defaut son type. Jamais l'objet, qui est le meme pour tout le projet.
+ *
+ * @param {{type?: string, numero?: string|null}|null} facture
+ * @returns {string}
+ */
+export function nomCourtFacture(facture) {
+  if (!facture) return ''
+  if (facture.numero) return facture.numero
+  return TYPES.find((t) => t.key === facture.type)?.label || 'Facture'
 }
