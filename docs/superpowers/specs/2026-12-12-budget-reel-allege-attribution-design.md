@@ -371,23 +371,28 @@ Interne, et des lignes sans coût réel (pour le repli).
 
 ---
 
-## 10. Risque connu, non traité ici
+## 10. Risque connu, traité depuis
 
-**Déplacer le budget vers un devis plus récent casse le lien des coûts.**
-`DevisTab.jsx` (`deplacerBudget`) et `lib/devisDuplicate.js` ré-affectent
-`projet_membres.devis_line_id` mais **pas** `budget_reel.devis_line_id`. Après un
-déplacement, les lignes de budget réel pointent sur les lignes de l'ancien
-devis ; comme `reelByLine` est indexé sur `devis_line_id`, elles disparaissent
-des deux vues tout en existant en base avec leur `lot_id`.
+**Déplacer le budget vers un devis plus récent cassait le lien des coûts**, et
+avec un `facture_id` dessus, ces lignes auraient été comptées dans les coûts
+d'une facture sans être visibles nulle part : l'anti-objectif du rattachement
+invisible, par un chemin que ce chantier n'a pas créé mais qu'il aurait
+aggravé.
 
-Le message de confirmation du déplacement promet pourtant que « les coûts déjà
-saisis restent ».
+**Corrigé le 12/12/2026, avant de commencer cette livraison.**
+`devis_lines.source_line_id` (migration `20261212210000`, poussée en
+production) garde la filiation que la duplication jetait, et
+`lib/budgetReelFiliation.js` dresse le plan de ré-affectation. Mesuré par le
+vrai chemin de l'app : 24 coûts sur 24 suivent le déplacement, contre 0 avant.
 
-**Avec un `facture_id` dessus, ces lignes seraient comptées dans les coûts d'une
-facture sans être visibles nulle part** : l'anti-objectif du rattachement
-invisible, par un chemin que ce chantier n'a pas créé mais qu'il aggrave.
-
-Hors sujet ici, à traiter pour lui-même.
+Il reste une limite assumée : **les devis dupliqués avant cette migration
+n'ont pas de filiation**, donc leurs coûts ne suivront pas un déplacement. La
+confirmation l'annonce avant de demander l'accord, avec leur nombre et leur
+montant. Une ligne de budget réel dans ce cas reste rattachée à son ancienne
+ligne de devis ; si elle porte en plus un `facture_id`, elle comptera dans les
+coûts de sa facture sans s'afficher dans le budget réel. **C'est le seul
+chemin par lequel l'anti-objectif subsiste**, et il se referme à mesure que
+les devis se redupliquent.
 
 ---
 
