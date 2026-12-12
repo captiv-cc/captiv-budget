@@ -47,10 +47,18 @@ export function StatusToggle({ isEstime, _valide, paye, onConfirmAtPrevu, onTogg
     title = 'Estimé · clic pour confirmer le coût au prévu'
     onClick = onConfirmAtPrevu
   } else {
-    // saisi (auto-validé) mais non payé
+    // Saisi (auto-validé) mais non payé : l'état d'arrivée de la saisie, donc
+    // le plus fréquent. En bleu vif, vingt-quatre pastilles saturées tiraient
+    // l'œil sur la colonne la moins utile de la page. Elle reste cliquable et
+    // garde son infobulle ; ce qui reste à faire est dit ailleurs, par « Reste
+    // à régler » dans la barre d'engagement.
+    //
+    // L'ambre de « estimé » et le vert de « payé » ne bougent pas : l'un
+    // signale un coût qui manque, l'autre une bonne nouvelle. Ni l'un ni
+    // l'autre n'est l'état par défaut.
     _state = 'valide'
-    color = 'var(--blue)'
-    fill = true
+    color = 'var(--txt-3)'
+    fill = false
     Icon = Check
     title = 'Validé · clic pour marquer payé'
     onClick = onTogglePaye
@@ -75,7 +83,7 @@ export function StatusToggle({ isEstime, _valide, paye, onConfirmAtPrevu, onTogg
         cursor: onClick ? 'pointer' : 'default',
       }}
     >
-      {Icon && <Icon className="w-2.5 h-2.5" style={{ color: 'white' }} />}
+      {Icon && <Icon className="w-2.5 h-2.5" style={{ color: fill ? 'white' : color }} />}
     </button>
   )
 }

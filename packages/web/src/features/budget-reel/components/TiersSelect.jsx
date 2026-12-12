@@ -145,7 +145,9 @@ export default function TiersSelect({
           {tiers?.id ? (
             tiers.nom
           ) : (
-            <span style={{ opacity: 0.45 }}>{peutChoisirPersonne ? 'Tiers…' : 'Fournisseur…'}</span>
+            // Une cellule vide dit la meme chose qu'un « Tiers… » gris, sans
+            // le repeter sur chaque ligne qui n'en a pas encore.
+            <span />
           )}
         </span>
         {tiers?.id && (

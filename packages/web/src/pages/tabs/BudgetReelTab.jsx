@@ -1358,7 +1358,7 @@ function LotBlocsSection({
   // Contenu des blocs (code migré de la version mono-lot, inchangé fonctionnellement)
   const blocsContent = (
     <>
-      {cats.map((cat) => {
+      {cats.map((cat, iCat) => {
         const allCatLines = linesForCat(cat.id)
         const allCatAdditifs = additifsForCat(cat)
         if (allCatLines.length === 0 && allCatAdditifs.length === 0) return null
@@ -1422,17 +1422,20 @@ function LotBlocsSection({
           allCatLines.length - catLines.length + (allCatAdditifs.length - catAdditifs.length)
 
         return (
+          /* Le bloc n'est plus une carte dans une carte dans une carte : il
+             perd sa bordure et son fond propres, et un filet le sépare du
+             suivant. Trois niveaux de bordures imbriquées, c'était trois fois
+             la même information. */
           <div
             key={cat.id}
             className="rounded-xl overflow-hidden"
-            style={{ border: '1px solid var(--brd)', background: 'var(--bg-surf)' }}
+            style={iCat > 0 ? { borderTop: '1px solid var(--brd-sub)', paddingTop: 4 } : undefined}
           >
             {/* En-tête bloc (cliquable pour replier/déplier) */}
             <div
               className="flex items-center gap-3 px-4 py-2.5"
               onClick={() => handlers.toggleBlocCollapsed(cat.id)}
               style={{
-                background: 'var(--bg-elev)',
                 borderBottom: isBlocCollapsed ? 'none' : '1px solid var(--brd-sub)',
                 cursor: 'pointer',
                 userSelect: 'none',
@@ -1447,20 +1450,15 @@ function LotBlocsSection({
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ background: blocInfo.color }}
               />
-              <span
-                className="text-[11px] font-bold uppercase tracking-widest flex-1"
-                style={{ color: blocInfo.color }}
-              >
+              {/* Du texte, pas des capitales colorées. Et le nombre de lignes
+                  toujours affiché, pas seulement quand le bloc est replié :
+                  c'est là qu'on le cherche. */}
+              <span className="text-xs font-semibold flex-1" style={{ color: 'var(--txt)' }}>
                 {blocInfo.label}
-                {isBlocCollapsed && (
-                  <span
-                    className="ml-2 normal-case tracking-normal"
-                    style={{ color: 'var(--txt-3)', fontWeight: 500, fontSize: 10 }}
-                  >
-                    · {allCatLines.length + allCatAdditifs.length} ligne
-                    {allCatLines.length + allCatAdditifs.length > 1 ? 's' : ''}
-                  </span>
-                )}
+                <span className="ml-2" style={{ color: 'var(--txt-3)', fontWeight: 400 }}>
+                  {allCatLines.length + allCatAdditifs.length} ligne
+                  {allCatLines.length + allCatAdditifs.length > 1 ? 's' : ''}
+                </span>
               </span>
               {nbEstimes >= 2 && (
                 <button
@@ -1548,6 +1546,7 @@ function LotBlocsSection({
                           <LineRow
                             key={line.id}
                             line={line}
+                            lignesDuBloc={allCatLines}
                             prixVenteHT={venduHT}
                             coutPrevu={cp}
                             hasConvenu={hasConvenu}
