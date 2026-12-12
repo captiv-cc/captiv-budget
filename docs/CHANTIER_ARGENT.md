@@ -7,9 +7,14 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : étapes 1 à 4 livrées le 11/12/2026, modale de facture refaite le
-12/12/2026, allègement du budget réel livré le 12/12/2026, étape 5 conçue et
-non commencée, étape 6 non commencée.**
+**État : étapes 1 à 5 livrées, la 5 le 12/12/2026, modale de facture refaite le
+12/12/2026, allègement du budget réel livré le 12/12/2026, étape 6 non
+commencée.**
+
+**Les deux migrations de l'étape 5 ne sont pas poussées** :
+`20261213090000_budget_reel_facture_id.sql` et
+`20261213091000_v_facture_couts.sql`, appliquées en local seulement, en
+attente que Hugo les nomme.
 
 **Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
 budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
@@ -31,6 +36,41 @@ migration `20261212110000_factures_hors_projet.sql` est passée en production.
 La page Compta a été réparée au passage : elle n'affichait qu'une facture sur
 cinq et annonçait 0 € en attente sur 2 400 € dus, parce qu'elle filtrait sur un
 vocabulaire de statuts que la base n'emploie pas.
+
+**Étape 5.** Chaque coût du budget réel peut désigner la facture client à
+laquelle il se rapporte. Une colonne « Facture client » dans la vue par poste,
+un menu qui ne propose que les factures du lot non annulées, et deux boutons
+de rattachement groupé, sur l'en-tête d'un bloc et sur celui d'un lot. Un lot
+qui n'a qu'une facture rattache implicitement, sans rien écrire : un clic
+l'écrit. Ce qui n'est rattaché à rien se lit dans la barre, en gris, parce que
+c'est l'état normal d'un projet en cours. Côté Factures, chaque ligne dit ce
+qu'elle a coûté et ce qui reste, l'interne compté à part, le dépassement en
+rouge sans rien bloquer.
+
+Quatre choses qui n'étaient pas dans la conception et qui s'y sont ajoutées :
+les additifs ont la colonne aussi, sans quoi des dépenses n'auraient compté
+dans aucune facture ; une facture d'un autre lot s'annonce « hors lot » et non
+« facture non visible », qui faisait croire à une suppression ; une facture
+annulée encore rattachée se signale, sans quoi l'argent paraissait affecté
+alors qu'il ne l'était plus ; et les quatre mentions vivent dans une règle
+testée à part, pour que l'écran ne les re-décide pas.
+
+Ce qui reste ouvert après l'étape 5 :
+
+- **La sélection multiple**, demandée par Hugo le 12/12/2026 : cocher des
+  lignes dans la vue par poste, puis leur appliquer d'un coup un statut, une
+  facture ou un tiers. L'écriture groupée est déjà écrite pour l'accueillir :
+  `rattacherLeGroupe(lignes, factureId)` prend une liste de lignes, jamais un
+  identifiant de bloc.
+- **Le cas « lot sans facture » n'est pas dans le seed.** Il faudrait un
+  troisième lot avec son devis, et huit fichiers de tests SQL se calent sur
+  les deux lots actuels. Vérifié à la main le 12/12/2026 en annulant
+  temporairement les factures du lot 1.
+- **Le format de la colonne « reste »** se figera à l'étape 6, qui s'en
+  servira vraiment. Et le « payé déductible » y est reporté.
+- **La vue par tiers n'est pas un lieu de rattachement**, et c'est voulu :
+  `grouperParTiers` réunit un tiers tous lots confondus, donc un groupe
+  chevauche plusieurs jeux de factures.
 
 Deux choses à savoir avant de reprendre :
 
