@@ -13,6 +13,18 @@
 --   HTTP 400 {"code":"PGRST123","message":"Use of aggregate functions is not allowed"}
 -- D'où cette vue, et non une requête.
 --
+-- ELLE RÉSOUT AUSSI LE RATTACHEMENT IMPLICITE. Un lot qui n'a qu'une facture
+-- rattachable se passe de rattachement écrit : il n'y a pas d'autre réponse
+-- possible. Le budget réel le calcule déjà dans le navigateur ; si la vue ne
+-- le faisait pas, la page Factures resterait muette sur la configuration la
+-- plus courante, un lot et une facture globale, où elle devrait être la plus
+-- simple.
+--
+-- La règle vit donc à deux endroits, ici et dans `rattachementFacture.js`,
+-- parce que les deux écrans ne lisent pas la même chose. `supabase/tests/
+-- facture_couts_implicite.sql` existe pour qu'elles ne divergent pas en
+-- silence : il rejoue les mêmes cas que les tests JS.
+--
 -- security_invoker = on : la RLS de l'appelant s'applique aux tables
 -- dessous, donc chacun ne voit que les projets qu'il peut déjà lire. Sans
 -- elle, la vue tournerait avec les droits de son propriétaire et montrerait
@@ -49,27 +61,56 @@
 
 CREATE OR REPLACE VIEW public.v_facture_couts
 WITH (security_invoker = on) AS
+
+-- Les cibles possibles, par lot. C'est `facturesRattachables(factures, lotId)`
+-- du JS, mot pour mot : les factures du projet dont le lot est celui-ci, les
+-- annulées exclues. Un lot NULL est un lot comme un autre, celui des factures
+-- posées avant qu'un devis soit signé.
+WITH cibles AS (
+  SELECT f.project_id,
+         f.lot_id,
+         count(*)                            AS nb,
+         (array_agg(f.id ORDER BY f.id))[1]  AS seule
+    FROM public.factures f
+   WHERE f.statut <> 'annulee'
+     AND f.project_id IS NOT NULL
+   GROUP BY f.project_id, f.lot_id
+),
+
+-- Chaque coût, et la facture à laquelle il revient. C'est
+-- `rattachementDeLaLigne(saisie, cibles)` : le `facture_id` écrit l'emporte
+-- toujours ; sinon, et SEULEMENT si le lot n'a qu'une cible, celle-là.
+--
+-- `nb = 1`, et non `nb >= 1` : dès qu'il y a deux factures, il n'y a plus de
+-- réponse évidente, et deviner déplacerait de l'argent sans que personne ne
+-- l'ait demandé.
+couts AS (
+  SELECT
+    coalesce(br.facture_id, CASE WHEN c.nb = 1 THEN c.seule END) AS facture_id,
+    br.project_id,
+    br.montant_ht,
+    coalesce(dl.regime, br.regime) AS regime
+  FROM public.budget_reel br
+  LEFT JOIN public.devis_lines dl ON dl.id = br.devis_line_id
+  LEFT JOIN cibles c
+    ON c.project_id = br.project_id
+   -- IS NOT DISTINCT FROM, et non `=` : un coût sans lot doit rejoindre les
+   -- factures sans lot, et `NULL = NULL` ne vaut pas vrai.
+   AND c.lot_id IS NOT DISTINCT FROM br.lot_id
+  WHERE br.montant_ht IS NOT NULL
+)
+
 SELECT
-  br.facture_id,
-  -- Le projet, pour que la page Factures filtre dessus plutot que d'envoyer
-  -- la liste de ses identifiants de facture dans l'URL : quelques milliers
-  -- d'UUID butent sur la longueur maximale d'une query string bien avant que
-  -- PostgREST ne tronque.
-  br.project_id,
-  coalesce(
-    sum(br.montant_ht) FILTER (WHERE coalesce(dl.regime, br.regime) IS DISTINCT FROM 'Interne'),
-    0
-  )::numeric AS couts_externes,
-  coalesce(
-    sum(br.montant_ht) FILTER (WHERE coalesce(dl.regime, br.regime) = 'Interne'),
-    0
-  )::numeric AS couts_internes,
+  facture_id,
+  project_id,
+  coalesce(sum(montant_ht) FILTER (WHERE regime IS DISTINCT FROM 'Interne'), 0)::numeric
+    AS couts_externes,
+  coalesce(sum(montant_ht) FILTER (WHERE regime = 'Interne'), 0)::numeric
+    AS couts_internes,
   count(*)::integer AS nb_lignes
-FROM public.budget_reel br
-LEFT JOIN public.devis_lines dl ON dl.id = br.devis_line_id
-WHERE br.facture_id IS NOT NULL
-  AND br.montant_ht IS NOT NULL
-GROUP BY br.facture_id, br.project_id;
+FROM couts
+WHERE facture_id IS NOT NULL
+GROUP BY facture_id, project_id;
 
 COMMENT ON VIEW public.v_facture_couts IS
   'Par facture client : les coûts rattachés (hors interne), l''interne à part, et le nombre de lignes. Le régime vient de la ligne de devis, comme côté JS. security_invoker : chacun ne voit que ses projets.';
