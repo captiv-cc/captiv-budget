@@ -296,6 +296,32 @@ Les deux risques connus :
   dépend de quand le client règle.
 - Bloquer un déverrouillage de devis déjà facturé. On avertit, on ne bloque pas.
 
+### Le rattachement implicite, tranché le 12/12/2026
+
+Un lot qui n'a qu'une facture rattachable se passe de rattachement écrit.
+Le budget réel le calculait dans le navigateur ; la page Factures, qui lit
+un agrégat serveur, ne voyait que l'explicite et restait donc muette sur la
+configuration la plus courante, un lot et une facture globale.
+
+Trois sorties étaient possibles : résoudre l'implicite dans la vue, écrire
+le rattachement à la naissance de la facture unique, ou l'assumer et le dire
+côté Factures. **Hugo a choisi la première.** La deuxième écrivait des
+données que personne n'a demandées et contredisait une décision déjà prise,
+la troisième laissait le cas le plus fréquent à faire à la main.
+
+La règle vit donc à deux endroits, `rattachementFacture.js` et la vue
+`v_facture_couts`, parce que les deux écrans ne lisent pas la même chose.
+`supabase/tests/facture_couts_implicite.sql` rejoue les mêmes cas que les
+tests JS et refuse de passer si l'un des deux dérive.
+
+### Le régime se lit sur la ligne de devis, jamais sur budget_reel
+
+`budget_reel.regime` est une copie nullable qu'aucun trigger ne tient à jour,
+renseignée depuis le 11/12/2026 seulement. Toute ligne antérieure vaut NULL,
+et `NULL IS DISTINCT FROM 'Interne'` vaut vrai : une vue qui filtre dessus
+compte en coût externe tout le budget réel déjà en production, interne
+compris. La relecture l'a trouvé avant que la migration parte.
+
 ### Ce qui reste ouvert sur l'étape 2
 
 - **Le format de date attendu par Qonto n'est pas vérifié.** L'échéance sort
