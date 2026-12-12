@@ -34,6 +34,7 @@ import { isIntermittentLike, refCout } from '../../features/budget-reel/utils'
 import { Th } from '../../features/budget-reel/components/atoms'
 import KpiBar from '../../features/budget-reel/components/KpiBar'
 import LotScopeSelector from '../../components/LotScopeSelector'
+import VueSelector from '../../features/budget-reel/components/VueSelector'
 import FiltersBar from '../../features/budget-reel/components/FiltersBar'
 import BlocFooter from '../../features/budget-reel/components/BlocFooter'
 import LineRow from '../../features/budget-reel/components/LineRow'
@@ -77,6 +78,11 @@ export default function BudgetReelTab() {
     [activeLots, refDevisByLot],
   )
   const isMultiLot = lotsWithRef.length > 1
+
+  // Les deux axes du budget reel. La vue par tiers s'affichait SOUS la vue par
+  // poste, toujours : la page montrait deux fois les memes couts, et il fallait
+  // la defiler en entier pour atteindre celle qu'on venait lire.
+  const [vue, setVue] = useState('poste')
   // IDs des devis de référence (un par lot signé)
   const refDevisIds = useMemo(
     () => lotsWithRef.map((l) => refDevisByLot[l.id].id),
@@ -1198,20 +1204,31 @@ export default function BudgetReelTab() {
           </div>
         )}
 
-        {/* ── Sélecteur de scope (masqué en mono-lot) ─────────────────────── */}
-        {isMultiLot && (
-          <LotScopeSelector
-            lotsWithRef={lotsWithRef}
-            scope={kpiScope}
-            onChange={setKpiScope}
-            lotColor={lotColor}
-          />
-        )}
+        {/* ── Axe de lecture, et scope de lot quand il y a de quoi choisir ── */}
+        {/* Le sélecteur de vue s'affiche toujours, celui de scope seulement en
+            multi-lot : les deux axes existent sur tous les projets, un seul lot
+            n'offre rien à sélectionner. */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <VueSelector vue={vue} onChange={setVue} />
+          {isMultiLot && (
+            <LotScopeSelector
+              lotsWithRef={lotsWithRef}
+              scope={kpiScope}
+              onChange={setKpiScope}
+              lotColor={lotColor}
+            />
+          )}
+        </div>
 
         {/* ── KpiBar — réactive au scope (agrégé par défaut) ────────────── */}
         <KpiBar global={displayedKpis} refDevis={displayedHeaderRefDevis} />
 
+        {/* ══ Vue par poste ══════════════════════════════════════════════ */}
+        {vue === 'poste' && (
+          <>
         {/* ── Filtres rapides ─────────────────────────────────────────────── */}
+        {/* Dans cette vue seulement : recapData suit le scope de lot, pas les
+            filtres rapides, donc ils n'agissent pas sur la vue par tiers. */}
         <FiltersBar
           filters={filters}
           counts={filterCounts}
@@ -1277,13 +1294,18 @@ export default function BudgetReelTab() {
           />
         )}
 
-        {/* ── Récap Paiements (groupé par personne × lot / fournisseur × lot) — scope ── */}
-        <VueParTiers
-          lignes={lignesParTiers}
-          contexteTiers={contexteTiers}
-          canEdit={canEdit}
-          onSetGroupe={setGroupe}
-        />
+          </>
+        )}
+
+        {/* ══ Vue par tiers (groupée par personne × lot / fournisseur × lot) ══ */}
+        {vue === 'tiers' && (
+          <VueParTiers
+            lignes={lignesParTiers}
+            contexteTiers={contexteTiers}
+            canEdit={canEdit}
+            onSetGroupe={setGroupe}
+          />
+        )}
       </div>
       {/* /body */}
     </div>
