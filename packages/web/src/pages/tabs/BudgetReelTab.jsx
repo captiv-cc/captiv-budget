@@ -1451,6 +1451,7 @@ export default function BudgetReelTab() {
             lotKpis={kpisParLot[lot.id]}
             handlers={handlers}
             facturesDuLot={facturesDuLot}
+            factures={factures}
             canEdit={canEdit}
           />
         ))}
@@ -1516,6 +1517,7 @@ function LotBlocsSection({
   // n'est pas dans la portee du composant principal : sans ces deux props,
   // la colonne Facture client s'affiche sans jamais pouvoir ecrire.
   facturesDuLot,
+  factures,
   canEdit,
 }) {
   const color = lotColor(lot.id, orderedLots)
@@ -1778,6 +1780,7 @@ function LotBlocsSection({
                               handlers.applyTiersToBloc(line.id, choix)
                             }
                             facturesDuLot={facturesDuLot(lot.id)}
+                            toutesFactures={factures}
                             lotDeLaLigne={lot.id}
                             onSelectFacture={
                               canEdit
@@ -1829,6 +1832,7 @@ function LotBlocsSection({
                         onChange={(f) => handlers.updateAdditif(a.id, f)}
                         onDelete={() => handlers.deleteAdditif(a.id)}
                         facturesDuLot={facturesDuLot(a.lot_id ?? null)}
+                        toutesFactures={factures}
                         onSelectFacture={
                           canEdit
                             ? (id) =>

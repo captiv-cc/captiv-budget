@@ -15,6 +15,7 @@ export default function AdditifRow({
   onDelete,
   // Deja filtrees par facturesRattachables, pour le lot de l additif.
   facturesDuLot,
+  toutesFactures,
   onSelectFacture,
 }) {
   return (
@@ -49,6 +50,7 @@ export default function AdditifRow({
             factureId={a.facture_id || null}
             implicite={false}
             factures={facturesDuLot || []}
+            toutesFactures={toutesFactures || []}
             lotDeLaLigne={a.lot_id ?? null}
             canEdit={Boolean(onSelectFacture)}
             onSelect={(id) => onSelectFacture?.(id)}

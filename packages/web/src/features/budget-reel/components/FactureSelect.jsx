@@ -24,6 +24,11 @@ export default function FactureSelect({
   factureId,
   implicite = false,
   factures = [],
+  // TOUTES les factures du projet, pour nommer celle qui est posee meme
+  // quand elle n'est pas rattachable. Sans elle, une facture d'un autre lot
+  // s'annoncait « facture non visible », ce qui fait croire a un droit
+  // manquant ou a une suppression, alors qu'elle est la, dans un autre lot.
+  toutesFactures = [],
   lotDeLaLigne = null,
   canEdit = false,
   onSelect,
@@ -50,18 +55,22 @@ export default function FactureSelect({
     }
   }, [open])
 
-  const choisie = factures.find((f) => f.id === factureId) || null
+  const rattachable = factures.find((f) => f.id === factureId) || null
+  // Retombee sur toutes les factures du projet : c'est ce qui permet de dire
+  // « hors lot » plutot que « facture non visible ».
+  const choisie = rattachable || toutesFactures.find((f) => f.id === factureId) || null
 
-  // Un facture_id posé dont la facture n'est pas dans la liste : supprimée,
-  // annulée, ou que la RLS ne rend pas. On le dit, plutôt que d'afficher un
-  // vide qui ressemblerait à « Aucune ».
+  // Un facture_id posé dont la facture n'existe nulle part : supprimée, ou
+  // que la RLS ne rend pas. On le dit, plutôt que d'afficher un vide qui
+  // ressemblerait à « Aucune ».
   const posseSansFacture = Boolean(factureId) && !choisie
 
   // Une facture d'un autre lot que la ligne. Rien ne l'empêche : déplacer une
   // facture laisse derrière elle des rattachements dont le lot ne correspond
   // plus. La vérité est le rattachement, donc on le garde et on le signale.
-  const horsLot =
-    choisie && lotDeLaLigne !== undefined && (choisie.lot_id ?? null) !== (lotDeLaLigne ?? null)
+  const horsLot = Boolean(
+    choisie && (choisie.lot_id ?? null) !== (lotDeLaLigne ?? null),
+  )
 
   if (factures.length === 0 && !factureId) {
     return (
@@ -113,7 +122,8 @@ export default function FactureSelect({
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {choisie ? nomFacture(choisie) : posseSansFacture ? ' ' : ' '}
           {mention && (
-            <span style={{ color: 'var(--txt-3)', fontSize: 10, marginLeft: choisie ? 5 : 0 }}>
+            <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>
+              {choisie ? ' ' : ''}
               {mention}
             </span>
           )}

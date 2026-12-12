@@ -41,6 +41,7 @@ export default function LineRow({
   // Les factures auxquelles CETTE ligne peut se rattacher, deja filtrees par
   // facturesRattachables : celles de son lot, non annulees.
   facturesDuLot,
+  toutesFactures,
   lotDeLaLigne,
   onSelectFacture,
 }) {
@@ -187,6 +188,7 @@ export default function LineRow({
               factureId={rattachementDeLaLigne(entry, facturesDuLot).factureId}
               implicite={rattachementDeLaLigne(entry, facturesDuLot).implicite}
               factures={facturesDuLot || []}
+              toutesFactures={toutesFactures || []}
               lotDeLaLigne={lotDeLaLigne}
               canEdit={Boolean(onSelectFacture)}
               onSelect={(id) => onSelectFacture?.(id)}
