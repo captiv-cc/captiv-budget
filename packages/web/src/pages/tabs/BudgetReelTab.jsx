@@ -22,6 +22,10 @@ import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
 import { notify } from '../../lib/notify'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
+import {
+  facturesRattachables,
+  lignesARattacher,
+} from '../../lib/rattachementFacture'
 import { Link } from 'react-router-dom'
 import { useProjet } from '../ProjetLayout'
 import { supabase } from '../../lib/supabase'
@@ -70,6 +74,10 @@ export default function BudgetReelTab() {
   const { loading: permLoading, can: canDo } = useProjectPermissions(projectId)
   const canRead = canDo(OUTILS.BUDGET, ACTIONS.READ)
   const canEdit = canDo(OUTILS.BUDGET, ACTIONS.EDIT)
+
+  // Les factures client du projet, pour le rattachement des coûts. Paginées :
+  // PostgREST tronque à 1 000 lignes sans le dire.
+  const [factures, setFactures] = useState([])
 
   // Lots actifs triés (non archivés) — base de l'affichage multi-lot
   const activeLots = useMemo(() => (lots || []).filter((l) => !l.archived), [lots])
@@ -139,6 +147,47 @@ export default function BudgetReelTab() {
     }
   }, [lotCollapsed, lotCollapseStorageKey])
   const toggleLotCollapsed = (lotId) => setLotCollapsed((p) => ({ ...p, [lotId]: !p[lotId] }))
+
+  // ── Les factures client du projet ────────────────────────────────────────
+  // Rechargées quand le projet change. Paginées, et triées sur l'id, qui est
+  // unique : un tri sur un champ non unique fait sauter des lignes et en
+  // répéter d'autres entre deux pages.
+  useEffect(() => {
+    if (!projectId || !canRead) return
+    let annule = false
+    ;(async () => {
+      try {
+        const lignes = await lireToutesLesPages((de, a) =>
+          supabase
+            .from('factures')
+            .select('id, lot_id, statut, type, numero, objet, montant_ht')
+            .eq('project_id', projectId)
+            .order('id', { ascending: true })
+            .range(de, a),
+        )
+        if (!annule) setFactures(lignes || [])
+      } catch {
+        if (!annule) setFactures([])
+      }
+    })()
+    return () => {
+      annule = true
+    }
+  }, [projectId, canRead])
+
+  // Les factures rattachables, par lot, calculées une fois pour tout l'écran.
+  // La clé '__sans_lot__' porte celles du projet sans lot, pour les lignes et
+  // les additifs qui n'appartiennent à aucun lot.
+  const facturesParLot = useMemo(() => {
+    const parLot = { __sans_lot__: facturesRattachables(factures, null) }
+    for (const lot of activeLots) parLot[lot.id] = facturesRattachables(factures, lot.id)
+    return parLot
+  }, [factures, activeLots])
+
+  const facturesDuLot = useCallback(
+    (lotId) => facturesParLot[lotId || '__sans_lot__'] || [],
+    [facturesParLot],
+  )
 
   // ── Scope KpiBar ('__all__' = somme de tous les lots, lotId = lot unique) ──
   const [kpiScope, setKpiScope] = useState('__all__')
@@ -1039,6 +1088,49 @@ export default function BudgetReelTab() {
     else await saveLineReel(ligne.id, champs)
   }
 
+  /**
+   * La facture a laquelle UNE ligne se rattache.
+   *
+   * N'ecrit que `facture_id` : ni montant, ni validation, ni paiement. Un
+   * rattachement est une information sur une depense qui existe deja, jamais
+   * la confirmation de cette depense.
+   */
+  async function setFactureLigne(ligne, factureId) {
+    if (!canEdit) return
+    const champs = { facture_id: factureId || null }
+    if (ligne?.isAdditif) await updateAdditif(ligne.id, champs)
+    else await saveLineReel(ligne.id, champs)
+  }
+
+  /**
+   * Le rattachement d'un groupe de lignes, en une fois.
+   *
+   * Prend une LISTE DE LIGNES, jamais un identifiant de bloc ou de lot : les
+   * boutons de bloc et de lot ne sont que deux facons de constituer cette
+   * liste, et une selection manuelle en sera une troisieme sans toucher a ce
+   * chemin d'ecriture.
+   *
+   * Ne passe pas par setGroupe, qui cree des lignes et confirme des montants.
+   */
+  async function rattacherLeGroupe(lignesDuGroupe, factureId) {
+    if (!canEdit) return
+    const cibles = lignesARattacher(lignesDuGroupe, reelByLine, factures)
+    if (cibles.length === 0) {
+      notify.error('Aucune ligne saisie à rattacher dans ce groupe.')
+      return
+    }
+    if (cibles.length > 3) {
+      const nom = factureId
+        ? factures.find((f) => f.id === factureId)?.numero || 'cette facture'
+        : 'aucune facture'
+      if (!window.confirm(`Rattacher ${cibles.length} coûts à ${nom} ?`)) return
+    }
+    for (const ligne of cibles) await setFactureLigne(ligne, factureId)
+    notify.success(
+      cibles.length === 1 ? '1 coût rattaché.' : `${cibles.length} coûts rattachés.`,
+    )
+  }
+
   async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
 
@@ -1194,6 +1286,8 @@ export default function BudgetReelTab() {
     updateAdditif,
     deleteAdditif,
     toggleBlocCollapsed,
+    setFactureLigne,
+    rattacherLeGroupe,
   }
 
   // Sous-titre dynamique du header : compteurs lots + total réel.
@@ -1327,6 +1421,8 @@ export default function BudgetReelTab() {
             onToggleCollapse={() => toggleLotCollapsed(lot.id)}
             lotKpis={kpisParLot[lot.id]}
             handlers={handlers}
+            facturesDuLot={facturesDuLot}
+            canEdit={canEdit}
           />
         ))}
 
@@ -1337,6 +1433,8 @@ export default function BudgetReelTab() {
             totalOrphans={orphanAdditifs.length}
             updateAdditif={updateAdditif}
             deleteAdditif={deleteAdditif}
+            facturesSansLot={facturesDuLot(null)}
+            canEdit={canEdit}
           />
         )}
 
@@ -1385,6 +1483,11 @@ function LotBlocsSection({
   onToggleCollapse,
   lotKpis,
   handlers,
+  // Les factures rattachables, par lot, et le droit d'ecrire. Le composant
+  // n'est pas dans la portee du composant principal : sans ces deux props,
+  // la colonne Facture client s'affiche sans jamais pouvoir ecrire.
+  facturesDuLot,
+  canEdit,
 }) {
   const color = lotColor(lot.id, orderedLots)
 
@@ -1617,6 +1720,13 @@ function LotBlocsSection({
                             onApplyTiersToBloc={(choix) =>
                               handlers.applyTiersToBloc(line.id, choix)
                             }
+                            facturesDuLot={facturesDuLot(lot.id)}
+                            lotDeLaLigne={lot.id}
+                            onSelectFacture={
+                              canEdit
+                                ? (id) => handlers.setFactureLigne({ id: line.id }, id)
+                                : undefined
+                            }
                           />
                         )
                       })
@@ -1624,7 +1734,7 @@ function LotBlocsSection({
 
                     {partageSansCout.repliees.length > 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-1.5">
+                        <td colSpan={6} className="px-4 py-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -1644,7 +1754,7 @@ function LotBlocsSection({
 
                     {catAdditifs.length > 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 pt-3 pb-1">
+                        <td colSpan={6} className="px-4 pt-3 pb-1">
                           <span
                             className="text-[10px] font-bold uppercase tracking-widest"
                             style={{ color: 'var(--txt-3)' }}
@@ -1661,13 +1771,20 @@ function LotBlocsSection({
                         odd={idx % 2 === 1}
                         onChange={(f) => handlers.updateAdditif(a.id, f)}
                         onDelete={() => handlers.deleteAdditif(a.id)}
+                        facturesDuLot={facturesDuLot(a.lot_id ?? null)}
+                        onSelectFacture={
+                          canEdit
+                            ? (id) =>
+                                handlers.setFactureLigne({ id: a.id, isAdditif: true }, id)
+                            : undefined
+                        }
                       />
                     ))}
 
                     {nbMasquees > 0 && (
                       <tr>
                         <td
-                          colSpan={5}
+                          colSpan={6}
                           className="px-4 py-1.5 text-center text-[10px] italic"
                           style={{ color: 'var(--txt-3)', background: 'rgba(0,122,255,.04)' }}
                         >
@@ -1677,7 +1794,7 @@ function LotBlocsSection({
                       </tr>
                     )}
                     <tr>
-                      <td colSpan={5} className="px-4 py-2">
+                      <td colSpan={6} className="px-4 py-2">
                         <button
                           onClick={() => handlers.addAdditif(cat.id)}
                           className="flex items-center gap-1.5 text-[10px] px-2.5 py-1.5 rounded-lg transition-all"
@@ -1829,7 +1946,16 @@ function KpiChip({ label, value, color }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // SOUS-COMPOSANT : Additifs orphelins (legacy, lot_id IS NULL)
 // ══════════════════════════════════════════════════════════════════════════════
-function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAdditif }) {
+function OrphanAdditifsSection({
+  additifs,
+  totalOrphans,
+  updateAdditif,
+  deleteAdditif,
+  // Ces additifs n'ont pas de lot : leurs cibles sont les factures du projet
+  // sans lot, deja filtrees par le parent.
+  facturesSansLot,
+  canEdit,
+}) {
   const [collapsed, setCollapsed] = useState(false)
   if (totalOrphans === 0) return null
   // Regroupés par bloc_name pour garder un minimum de structure
@@ -1898,7 +2024,7 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
               {Object.entries(byBloc).map(([blocName, arr]) => (
                 <Fragment key={blocName}>
                   <tr>
-                    <td colSpan={5} className="px-4 pt-3 pb-1">
+                    <td colSpan={6} className="px-4 pt-3 pb-1">
                       <span
                         className="text-[10px] font-bold uppercase tracking-widest"
                         style={{ color: 'var(--txt-3)' }}
@@ -1914,6 +2040,12 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
                       odd={idx % 2 === 1}
                       onChange={(f) => updateAdditif(a.id, f)}
                       onDelete={() => deleteAdditif(a.id)}
+                      facturesDuLot={facturesSansLot}
+                      onSelectFacture={
+                        canEdit
+                          ? (id) => updateAdditif(a.id, { facture_id: id || null })
+                          : undefined
+                      }
                     />
                   ))}
                 </Fragment>

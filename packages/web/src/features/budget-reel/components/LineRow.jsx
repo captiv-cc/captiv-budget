@@ -12,6 +12,8 @@ import { fmtEur } from '../../../lib/cotisations'
 import { RegimeBadge, StatusToggle } from './atoms'
 import { afficherRegime } from '../../../lib/budgetReelAffichage'
 import TiersSelect from './TiersSelect'
+import FactureSelect from './FactureSelect'
+import { rattachementDeLaLigne } from '../../../lib/rattachementFacture'
 
 export default function LineRow({
   line,
@@ -36,6 +38,11 @@ export default function LineRow({
   onConfirmAtPrevu,
   onSelectTiers,
   onApplyTiersToBloc,
+  // Les factures auxquelles CETTE ligne peut se rattacher, deja filtrees par
+  // facturesRattachables : celles de son lot, non annulees.
+  facturesDuLot,
+  lotDeLaLigne,
+  onSelectFacture,
 }) {
   const [editing, setEditing] = useState(false)
   const [editVal, setEditVal] = useState('')
@@ -168,6 +175,24 @@ export default function LineRow({
             />
           )}
         </span>
+      </td>
+
+      {/* Facture client. Une ligne sans coût n'a rien à rattacher : le menu
+          n'apparaît que sur une ligne saisie, sinon il laisserait croire
+          qu'une dépense existe. */}
+      <td className="px-3 py-2">
+        {entry ? (
+          <span className="inline-flex items-center w-full">
+            <FactureSelect
+              factureId={rattachementDeLaLigne(entry, facturesDuLot).factureId}
+              implicite={rattachementDeLaLigne(entry, facturesDuLot).implicite}
+              factures={facturesDuLot || []}
+              lotDeLaLigne={lotDeLaLigne}
+              canEdit={Boolean(onSelectFacture)}
+              onSelect={(id) => onSelectFacture?.(id)}
+            />
+          </span>
+        ) : null}
       </td>
 
       {/* Vendu HT */}
