@@ -45,11 +45,16 @@ function estSaisie(ligne, reelByLine) {
   return Boolean(s) && s.montant_ht != null
 }
 
-/** Les raisons comptées, dans l'ordre où on les annonce. */
+/**
+ * Les raisons comptées, dans l'ordre où on les annonce, accordées au nombre.
+ *
+ * L'accord se fait ici parce que c'est ici qu'on connaît le compte. Sans lui
+ * l'écran écrivait « Rien à valider : 1 additifs écartés. »
+ */
 function compter(paires) {
   return paires
-    .filter(([, nombre]) => nombre > 0)
-    .map(([raison, nombre]) => ({ raison, nombre }))
+    .filter(([, , nombre]) => nombre > 0)
+    .map(([un, plusieurs, nombre]) => ({ raison: nombre > 1 ? plusieurs : un, nombre }))
 }
 
 /**
@@ -67,8 +72,8 @@ export function cibleValider(lignes, reelByLine) {
   return {
     cibles,
     ignorees: compter([
-      ['déjà validées', devis.length - cibles.length],
-      ['additifs', additifs.length],
+      ['déjà validée', 'déjà validées', devis.length - cibles.length],
+      ['additif', 'additifs', additifs.length],
     ]),
   }
 }
@@ -86,8 +91,8 @@ export function ciblePayer(lignes, reelByLine) {
   return {
     cibles,
     ignorees: compter([
-      ['non saisies', liste.length - saisies.length],
-      ['déjà payées', saisies.length - cibles.length],
+      ['non saisie', 'non saisies', liste.length - saisies.length],
+      ['déjà payée', 'déjà payées', saisies.length - cibles.length],
     ]),
   }
 }
@@ -109,7 +114,7 @@ export function cibleFacturer(lignes, reelByLine) {
   const cibles = liste.filter((l) => estSaisie(l, reelByLine))
   return {
     cibles,
-    ignorees: compter([['non saisies', liste.length - cibles.length]]),
+    ignorees: compter([['non saisie', 'non saisies', liste.length - cibles.length]]),
   }
 }
 
@@ -126,7 +131,7 @@ export function cibleTiers(lignes, reelByLine, choix) {
   const cibles = liste.filter((l) => estSaisie(l, reelByLine))
   return {
     cibles,
-    ignorees: compter([['sans saisie', liste.length - cibles.length]]),
+    ignorees: compter([['sans saisie', 'sans saisie', liste.length - cibles.length]]),
   }
 }
 
@@ -162,7 +167,7 @@ export function phraseResultat(faits, ignorees, infinitif) {
   const detail = ecartees.map((i) => `${i.nombre} ${i.raison}`).join(', ')
   const total = ecartees.reduce((t, i) => t + i.nombre, 0)
 
-  if (!faits) return `Rien à ${infinitif} : ${detail} écartés.`
+  if (!faits) return `Rien à ${infinitif} : ${detail} écarté${total > 1 ? 's' : ''}.`
   if (total === 0) return `${faits}.`
-  return `${faits}, ${total} écartées (${detail}).`
+  return `${faits}, ${total} écartée${total > 1 ? 's' : ''} (${detail}).`
 }

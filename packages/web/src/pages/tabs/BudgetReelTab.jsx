@@ -25,6 +25,9 @@ import {
   lotsDeLaSelection,
   cibleTiers,
   cibleFacturer,
+  cibleValider,
+  ciblePayer,
+  totalAValider,
   phraseResultat,
 } from '../../lib/selectionGroupee'
 import BarreSelection from '../../features/budget-reel/components/BarreSelection'
@@ -1325,6 +1328,78 @@ export default function BudgetReelTab() {
     viderSelection()
   }
 
+  /**
+   * Valider au cout prevu toutes les lignes estimees cochees.
+   *
+   * La confirmation nomme LE NOMBRE ET LA SOMME. Le bouton de bloc se
+   * contente du nombre parce qu'il ne quitte pas un bloc ; une selection
+   * traverse les blocs, et « 7 lignes » ne dit pas si c'est 400 € ou
+   * 40 000 €. C'est de l'argent qu'on inscrit comme reel.
+   */
+  async function validerGroupe() {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleValider(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'valider'))
+      viderSelection()
+      return
+    }
+    const total = totalAValider(cibles, (l) => refCout(l, membreByLine[l.id]))
+    const n = cibles.length
+    if (
+      !window.confirm(
+        `Confirmer ${n} ligne${n > 1 ? 's' : ''} au coût prévu ? ` +
+          `${fmtEur(total)} ${n > 1 ? 'seront écrits' : 'sera écrit'}.`,
+      )
+    )
+      return
+    for (const ligne of cibles) await confirmLineAtPrevu(ligne.id)
+    notify.success(
+      phraseResultat(`${n} ligne${n > 1 ? 's' : ''} validée${n > 1 ? 's' : ''}`, ignorees, 'valider'),
+    )
+    viderSelection()
+  }
+
+  /**
+   * Marquer payees les lignes cochees.
+   *
+   * MARQUE, ne bascule pas : `paye: true`, jamais `paye: !paye`. Une
+   * selection melangee deviendrait sinon moitie payee moitie non, au hasard
+   * de son etat de depart. Basculer une ligne reste possible par sa pastille.
+   */
+  async function payerGroupe() {
+    if (!canEdit) return
+    const { cibles, ignorees } = ciblePayer(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'marquer payé'))
+      viderSelection()
+      return
+    }
+    const n = cibles.length
+    if (n > 3 && !window.confirm(`Marquer ${n} lignes payées ?`)) return
+    for (const ligne of cibles) {
+      if (ligne.isAdditif) {
+        await updateAdditif(ligne.id, { paye: true })
+      } else {
+        const e = reelByLine[ligne.id]
+        await saveLineReel(ligne.id, {
+          paye: true,
+          montant_ht: e?.montant_ht ?? 0,
+          valide: e?.valide ?? false,
+          tva_rate: e?.tva_rate ?? 20,
+        })
+      }
+    }
+    notify.success(
+      phraseResultat(
+        `${n} ligne${n > 1 ? 's' : ''} marquée${n > 1 ? 's' : ''} payée${n > 1 ? 's' : ''}`,
+        ignorees,
+        'marquer payé',
+      ),
+    )
+    viderSelection()
+  }
+
   async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
 
@@ -1487,6 +1562,8 @@ export default function BudgetReelTab() {
     lignesSelectionnees,
     tiersGroupe,
     factureGroupe,
+    validerGroupe,
+    payerGroupe,
     basculerBloc,
     viderSelection,
   }
@@ -1660,6 +1737,8 @@ export default function BudgetReelTab() {
             membres={membres}
             onTiers={tiersGroupe}
             onFacture={factureGroupe}
+            onValider={validerGroupe}
+            onPayer={payerGroupe}
             onVider={viderSelection}
           />
         )}

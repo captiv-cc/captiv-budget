@@ -24,13 +24,13 @@ describe('cibleValider', () => {
     const reel = { a: { montant_ht: 100 }, b: {} }
     const r = cibleValider([L('a'), L('b'), L('c')], reel)
     expect(r.cibles.map((l) => l.id)).toEqual(['b', 'c'])
-    expect(r.ignorees).toEqual([{ raison: 'déjà validées', nombre: 1 }])
+    expect(r.ignorees).toEqual([{ raison: 'déjà validée', nombre: 1 }])
   })
 
   it('écarte les additifs, qui n’ont pas de prévu à confirmer', () => {
     const r = cibleValider([A('x'), L('a')], {})
     expect(r.cibles.map((l) => l.id)).toEqual(['a'])
-    expect(r.ignorees).toEqual([{ raison: 'additifs', nombre: 1 }])
+    expect(r.ignorees).toEqual([{ raison: 'additif', nombre: 1 }])
   })
 })
 
@@ -39,13 +39,13 @@ describe('ciblePayer', () => {
     const reel = { a: { montant_ht: 100, paye: false } }
     const r = ciblePayer([L('a'), L('b')], reel)
     expect(r.cibles.map((l) => l.id)).toEqual(['a'])
-    expect(r.ignorees).toEqual([{ raison: 'non saisies', nombre: 1 }])
+    expect(r.ignorees).toEqual([{ raison: 'non saisie', nombre: 1 }])
   })
 
   it('écarte les lignes déjà payées', () => {
     const reel = { a: { montant_ht: 100, paye: true } }
     expect(ciblePayer([L('a')], reel).ignorees).toEqual([
-      { raison: 'déjà payées', nombre: 1 },
+      { raison: 'déjà payée', nombre: 1 },
     ])
   })
 
@@ -60,7 +60,7 @@ describe('cibleFacturer', () => {
     const reel = { a: { montant_ht: 100 }, b: { montant_ht: null } }
     const r = cibleFacturer([L('a'), L('b')], reel)
     expect(r.cibles.map((l) => l.id)).toEqual(['a'])
-    expect(r.ignorees).toEqual([{ raison: 'non saisies', nombre: 1 }])
+    expect(r.ignorees).toEqual([{ raison: 'non saisie', nombre: 1 }])
   })
 
   it('garde les lignes deja rattachees : on a coche pour changer', () => {
@@ -132,6 +132,16 @@ describe('phraseResultat', () => {
     expect(
       phraseResultat('', [{ raison: 'additifs', nombre: 3 }], 'valider'),
     ).toBe('Rien à valider : 3 additifs écartés.')
+  })
+
+  it('accorde au singulier', () => {
+    // Vu a l'ecran : « Rien a valider : 1 additifs ecartes. »
+    expect(
+      phraseResultat('', [{ raison: 'additif', nombre: 1 }], 'valider'),
+    ).toBe('Rien à valider : 1 additif écarté.')
+    expect(
+      phraseResultat('1 ligne validée', [{ raison: 'additif', nombre: 1 }], 'valider'),
+    ).toBe('1 ligne validée, 1 écartée (1 additif).')
   })
 
   it('n’emploie pas de tiret cadratin', () => {
