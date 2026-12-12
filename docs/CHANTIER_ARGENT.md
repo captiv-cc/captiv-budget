@@ -7,14 +7,14 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : étapes 1 à 5 livrées, la 5 le 12/12/2026, modale de facture refaite le
-12/12/2026, allègement du budget réel livré le 12/12/2026, étape 6 non
-commencée.**
+**État : étapes 1 à 5 livrées et en production, la 5 le 12/12/2026, modale de
+facture refaite le 12/12/2026, allègement du budget réel livré le 12/12/2026,
+étape 6 non commencée.**
 
-**Les deux migrations de l'étape 5 ne sont pas poussées** :
-`20261213090000_budget_reel_facture_id.sql` et
-`20261213091000_v_facture_couts.sql`, appliquées en local seulement, en
-attente que Hugo les nomme.
+Les deux migrations de l'étape 5, `20261213090000_budget_reel_facture_id.sql`
+et `20261213091000_v_facture_couts.sql`, sont passées en production le
+12/12/2026, Hugo les ayant nommées. Le verrou de la vue a été vérifié depuis
+Internet avec la clé anon : `permission denied for view v_facture_couts`.
 
 **Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
 budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
