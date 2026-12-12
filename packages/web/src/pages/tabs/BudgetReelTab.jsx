@@ -25,6 +25,7 @@ import { payloadTiers } from '../../features/budget-reel/payloadTiers'
 import {
   facturesRattachables,
   lignesARattacher,
+  rattachementDeLaLigne,
 } from '../../lib/rattachementFacture'
 import { Link } from 'react-router-dom'
 import { useProjet } from '../ProjetLayout'
@@ -748,6 +749,9 @@ export default function BudgetReelTab() {
     let nbLignes = 0
     let nbLignesSaisies = 0
     let resteRegler = 0
+    // Ce qui n'est rattache a aucune facture client. Suit le scope de lot,
+    // comme ses voisins : en scope lot, c'est le non rattache de ce lot.
+    let nonRattache = 0
     let tvaRecuperable = 0
 
     // Ce que la cascade consomme : le montant projete de chaque ligne, avec son
@@ -774,6 +778,17 @@ export default function BudgetReelTab() {
           resteRegler += e.montant_ht
         }
         tvaRecuperable += ((e.montant_ht || 0) * (Number(e.tva_rate) || 0)) / 100
+        // rattachementDeLaLigne, et pas un simple test sur facture_id : un
+        // lot a facture unique rattache implicitement, et compter ces lignes
+        // comme non rattachees annoncerait un travail qui n'existe pas.
+        // e.lot_id, et non line.lot_id : une ligne de devis ne porte pas de
+        // lot, c'est la saisie du reel qui le porte. Avec line.lot_id, en
+        // scope global chaque ligne tombait sur les factures SANS lot, dont
+        // il n'y en a qu'une, donc tout paraissait implicitement rattache et
+        // le compteur restait a zero.
+        if (!rattachementDeLaLigne(e, facturesDuLot(e.lot_id ?? null)).factureId) {
+          nonRattache += e.montant_ht || 0
+        }
       } else {
         coutReelProjete += cp
       }
@@ -788,6 +803,9 @@ export default function BudgetReelTab() {
       coutReelConfirme += a.montant_ht || 0
       coutReelProjete += a.montant_ht || 0
       if (!a.paye && estCoutExterne(a.regime)) resteRegler += a.montant_ht || 0
+      if (!rattachementDeLaLigne(a, facturesDuLot(a.lot_id ?? null)).factureId) {
+        nonRattache += a.montant_ht || 0
+      }
       tvaRecuperable += ((a.montant_ht || 0) * (Number(a.tva_rate) || 0)) / 100
       lignesCascade.push({ regime: a.regime, montant_ht: a.montant_ht })
       lignesCascadePrevu.push({ regime: a.regime, montant_ht: a.montant_ht })
@@ -897,6 +915,7 @@ export default function BudgetReelTab() {
       resteAEngager,
       ecartEngage,
       resteRegler,
+      nonRattache,
       nbLignes,
       nbLignesSaisies,
       tvaCollectee,
@@ -913,6 +932,9 @@ export default function BudgetReelTab() {
       lines,
       reel,
       reelByLine,
+      // Sans ca, le compteur du non rattache reste fige au premier rendu :
+      // les factures arrivent apres, par une requete.
+      facturesParLot,
       membreByLine,
       lotsWithRef,
       refDevisByLot,
@@ -938,6 +960,9 @@ export default function BudgetReelTab() {
       lines,
       reel,
       reelByLine,
+      // Sans ca, le compteur du non rattache reste fige au premier rendu :
+      // les factures arrivent apres, par une requete.
+      facturesParLot,
       membreByLine,
       lotsWithRef,
       refDevisByLot,
@@ -957,6 +982,9 @@ export default function BudgetReelTab() {
       lines,
       reel,
       reelByLine,
+      // Sans ca, le compteur du non rattache reste fige au premier rendu :
+      // les factures arrivent apres, par une requete.
+      facturesParLot,
       membreByLine,
       lotsWithRef,
       refDevisByLot,

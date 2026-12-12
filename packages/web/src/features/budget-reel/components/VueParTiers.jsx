@@ -94,7 +94,7 @@ export default function VueParTiers({
             <Th right>Écart</Th>
             <Th right>Reste dû</Th>
             <Th>TVA</Th>
-            <Th>Facture</Th>
+            <Th>Facture reçue</Th>
           </tr>
         </thead>
         <tbody>
