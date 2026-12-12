@@ -177,8 +177,31 @@ mais avec ses huit nombres.
 Trois mesures ont été écartées après relecture, et leur prix est écrit dans la
 section 5.2 de la conception : masquer la colonne Statut supprimerait le seul
 endroit de cette vue où `paye` se bascule, le pied de bloc porte huit nombres
-et non trois, et chaque bloc est un tableau autonome qu'un en-tête commun
-n'alignerait pas.
+et non trois, et un en-tête commun aux blocs n'était pas possible, chacun étant
+un tableau autonome.
+
+**Quatre défauts trouvés par Hugo à l'écran, le même jour.** Les colonnes ne
+s'alignaient pas d'un bloc à l'autre : chaque tableau calait les siennes sur
+son propre contenu, ce que les cartes bordées masquaient et que la carte unique
+a rendu criant. Des largeurs partagées en `table-layout: fixed` les alignent au
+pixel, sans en-tête commun ; `COLONNES_BLOC` et `STYLE_TABLE_BLOC`
+(`atoms.jsx`) sont la seule définition, et tout nouveau tableau de bloc doit
+les reprendre. La colonne Produit coupait au passage ses libellés à 160 px
+devant 740 px de vide, reste de l'époque où elle se calait sur son contenu.
+
+Le menu du sélecteur de tiers était coupé net au bord du bloc : il se rendait
+en `absolute` sous cinq ancêtres qui clippent, dont la carte en
+`overflow-hidden`. Il passe en `fixed`, positionné au clic, bascule vers le
+haut quand le bas de l'écran manque, et se ferme au défilement puisqu'il ne
+suit plus sa ligne. Le quatrième défaut, un membre sans fiche contact, est
+dans les pièges de cette section.
+
+**Le coût réel d'une ligne se pose aussi depuis la vue par tiers.** Le total
+d'un tiers s'y modifiait déjà, mais il se répartit au prorata sur toutes ses
+lignes, ce qui est faux quand une seule a bougé : une location négociée parce
+qu'on paie autre chose au même prestataire. Chaque sous-ligne prend donc son
+montant directement, et une ligne encore estimée part de son prévisionnel.
+Aucune réplication à écrire, les deux vues lisent le même état.
 
 `seed.sql` monte enfin des lignes de `budget_reel`, qu'il n'avait jamais eues :
 l'écran s'ouvrait vide sur la pile locale. Elles sont produites depuis
@@ -295,6 +318,16 @@ Les deux risques connus :
   ils ne sont sautés que si ce texte est vide.
 - **La RLS de `factures` passe entièrement par `project_id`.** Une facture sans
   projet disparaît pour tout le monde, sans erreur. Voir section 6.
+- **Un membre de projet peut n'avoir aucune fiche `contacts`.**
+  `projet_membres.contact_id` est nullable, et il reste vide tant que personne
+  n'a créé la fiche. Le sélecteur de tiers du budget réel proposait ces
+  membres ; les choisir posait `contact_id: null`, que la base lit comme
+  « aucun tiers ». Le clic ne faisait rien, et sur une ligne qui en portait
+  déjà un, **il l'effaçait**. Ils apparaissent désormais grisés, avec la
+  raison (`TiersSelect.jsx`, 12/12/2026). **Hugo a tranché : la fiche ne se
+  crée pas depuis le budget réel.** C'est l'onglet Équipe, là où on rattache
+  une personne au projet, qui doit garantir la fiche ; tout écran qui lit
+  `contact_id` hérite sinon du même trou.
 - **Toute fonction créée est exécutable par `anon` par défaut.** Le `REVOKE`
   explicite est obligatoire, et `supabase/tests/securite.sql` compte.
 - **`TAUX_INTERM = 0.67`** dans `features/budget-reel/utils.js` est un
