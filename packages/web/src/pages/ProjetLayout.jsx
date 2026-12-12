@@ -35,6 +35,7 @@ import { useProjectPermissions } from '../hooks/useProjectPermissions'
 import useBreakpoint from '../hooks/useBreakpoint'
 import { calcSynthese, TAUX_DEFAUT } from '../lib/cotisations'
 import { applyCategoryDansMarge } from '../lib/devisLines'
+import { lireToutesLesPages } from '../lib/pagination'
 import { pickRefDevis, groupDevisByLot, computeLotStatus } from '../lib/lots'
 import { healOrphanMembres } from '../lib/healOrphanMembres'
 import {
@@ -281,6 +282,8 @@ export default function ProjetLayout() {
   const [lots, setLots] = useState([])
   const [devisList, setDevisList] = useState([])
   const [devisStats, setDevisStats] = useState({})
+  const [devisLinesByDevis, setDevisLinesByDevis] = useState({})
+  const [devisCatsByDevis, setDevisCatsByDevis] = useState({})
   const [loading, setLoading] = useState(true)
 
   // PROJECT-SHARE-5/5 : modale de gestion des tokens portail projet, ouverte
@@ -320,16 +323,45 @@ export default function ProjetLayout() {
         // `dans_marge` aux lignes (via applyCategoryDansMarge), sinon le
         // calcul d'ici diverge de celui du DevisEditor.
         const dvIds = dvs.map((d) => d.id)
-        const [{ data: lines }, { data: cats }] = await Promise.all([
-          supabase.from('devis_lines').select('*').in('devis_id', dvIds),
-          supabase.from('devis_categories').select('*').in('devis_id', dvIds),
+        // Pagine : sur un projet garni, les lignes de tous les devis
+        // depassent les 1 000 que PostgREST sert sans le dire, et la synthese
+        // comme les lignes de facture sortiraient fausses. Tri sur `id`, qui
+        // est unique, sous peine de doublons et de trous.
+        const [lines, cats] = await Promise.all([
+          lireToutesLesPages(() =>
+            supabase
+              .from('devis_lines')
+              .select('*')
+              .in('devis_id', dvIds)
+              // sort_order d'abord, pour que les lignes arrivent dans l'ordre
+              // du devis ; `id` ensuite, parce que la pagination exige une
+              // cle unique pour departager (voir lib/pagination.js).
+              .order('sort_order', { ascending: true })
+              .order('id', { ascending: true }),
+          ),
+          lireToutesLesPages(() =>
+            supabase
+              .from('devis_categories')
+              .select('*')
+              .in('devis_id', dvIds)
+              .order('id', { ascending: true }),
+          ),
         ])
+
+        // Indexes par devis, pour que les lignes de facture se derivent des
+        // memes lignes que celles qui ont produit la synthese affichee.
+        const parLignes = {}
+        const parCats = {}
+        for (const dv of dvs) {
+          parLignes[dv.id] = (lines || []).filter((l) => l.devis_id === dv.id)
+          parCats[dv.id] = (cats || []).filter((c) => c.devis_id === dv.id)
+        }
+        setDevisLinesByDevis(parLignes)
+        setDevisCatsByDevis(parCats)
 
         const stats = {}
         for (const dv of dvs) {
-          const dvLines = (lines || []).filter((l) => l.devis_id === dv.id)
-          const dvCats = (cats || []).filter((c) => c.devis_id === dv.id)
-          const normalizedLines = applyCategoryDansMarge(dvLines, dvCats)
+          const normalizedLines = applyCategoryDansMarge(parLignes[dv.id], parCats[dv.id])
           stats[dv.id] = calcSynthese(
             normalizedLines,
             dv.tva_rate || 20,
@@ -346,6 +378,8 @@ export default function ProjetLayout() {
         setDevisStats(stats)
       } else {
         setDevisStats({})
+        setDevisLinesByDevis({})
+        setDevisCatsByDevis({})
       }
 
       // Auto-heal : rebind les projet_membres orphelins vers les lignes du
@@ -471,6 +505,10 @@ export default function ProjetLayout() {
     setDevisList,
     devisStats,
     setDevisStats,
+    // Lignes et categories de devis, deja chargees ici : les lignes de
+    // facture s'en derivent sans seconde requete.
+    devisLinesByDevis,
+    devisCatsByDevis,
     // Utilitaires
     reload: loadAll,
     projectId: id,

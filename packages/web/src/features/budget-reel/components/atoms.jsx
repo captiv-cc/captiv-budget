@@ -185,7 +185,7 @@ export function RegimeBadge({ regime }) {
     <span
       style={{
         display: 'inline-block',
-        fontSize: 9,
+        fontSize: 10,
         fontWeight: 600,
         padding: '1px 5px',
         borderRadius: 4,

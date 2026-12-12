@@ -17,7 +17,7 @@
     "test": "npm run test --workspaces --if-present",
     "format": "npm run format --workspaces --if-present",
     "clean": "rm -rf node_modules packages/*/node_modules packages/*/dist packages/*/.expo",
-    "test:db": "for f in securite numero_lot figeage_budget; do echo \"== $f ==\"; docker exec -i supabase_db_captiv-budget psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /dev/stdin < supabase/tests/$f.sql || exit 1; done"
+    "test:db": "for f in securite numero_lot figeage_budget facture_lignes factures_hors_projet clients_policies budget_reel_tiers factures_bon_commande; do echo \"== $f ==\"; docker exec -i supabase_db_captiv-budget psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /dev/stdin < supabase/tests/$f.sql || exit 1; done"
   },
   "engines": {
     "node": ">=18.0.0",

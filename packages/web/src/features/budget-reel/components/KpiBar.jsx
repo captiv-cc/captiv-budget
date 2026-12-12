@@ -1,19 +1,22 @@
 /**
  * KpiBar — bandeau récapitulatif principal du Budget Réel.
  * Affiche : Vente HT, Coût prévu→réel, Marge prévue→réelle, ligne avancement
- * (budget engagé, reste à engager/régler) et ligne TVA (collectée/récup./à reverser).
+ * (budget engagé, reste à engager/régler) et TVA repliée derrière un bouton.
  *
  * Extrait de BudgetReelTab.jsx — chantier refacto.
  */
 
+import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
 
 export default function KpiBar({ global: g, refDevis }) {
+  const [tvaOuverte, setTvaOuverte] = useState(false)
   const ecartColor =
     g.ecartCout > 0.01 ? 'var(--red)' : g.ecartCout < -0.01 ? 'var(--green)' : 'var(--txt-3)'
   const margeColor =
-    g.margeReelle < 0 ? 'var(--red)' : g.deltaMarge < -0.01 ? 'var(--amber)' : 'var(--green)'
-  const margePct = g.venteHT ? (g.margeReelle / g.venteHT) * 100 : 0
+    g.margeBrute < 0 ? 'var(--red)' : g.deltaMarge < -0.01 ? 'var(--amber)' : 'var(--green)'
+  const pctBrute = (g.pctMargeBrute || 0) * 100
   const ecartPct = g.coutPrevu ? (g.ecartCout / g.coutPrevu) * 100 : 0
 
   const Block = ({ label, children, flex = 1 }) => (
@@ -37,7 +40,7 @@ export default function KpiBar({ global: g, refDevis }) {
       {/* Ligne principale : Vente · Coût · Marge */}
       <div className="flex items-stretch py-3">
         <Block label="Vente HT">
-          <p className="font-bold tabular-nums text-lg" style={{ color: 'var(--blue)' }}>
+          <p className="font-bold tabular-nums text-base" style={{ color: 'var(--blue)' }}>
             {fmtEur(g.venteHT)}
           </p>
           <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
@@ -55,7 +58,7 @@ export default function KpiBar({ global: g, refDevis }) {
             </span>
             <span style={{ color: 'var(--txt-3)', fontSize: 11 }}>→</span>
             <span
-              className="font-bold tabular-nums text-lg"
+              className="font-bold tabular-nums text-base"
               style={{ color: g.ecartCout > 0.01 ? 'var(--red)' : 'var(--green)' }}
             >
               {fmtEur(g.coutReelProjete)}
@@ -71,19 +74,37 @@ export default function KpiBar({ global: g, refDevis }) {
 
         <Sep />
 
-        <Block label="Marge  prévue → réelle" flex={1.4}>
+        {/* La marge brute, et ses DEUX parts, toujours ensemble.
+            L'interne n'est pas un cout : c'est du benefice. L'additionner aux
+            couts externes faisait disparaitre 800 € de travail de Hugo dans une
+            ligne de depense, et affichait « marge 0 % » sur un bloc qui ne
+            porte que son travail. */}
+        <Block label="Marge brute  prévue → réelle" flex={1.8}>
           <div className="flex items-baseline gap-1.5">
             <span className="font-semibold tabular-nums text-sm" style={{ color: 'var(--purple)' }}>
               {fmtEur(g.margePrevue)}
             </span>
             <span style={{ color: 'var(--txt-3)', fontSize: 11 }}>→</span>
-            <span className="font-bold tabular-nums text-lg" style={{ color: margeColor }}>
-              {fmtEur(g.margeReelle)}
+            <span className="font-bold tabular-nums text-base" style={{ color: margeColor }}>
+              {fmtEur(g.margeBrute)}
             </span>
           </div>
-          <p className="text-[10px]" style={{ color: margeColor }}>
-            {margePct.toFixed(1)} % du CA · {g.deltaMarge > 0 ? '+' : ''}
-            {fmtEur(g.deltaMarge)} vs prévu
+          <p className="text-[10px]" style={{ color: 'var(--txt-3)' }}>
+            {/* null, et non 0 ou 100. Deux causes, deux phrases : pas de
+                vente posee, ou une vente sans aucun cout, qui affichait
+                « 100 % » la ou c'est une donnee manquante deguisee en
+                victoire. Un lot entierement interne, lui, garde ses 100 %. */}
+            <span style={{ color: margeColor }}>
+              {g.pctMargeBrute !== null
+                ? `${pctBrute.toFixed(1)} % du CA`
+                : g.venteHT > 0
+                  ? 'aucun coût posé'
+                  : 'pas de vente posée'}
+            </span>
+            {' · dont '}
+            <span style={{ color: 'var(--txt-2)' }}>{fmtEur(g.interne)} interne</span>
+            {' et '}
+            <span style={{ color: 'var(--txt-2)' }}>{fmtEur(g.resteMarge)} structure</span>
           </p>
         </Block>
       </div>
@@ -96,7 +117,7 @@ export default function KpiBar({ global: g, refDevis }) {
         <div className="flex items-center gap-2 flex-1">
           <span
             className="uppercase tracking-wide font-semibold"
-            style={{ color: 'var(--txt-3)', fontSize: 9 }}
+            style={{ color: 'var(--txt-3)', fontSize: 10 }}
           >
             Budget engagé
           </span>
@@ -137,23 +158,34 @@ export default function KpiBar({ global: g, refDevis }) {
             · {g.nbLignesSaisies}/{g.nbLignes} lignes confirmées
           </span>
         </div>
-        <span>·</span>
-        <span>
-          Reste à engager{' '}
-          <span
-            className="tabular-nums font-semibold"
-            style={{
-              color:
-                g.ecartCout > 0.01
-                  ? 'var(--red)'
-                  : g.resteAEngager > 0
-                    ? 'var(--amber)'
-                    : 'var(--green)',
-            }}
-          >
-            {fmtEur(g.resteAEngager)}
-          </span>
-        </span>
+        {/* Le nombre porte le mot qui lui va. « Reste a engager 277,83 € »
+            s'affichait sur un lot dont les 16 lignes sur 16 etaient
+            confirmees : il ne restait rien a engager, c'etait une economie. */}
+        {g.ecartEngage?.type !== 'rien' && (
+          <>
+            <span>·</span>
+            <span>
+              {g.ecartEngage?.type === 'economie'
+                ? 'Économie '
+                : g.ecartEngage?.type === 'depassement'
+                  ? 'Dépassement '
+                  : 'Reste à engager '}
+              <span
+                className="tabular-nums font-semibold"
+                style={{
+                  color:
+                    g.ecartEngage?.type === 'depassement'
+                      ? 'var(--red)'
+                      : g.ecartEngage?.type === 'economie'
+                        ? 'var(--green)'
+                        : 'var(--amber)',
+                }}
+              >
+                {fmtEur(g.ecartEngage?.montant ?? 0)}
+              </span>
+            </span>
+          </>
+        )}
         <span>·</span>
         <span>
           Reste à régler{' '}
@@ -166,14 +198,44 @@ export default function KpiBar({ global: g, refDevis }) {
         </span>
       </div>
 
-      {/* Ligne TVA — collectée · récupérable · à reverser */}
+      {/* La TVA se replie derriere un bouton : la spec compte dix-sept
+          nombres avant la premiere ligne et en veut trois. Trois nombres de
+          TVA qui n'interessent qu'au moment de la declaration n'ont pas a
+          occuper l'en-tete le reste du temps. */}
+      <button
+        onClick={() => setTvaOuverte((v) => !v)}
+        className="flex items-center gap-1 px-4 w-full text-left"
+        style={{
+          borderTop: '1px solid var(--brd)',
+          color: 'var(--txt-3)',
+          fontSize: 10,
+          background: 'none',
+          border: 'none',
+          borderTopWidth: 1,
+          borderTopStyle: 'solid',
+          borderTopColor: 'var(--brd)',
+          cursor: 'pointer',
+          minHeight: 44,
+        }}
+      >
+        <ChevronRight
+          className="w-3 h-3"
+          style={{
+            transform: tvaOuverte ? 'rotate(90deg)' : 'none',
+            transition: 'transform .12s',
+          }}
+        />
+        TVA
+      </button>
+
+      {tvaOuverte && (
       <div
         className="flex items-center px-4 py-1.5 gap-4 text-[10px]"
         style={{ borderTop: '1px solid var(--brd)', color: 'var(--txt-3)' }}
       >
         <span
           className="uppercase tracking-wide font-semibold"
-          style={{ color: 'var(--txt-3)', fontSize: 9 }}
+          style={{ color: 'var(--txt-3)', fontSize: 10 }}
         >
           TVA
         </span>
@@ -204,6 +266,7 @@ export default function KpiBar({ global: g, refDevis }) {
           </span>
         </span>
       </div>
+      )}
     </div>
   )
 }

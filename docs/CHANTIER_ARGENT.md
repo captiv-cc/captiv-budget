@@ -7,26 +7,139 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : étape 1 livrée le 11/12/2026, étapes 2 à 6 non commencées.**
+**État : étapes 1 à 4 livrées le 11/12/2026, modale de facture refaite le
+12/12/2026, étapes 5 et 6 non commencées.**
 
-Les lots portent un numéro, l'acceptation fige le budget, le budget réel suit
-le devis figé, et le numéro s'imprime sur le PDF et les pages clientes. Les
-migrations `20261212090000_devis_lots_numero.sql` et
+**Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
+budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
+clientes. Les migrations `20261212090000_devis_lots_numero.sql` et
 `20261212091000_devis_lots_figeage.sql` sont passées en production, et la
-fonction Edge `devis-public` est déployée.
+fonction Edge `devis-public` est déployée. La PR est ouverte, pas encore
+fusionnée.
 
-Reste non poussée : `20261211210000_fusion_fournisseur_cinecom.sql`, testée en
-local seulement, qui relève de l'étape 4.
+**Étape 2.** Une facture porte ses lignes, dérivées du devis figé pour une
+globale, une seule ligne pour un acompte ou un solde. Le bloc « À recopier
+dans Qonto » sort l'en-tête (objet, délai, échéance) et chaque champ de chaque
+ligne au format Qonto. La migration `20261212100000_facture_lignes.sql` est
+passée en production. La PR est ouverte, basée sur celle de l'étape 1, donc à
+fusionner après elle.
+
+**Étape 3.** Une facture peut exister sans projet : elle porte son `org_id` et
+son `client_id`, et seuls les administrateurs la voient. C'était la décision de
+Hugo : une facture hors projet n'est rattachée à aucune équipe, donc aucune
+équipe n'a de raison de la voir, ni chargé de production, ni coordinateur. La
+migration `20261212110000_factures_hors_projet.sql` est passée en production.
+La page Compta a été réparée au passage : elle n'affichait qu'une facture sur
+cinq et annonçait 0 € en attente sur 2 400 € dus, parce qu'elle filtrait sur un
+vocabulaire de statuts que la base n'emploie pas.
+
+Deux choses à savoir avant de reprendre :
+
+- **`factures.org_id` porte un `DEFAULT get_user_org_id()`.** Il n'était pas
+  prévu, mais `NOT NULL` sans lui cassait toute création de facture :
+  `FacturesTab.jsx` insère un payload qui n'a jamais porté cette colonne. Le
+  défaut est la bonne valeur par construction, la RLS n'autorisant un compte à
+  créer une facture que dans sa propre organisation.
+- **`emissionBloquee` a changé de comportement pour l'onglet Factures déjà
+  livré.** L'étape 3 a repris `baseEgalite` pour qu'une globale sans devis de
+  référence se mesure à son propre montant. Conséquence : le contrôle d'écart
+  devient calculable là où il ne l'était pas. Il ne bloque plus que les
+  CHANGEMENTS de statut, sans quoi une facture déjà émise aux lignes fausses
+  devenait entièrement inmodifiable.
+
+**Étape 4.** Le budget réel gagne son axe manquant, le tiers, et l'interne
+cesse d'être compté comme un coût.
+
+La décision structurante : un coût externe sort de la société, l'interne non,
+c'est Hugo. La cascade est `Vente - Coûts externes = Marge brute, dont Interne
+et Reste`, et les deux parts de la marge s'affichent toujours ensemble. La
+boucle les additionnait, donc 800 € de son travail sortaient en dépense et un
+bloc qui ne porte que du travail interne affichait « marge 0 % ».
+
+Les chiffres qui se contredisaient à l'écran sont réparés : une ligne sans
+fournisseur ne disparaît plus du récap (30 € manquaient entre l'en-tête et le
+bloc juste en dessous) ; les deux comptes de lignes saisies suivent la même
+règle ; « reste à engager » ne s'affiche plus sur un lot entièrement confirmé,
+où c'est une économie ; et une marge de 100 % sur un coût nul se lit
+« aucun coût posé », parce que c'était une donnée manquante qui ressemblait à
+une victoire. Un lot entièrement interne, lui, garde ses 100 % : son coût
+externe nul est la vérité, pas un trou.
+
+La relecture de branche a trouvé que trois de ces réparations n'étaient
+appliquées qu'à moitié, et c'est la leçon la plus utile de l'étape. La cascade
+avait **trois points d'appel**, pas un : l'en-tête, le pied de bloc et la
+pastille de l'en-tête de lot. Corriger le premier laissait les deux autres
+afficher l'ancien calcul, donc l'écran se contredisait toujours, juste
+ailleurs. De même « reste à régler », qui avait trois valeurs sous des mots
+presque identiques. **Quand un nombre est faux ici, il faut chercher tous ses
+points d'affichage avant de dire qu'il est réparé.**
+
+`RecapPaiements.jsx` et `FournisseurSelect.jsx` sont supprimés. `VueParTiers`
+réunit sous un seul tiers des lignes de blocs différents, et `TiersSelect`
+permet de choisir le tiers depuis la ligne, sans l'aller-retour par l'écran
+Équipe.
+
+Quatre choses à savoir avant de reprendre :
+
+- **`budget_reel.montant_ht` est `NOT NULL DEFAULT 0`**, et l'existence de la
+  ligne est ce qui vaut « saisie » dans tout l'écran. Donc `TiersSelect` ne
+  crée jamais de ligne pour y poser un tiers : cela ferait monter le compte de
+  lignes saisies sans que personne ne saisisse rien, et remplacerait le coût
+  prévu par zéro dans la projection. Un fournisseur va dans `devis_lines` tant
+  qu'il n'y a pas de saisie, et une personne n'est proposée qu'avec une saisie.
+- **Un trigger qui appelle une fonction fermée à `authenticated` doit être
+  `SECURITY DEFINER`.** Sinon il s'exécute avec les droits de l'appelant et
+  toute création de ligne échoue en 403. Trouvé en lançant l'app, pas par les
+  tests : écrit dans un bloc `DO`, le cas passait, parce que les tests de base
+  tournent en superutilisateur. **Un test de permission doit s'écrire au niveau
+  supérieur du script**, pas dans un `DO`.
+- **La nature du tiers ne se déduit pas du régime.** Elle en est préremplie et
+  reste modifiable : un frais peut être une société qui facture, les péages en
+  sont un. La table de préremplissage vit en deux endroits, `nature_du_regime`
+  en SQL et `natureParDefaut` en JS, parce qu'un trigger ne peut pas appeler le
+  second. Le cas 4 du test SQL et le premier test de `tiers.test.js` épinglent
+  la même table : une divergence casse un test.
+- **La migration d'unicité des fournisseurs refuse de s'appliquer s'il y a des
+  doublons**, en les nommant tous avec leurs variantes. Elle ne fusionne rien :
+  fusionner déplace des références d'argent et choisit quel nom survit, donc
+  c'est la décision de Hugo. La jouer répond à la question.
+- **Une action de groupe ne doit jamais créer de ligne de budget réel.** Le
+  groupe « Sans tiers » peut contenir toutes les lignes du devis : un clic y
+  créait vingt-six lignes au coût prévu, que `withAutoValide` passait en
+  « validé », et l'écran sautait de « 0/26 confirmées » à « 26/26 » sans que
+  personne n'ait rien saisi. C'est la même règle que pour le choix du tiers,
+  oubliée un étage plus bas.
+- **Trois questions restent ouvertes**, consignées parce qu'elles demandent une
+  décision et non du code : l'en-tête n'est pas tombé à trois nombres (la ligne
+  d'avancement porte le « reste ou économie » que l'étape a construit, et la
+  supprimer déferait ce travail) ; la vue par tiers réunit un tiers tous lots
+  confondus, ce qui donne une facture mais ne dit plus quel budget il mange ;
+  et `tiers_nature` ne se modifie qu'en effet de bord du choix du tiers, alors
+  que la spec la veut éditable, pour le frais qu'une société facture.
+
+`20261212180000_budget_reel_tiers.sql` et
+`20261212190000_fournisseurs_nom_unique.sql` sont **passées en production le
+11/12/2026**, et `supabase db push --dry-run` répond « Remote database is up
+to date ». La seconde n'a pas levé, ce qui répond à la question restée
+ouverte : **la production ne porte aucun doublon de fournisseur.**
+`20261211210000_fusion_fournisseur_cinecom.sql` n'a donc plus d'objet et reste
+non poussée.
+
+Vérifié en production : `anon` lit `budget_reel` en HTTP 200 avec un tableau
+vide, et son écriture est refusée en 401 `42501`. **Non vérifié en
+production** : qu'un compte connecté crée bien une ligne de budget réel, le
+chemin exact du défaut 403 corrigé par le `SECURITY DEFINER`. Le cas 7 du test
+l'emprunte en local ; en production il faut ouvrir un budget réel et saisir un
+coût une fois.
 
 ### Ce qui est déjà là et qu'on garde
 
-Le budget réel n'est pas à construire, il est à reprendre. `BudgetReelTab.jsx`
-adosse déjà chaque ligne du devis à une ligne de suivi, sans re-saisie, avec
-coût prévu, coût réel en saisie directe, additifs par bloc, validé et payé par
-ligne, totaux par bloc et KPI par lot. `RecapPaiements.jsx`, 768 lignes,
-groupe déjà par personne et par fournisseur avec les colonnes Prévu, Facturé
-et Statut, et trie les non-payés en premier. `FournisseurSelect.jsx` enregistre
-un vrai fournisseur via `devis_lines.fournisseur_id`.
+Le budget réel n'était pas à construire, il était à reprendre, et l'étape 4
+l'a fait. `BudgetReelTab.jsx` adosse chaque ligne du devis à une ligne de
+suivi, sans re-saisie, avec coût prévu, coût réel en saisie directe, additifs
+par bloc, validé et payé par ligne, totaux par bloc et KPI par lot.
+`RecapPaiements.jsx` et `FournisseurSelect.jsx` ont été remplacés par
+`VueParTiers.jsx` et `TiersSelect.jsx`.
 
 `factures` existe en base avec `type`, `numero`, `objet`, `delai_paiement`,
 `date_echeance`, `qonto_url` et `lot_id`. Trois des six manques de la liste de
@@ -37,11 +150,40 @@ Hugo sont donc déjà couverts côté données.
 Dans l'ordre, chaque étape rendant la suivante possible :
 
 1. ~~Numérotation des lots, figeage du budget à l'acceptation.~~ **Fait.**
-2. Lignes de facture et préparation Qonto.
-3. Factures hors projet, avec leur migration de sécurité.
-4. Budget réel refait : nature du tiers, deux vues, densité.
+2. ~~Lignes de facture et préparation Qonto.~~ **Fait.**
+3. ~~Factures hors projet, avec leur migration de sécurité.~~ **Fait.**
+4. ~~Budget réel refait : nature du tiers, deux vues, densité.~~ **Fait.**
 5. Attribution des coûts aux factures client.
 6. Page Compta globale.
+
+**Refonte de la modale de facture, 12/12/2026.** Hors de la numérotation des
+étapes : elle reprend ce que les étapes 1 à 4 avaient livré, après que Hugo a
+jugé le formulaire de création « une usine à gaz ».
+
+Ce qui est fait : trois écrans au lieu d'un. Poser une prévision en cinq
+champs, émettre sur un écran qui ne demande que ce que le client lira, et
+modifier, seul écran qui porte le bloc « chez Qonto » (numéro, lien, statut,
+date de règlement). Le montant se saisit dans les deux unités. Le bon de
+commande vit sur la facture et remonte au projet pour qui a les infos du
+projet en écriture, avec un message quand la base refuse. La corbeille arrive
+sur la page Comptabilité, réservée aux admins, et sa confirmation nomme le
+numéro Qonto et dit que supprimer ne retire que le suivi. Migrations
+`20261212200000_factures_bon_commande.sql` et
+`20261212200100_projects_bon_commande_projet_info.sql`, **non poussées en
+production**.
+
+Ce qui attend le chantier Qonto : l'émission reste manuelle, le bloc « à
+recopier » étant le seul pont. Rien ne part du Desk vers Qonto.
+
+Les deux risques connus :
+
+- **Une facture modifiée dans Qonto ne remonte pas.** Le Desk croit ce qu'il a
+  enregistré. Un montant corrigé chez Qonto laisse le Desk afficher l'ancien,
+  et personne n'est averti.
+- **`factures.tva_pct` coexiste avec `facture_lignes.tva_pct`.** Le TTC de la
+  facture est une colonne générée depuis le premier, les lignes portent le
+  second. Rien ne garantit qu'ils s'accordent : le contrôle d'écart compare
+  des HT, pas des taux.
 
 ### Ce que Hugo a écarté
 
@@ -52,8 +194,39 @@ Dans l'ordre, chaque étape rendant la suivante possible :
   dépend de quand le client règle.
 - Bloquer un déverrouillage de devis déjà facturé. On avertit, on ne bloque pas.
 
+### Ce qui reste ouvert sur l'étape 2
+
+- **Le format de date attendu par Qonto n'est pas vérifié.** L'échéance sort
+  en `31/12/2026`. La spec fixe le point décimal des montants, pas les dates.
+  À confirmer à la première copie réelle.
+- **Sept défauts mineurs sont documentés et différés**, tous invisibles côté
+  client. Le huitième, le point décimal du titre d'acompte, est corrigé.
+- Aucun appel à l'API Qonto : la copie reste manuelle, par construction.
+- Une facture exige toujours un projet. Les factures hors projet sont
+  l'étape 3.
+
 ### Les pièges
 
+- **Une sous-requête `EXISTS` qui délègue la RLS est une LECTURE.** La policy
+  d'écriture de `facture_lignes` déléguait à celle de `factures` par
+  `EXISTS (SELECT 1 FROM factures WHERE id = facture_id)`. Les policies
+  permissives de `factures` se combinant en OR, `factures_scoped_read`
+  suffisait à satisfaire la sous-requête : **lire le budget donnait le droit
+  d'insérer, de modifier et de supprimer les lignes de n'importe quelle
+  facture visible**, alors que le même compte ne peut pas toucher la facture.
+  Trouvé en relecture le 11/12/2026, avant toute poussée. Une policy
+  d'écriture reprend le prédicat de l'écriture, jamais celui de la lecture.
+  Et un test qui ne compte que les policies et leurs rôles ne voit rien de
+  tout ça : `supabase/tests/facture_lignes.sql` a un cinquième cas qui pose un
+  prestataire en lecture seule et vérifie le comportement.
+- **Un contrôle de montant doit compter la quantité.** `ecartLignes` sommait
+  les `prix_ht` seuls alors que Qonto facture quantité × prix unitaire et que
+  la colonne « Qté » est libre. Une ligne « Qté 3, Prix HT 500 » valait 500
+  pour le Desk et 1 500 chez Qonto, sans un mot à l'écran.
+- **PostgREST n'a pas de transaction.** `remplacerLignes` insère d'abord et
+  supprime ensuite les ids relevés avant l'insert. Dans l'autre sens, une
+  coupure réseau ou un insert refusé laissait la facture sans aucune ligne.
+  Le pire cas laisse des doublons, qui se voient et se corrigent.
 - **Deux tables `matos` référencent `fournisseurs` en ON DELETE CASCADE.**
   Supprimer un fournisseur détruit des lignes de matériel sans aucun message.
   Toute fusion repointe avant de supprimer.
@@ -400,9 +573,17 @@ sur le titre, pas une troncature silencieuse.
 
 ### Le plan de facturation
 
-Acompte, acomptes intermédiaires et solde se définissent **par un
-pourcentage saisi**, pas par un montant. Décision de Hugo du 11/12/2026.
+Acompte, acomptes intermédiaires et solde se définissent **dans les deux
+unités, aucune maîtresse** : on saisit des euros ou un pourcentage, l'autre
+champ suit. Décision de Hugo du 11/12/2026, plus tard dans la journée que la
+règle du seul pourcentage qui figurait ici, et qui ne vaut plus. Son exemple :
+« je veux un acompte de 10 KHT sur un devis à 17 783 € HT ».
 `devis.acompte_pct` sert de valeur de départ à l'acompte.
+
+Le reste à répartir se calcule **en euros exacts**, jamais en rejouant les
+pourcentages : leur arrondi au dixième donnait 7 788,95 € là où il restait
+7 783 €, et le solde préremplissait un montant que le reste affiché juste à
+côté contredisait.
 
 Le Desk affiche en permanence le reste à répartir et refuse d'émettre tant que
 la somme des pourcentages dépasse 100. En dessous de 100, il l'affiche sans
