@@ -24,6 +24,7 @@ import SharePeriodesBar from '../features/livrables/components/share/SharePeriod
 import ShareTimeline from '../features/livrables/components/share/ShareTimeline'
 import ShareLivrablesList from '../features/livrables/components/share/ShareLivrablesList'
 import { buildLivrablesSharePdf } from '../features/livrables/livrablesSharePdfExport'
+import { notify } from '../lib/notify'
 
 const THEME_STORAGE_KEY = 'liv-share-theme'
 
@@ -125,7 +126,7 @@ function ShareContent({
       setTimeout(() => pdf.revoke(), 1000)
     } catch (err) {
       console.error('[livrableShare] PDF export error', err)
-      alert('Une erreur est survenue lors de la génération du PDF.')
+      notify.error("Le PDF n'a pas pu être généré.")
     } finally {
       setExporting(false)
     }

@@ -73,6 +73,7 @@ import {
   sourceTimingIssueSeverity,
 } from '../../lib/derouleSoftLinks'
 import './CreneauInspector.css'
+import { notify } from '../../lib/notify'
 
 // TYPE_LABELS local supprimé : la source de vérité est désormais
 // getProjectCreneauTypes(project) qui retourne core + custom du projet.
@@ -395,7 +396,7 @@ export default function CreneauInspector({
       }
     } catch (e) {
       console.error('[CreneauInspector] save error', e)
-      alert('Erreur : ' + (e?.message || e))
+      notify.error(e?.message || String(e))
     } finally {
       setSaving(false)
     }
@@ -417,7 +418,7 @@ export default function CreneauInspector({
     try {
       await onDelete?.()
     } catch (e) {
-      alert('Erreur : ' + (e?.message || e))
+      notify.error(e?.message || String(e))
     } finally {
       setSaving(false)
     }

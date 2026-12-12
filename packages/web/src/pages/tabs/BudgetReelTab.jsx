@@ -33,6 +33,7 @@ import {
 } from '../../lib/selectionGroupee'
 import BarreSelection from '../../features/budget-reel/components/BarreSelection'
 import { notify } from '../../lib/notify'
+import { confirm } from '../../lib/confirm'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
 import {
   facturesRattachables,
@@ -1254,7 +1255,12 @@ export default function BudgetReelTab() {
       const nom = ident
         ? `${ident.titre}${ident.detail ? ` (${ident.detail})` : ''}`
         : 'aucune facture'
-      if (!window.confirm(`Rattacher ${cibles.length} coûts à ${nom} ?`)) return
+      const ok = await confirm({
+        title: 'Rattacher les coûts',
+        message: `Rattacher ${cibles.length} coûts à ${nom} ?`,
+        confirmLabel: 'Rattacher',
+      })
+      if (!ok) return
     }
     for (const ligne of cibles) await setFactureLigne(ligne, factureId)
     notify.success(
@@ -1280,7 +1286,12 @@ export default function BudgetReelTab() {
     }
     if (cibles.length > 3) {
       const nom = choix?.nom || choix?.label || 'ce tiers'
-      if (!window.confirm(`Poser ${nom} sur ${cibles.length} lignes ?`)) return
+      const ok = await confirm({
+        title: 'Poser le tiers',
+        message: `Poser ${nom} sur ${cibles.length} lignes ?`,
+        confirmLabel: 'Poser',
+      })
+      if (!ok) return
     }
     // Le fournisseur se resout UNE fois. Un choix « creer » n'a pas d'id :
     // resolu dans la boucle, il tentait un INSERT par ligne, et l'unicite du
@@ -1327,7 +1338,12 @@ export default function BudgetReelTab() {
       const nom = ident
         ? `${ident.titre}${ident.detail ? ` (${ident.detail})` : ''}`
         : 'aucune facture'
-      if (!window.confirm(`Rattacher ${cibles.length} coûts à ${nom} ?`)) return
+      const ok = await confirm({
+        title: 'Rattacher les coûts',
+        message: `Rattacher ${cibles.length} coûts à ${nom} ?`,
+        confirmLabel: 'Rattacher',
+      })
+      if (!ok) return
     }
     for (const ligne of cibles) await setFactureLigne(ligne, factureId)
     notify.success(
@@ -1358,13 +1374,14 @@ export default function BudgetReelTab() {
     }
     const total = totalAValider(cibles, (l) => refCout(l, membreByLine[l.id]))
     const n = cibles.length
-    if (
-      !window.confirm(
+    const ok = await confirm({
+      title: 'Valider au coût prévu',
+      message:
         `Confirmer ${n} ligne${n > 1 ? 's' : ''} au coût prévu ? ` +
-          `${fmtEur(total)} ${n > 1 ? 'seront écrits' : 'sera écrit'}.`,
-      )
-    )
-      return
+        `${fmtEur(total)} ${n > 1 ? 'seront écrits' : 'sera écrit'}.`,
+      confirmLabel: 'Valider',
+    })
+    if (!ok) return
     for (const ligne of cibles) await confirmLineAtPrevu(ligne.id)
     notify.success(
       phraseResultat(`${n} ligne${n > 1 ? 's' : ''} validée${n > 1 ? 's' : ''}`, ignorees, 'valider'),
@@ -1388,7 +1405,14 @@ export default function BudgetReelTab() {
       return
     }
     const n = cibles.length
-    if (n > 3 && !window.confirm(`Marquer ${n} lignes payées ?`)) return
+    if (n > 3) {
+      const ok = await confirm({
+        title: 'Marquer payé',
+        message: `Marquer ${n} lignes payées ?`,
+        confirmLabel: 'Marquer payé',
+      })
+      if (!ok) return
+    }
     for (const ligne of cibles) {
       if (ligne.isAdditif) {
         await updateAdditif(ligne.id, { paye: true })

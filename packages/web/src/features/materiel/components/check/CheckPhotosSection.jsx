@@ -78,6 +78,7 @@ import { Camera, Loader2, RefreshCcw, Sparkles, Trash2, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Lightbox from 'yet-another-react-lightbox'
 import 'yet-another-react-lightbox/styles.css'
+import { confirm } from '../../../../lib/confirm'
 
 import {
   MAX_PHOTOS_PER_ANCHOR,
@@ -303,9 +304,12 @@ export default function CheckPhotosSection({
 
   const handleDeletePhoto = useCallback(
     async (photo) => {
-      const confirmed = window.confirm(
-        'Supprimer cette photo ? Cette action est irréversible.',
-      )
+      const confirmed = await confirm({
+        title: 'Supprimer la photo',
+        message: 'Cette action est irréversible.',
+        confirmLabel: 'Supprimer',
+        danger: true,
+      })
       if (!confirmed) return
       try {
         await onDelete({ photoId: photo.id })

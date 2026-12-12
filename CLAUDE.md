@@ -293,6 +293,23 @@ nombreux pour se lire comme du désordre. Les six tailles hors échelle ont
 écrans non repris. Elles se replieront quand on y touchera : ce ne sont pas
 des pas supplémentaires.
 
+## Jamais de dialogue du navigateur
+
+**Pas de `window.confirm`, pas de `window.alert`, pas de `window.prompt`.**
+Le navigateur les rend à sa façon, avec « localhost:3000 indique » en en-tête
+et des boutons qui ne ressemblent à rien du Desk.
+
+`lib/confirm.js` les remplace tous les trois : `confirm({ title, message,
+confirmLabel, danger })` et `prompt({ ... })`, deux promesses, un
+`<ConfirmHost />` monté une fois dans `App.jsx`. Le dialogue gère le clic sur
+le fond, Échap, Entrée et le focus. Une erreur, elle, passe par
+`notify.error`, jamais par un `alert`.
+
+**Un écouteur `keydown` global doit laisser Échap au dialogue ouvert**, en
+sortant sur `document.querySelector('[role="dialog"]')`. Sans ça, se raviser
+devant une confirmation annulait l'action et vidait la sélection du budget
+réel en même temps.
+
 ## Une seule case à cocher
 
 **Au repos, un contour de `--brd` sur fond transparent. Jamais une case

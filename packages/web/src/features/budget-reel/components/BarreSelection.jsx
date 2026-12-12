@@ -38,7 +38,12 @@ export default function BarreSelection({
   // qu'un autre écran vient de poser.
   useEffect(() => {
     function auClavier(ev) {
-      if (ev.key === 'Escape') onVider?.()
+      if (ev.key !== 'Escape') return
+      // Un dialogue ouvert prend l'Echap pour lui. Sans ce garde-fou, se
+      // raviser devant « Valider 4 lignes ? » annulait l'action ET vidait la
+      // selection : il fallait tout recocher pour corriger un chiffre.
+      if (document.querySelector('[role="dialog"]')) return
+      onVider?.()
     }
     document.addEventListener('keydown', auClavier)
     return () => document.removeEventListener('keydown', auClavier)
