@@ -599,3 +599,83 @@ VALUES
   -- Hors projet : saisies à la main, il n'y a pas de devis à reprendre.
   ('66666666-0000-0000-0000-000000000007','Accompagnement éditorial','Trois demi-journées', 3, 'jour', 1000, 20, 0),
   ('66666666-0000-0000-0000-000000000007','Rédaction des synopsis',  NULL,                  1, 'F',    1500, 20, 1);
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- Le budget réel, que cet écran n'avait jamais eu
+-- ════════════════════════════════════════════════════════════════════════════
+--
+-- `budget_reel` était vide dans ce fichier, donc la page Budget réel s'ouvrait
+-- sur un devis garni et zéro coût : ni les écarts, ni les régimes, ni le repli
+-- des lignes sans coût n'étaient vérifiables à l'écran.
+--
+-- Les lignes ci-dessous ne sont pas écrites à la main : elles sont produites
+-- depuis `devis_lines` par la même règle que le code, celle du payload de
+-- `BudgetReelTab.jsx` (project_id, devis_line_id, lot_id, bloc_name = la
+-- catégorie, regime = celui de la ligne, description = le produit). Un seed
+-- écrit en face de la règle validerait un chemin que personne n'emprunte.
+--
+-- `valide` suit `withAutoValide` : écrire un montant confirme la ligne.
+--
+-- Les six catégories couvrent les six cas que les écrans doivent tenir :
+--
+--   Équipe technique     mixte (Intermittent + Interne)  le badge de régime reste
+--   Production interne   tout Interne                    le badge ne disparaît jamais
+--   Matériel image       uniforme, tout saisi non nul    le badge se masque, rien ne se replie
+--   Son et lumière       uniforme, deux lignes à zéro    le repli s'affiche
+--   Frais de tournage    uniforme, tout à zéro           le repli ne doit pas vider le bloc
+--   Post-production      aucune ligne saisie             « à faire » n'est pas « sans coût »
+
+-- ── Un bloc entièrement interne ─────────────────────────────────────────────
+-- Le devis n'en avait aucun, et c'est le cas qui compte : « Interne » change le
+-- calcul de la marge, donc son badge doit rester visible même seul dans son
+-- bloc.
+INSERT INTO public.devis_categories (id, devis_id, name, sort_order, dans_marge) VALUES
+  ('44444444-0000-0000-0000-000000000106','44444444-0000-0000-0000-000000000010','Production interne', 5, true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis_lines
+  (devis_id, category_id, ref, produit, description, regime, use_line, quantite, unite, tarif_ht, cout_ht, nb, sort_order, is_crew)
+VALUES
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000106','INT-01','Direction de production', 'Suivi du dossier, 3 semaines', 'Interne', true, 15, 'jour', 420, 280, 1, 26, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000106','INT-02','Régie interne',           NULL,                          'Interne', true,  6, 'jour', 310, 205, 1, 27, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000106','INT-03','Matériel maison',         'Parc propre, amorti',         'Interne', true,  3, 'jour', 240, 160, 1, 28, false)
+ON CONFLICT DO NOTHING;
+
+-- ── Les coûts réels ─────────────────────────────────────────────────────────
+-- Un facteur par catégorie, pour que les écarts tombent des deux côtés : la
+-- page doit montrer des économies comme des dépassements, pas seulement l'un.
+INSERT INTO public.budget_reel
+  (project_id, devis_line_id, lot_id, bloc_name, regime, description,
+   montant_ht, tva_rate, valide, paye, is_additif, date)
+SELECT
+  '33333333-3333-3333-3333-333333333333',
+  l.id,
+  '44444444-0000-0000-0000-000000000001',
+  c.name,
+  l.regime,
+  l.produit,
+  CASE c.name
+    -- tout saisi, avec un écart dans chaque sens
+    WHEN 'Matériel image'     THEN ROUND(l.cout_ht * l.quantite * l.nb * 0.88, 2)
+    WHEN 'Équipe technique'   THEN ROUND(l.cout_ht * l.quantite * l.nb * 1.07, 2)
+    WHEN 'Production interne' THEN ROUND(l.cout_ht * l.quantite * l.nb * 1.00, 2)
+    -- deux lignes sur cinq restent à zéro : le repli doit les ramasser
+    WHEN 'Son et lumière'     THEN CASE WHEN l.sort_order IN (14, 16) THEN 0
+                                        ELSE ROUND(l.cout_ht * l.quantite * l.nb * 0.95, 2) END
+    -- tout à zéro : le repli ne doit pas vider le bloc
+    WHEN 'Frais de tournage'  THEN 0
+  END,
+  20,
+  -- withAutoValide : un montant écrit confirme la ligne. Une saisie à zéro est
+  -- une saisie, donc elle est confirmée elle aussi.
+  true,
+  false,
+  false,
+  '2026-12-01'
+FROM public.devis_lines l
+JOIN public.devis_categories c ON c.id = l.category_id
+WHERE l.devis_id = '44444444-0000-0000-0000-000000000010'
+  -- Post-production est volontairement absente : ses lignes n'ont aucune ligne
+  -- de budget reel, donc elles sont « a faire », ce qui n'est pas « sans cout ».
+  AND c.name <> 'Post-production'
+ON CONFLICT DO NOTHING;
