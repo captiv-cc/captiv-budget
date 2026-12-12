@@ -91,7 +91,9 @@ export function rattachementDeLaLigne(saisie, facturesDuLot) {
 export function lignesARattacher(lignes, reelByLine, _factures) {
   const saisies = reelByLine || {}
   return (lignes || []).filter((ligne) => {
-    const saisie = saisies[ligne?.id]
+    // Un additif n'a pas d'entree dans reelByLine : son montant et son
+    // rattachement sont portes par la ligne elle-meme. Il EST sa saisie.
+    const saisie = ligne?.isAdditif ? ligne : saisies[ligne?.id]
     if (!saisie || saisie.montant_ht == null) return false
     return !saisie.facture_id
   })

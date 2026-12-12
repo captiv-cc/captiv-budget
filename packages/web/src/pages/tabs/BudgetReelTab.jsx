@@ -42,6 +42,7 @@ import VueSelector from '../../features/budget-reel/components/VueSelector'
 import FiltersBar from '../../features/budget-reel/components/FiltersBar'
 import BlocFooter from '../../features/budget-reel/components/BlocFooter'
 import LineRow from '../../features/budget-reel/components/LineRow'
+import { RattacherGroupe } from '../../features/budget-reel/components/FactureSelect'
 import { partagerLesLignes } from '../../lib/budgetReelAffichage'
 import AdditifRow from '../../features/budget-reel/components/AdditifRow'
 import VueParTiers from '../../features/budget-reel/components/VueParTiers'
@@ -1490,6 +1491,12 @@ function LotBlocsSection({
   canEdit,
 }) {
   const color = lotColor(lot.id, orderedLots)
+  // Toutes les lignes du lot, additifs marques comme tels : la liste que le
+  // bouton de rattachement du lot constitue.
+  const lignesDuLot = [
+    ...(lines || []),
+    ...(additifs || []).map((a) => ({ ...a, isAdditif: true })),
+  ]
 
   // Quels blocs ont leurs lignes sans coût dépliées. Par bloc, et pas remonté
   // plus haut : c'est de l'affichage, personne d'autre n'en a besoin.
@@ -1609,6 +1616,28 @@ function LotBlocsSection({
                   {allCatLines.length + allCatAdditifs.length > 1 ? 's' : ''}
                 </span>
               </span>
+              {canEdit && (
+                <RattacherGroupe
+                  nombre={lignesARattacher(
+                    [
+                      ...allCatLines,
+                      ...allCatAdditifs.map((a) => ({ ...a, isAdditif: true })),
+                    ],
+                    reelByLine,
+                    null,
+                  ).length}
+                  factures={facturesDuLot(lot.id)}
+                  onRattacher={(id) =>
+                    handlers.rattacherLeGroupe(
+                      [
+                        ...allCatLines,
+                        ...allCatAdditifs.map((a) => ({ ...a, isAdditif: true })),
+                      ],
+                      id,
+                    )
+                  }
+                />
+              )}
               {nbEstimes >= 2 && (
                 <button
                   onClick={(ev) => {
@@ -1917,6 +1946,16 @@ function LotBlocsSection({
           {/* margeBrute, pas margeReelle : le troisieme endroit qui comptait
               l'interne comme un cout, apres l'en-tete et le pied de bloc. */}
           <KpiChip label="Marge brute" value={fmtEur(lotKpis.margeBrute)} color={margeColor} />
+          {/* Le meme bouton qu'en tete de bloc, pour tout le lot. Le clic ne
+              doit pas replier l'accordeon : le composant arrete lui-meme la
+              propagation. */}
+          {canEdit && (
+            <RattacherGroupe
+              nombre={lignesARattacher(lignesDuLot, reelByLine, null).length}
+              factures={facturesDuLot(lot.id)}
+              onRattacher={(id) => handlers.rattacherLeGroupe(lignesDuLot, id)}
+            />
+          )}
         </div>
       </div>
 

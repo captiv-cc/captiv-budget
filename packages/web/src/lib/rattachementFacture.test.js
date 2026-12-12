@@ -115,6 +115,23 @@ describe('lignesARattacher', () => {
     expect(r.map((x) => x.id)).toEqual(['lC'])
   })
 
+  it('compte un additif, dont le coût est sur la ligne elle-même', () => {
+    // Un additif n'a pas de saisie dans reelByLine : il EST sa propre saisie.
+    const additif = { id: 'aA', isAdditif: true, montant_ht: 240, facture_id: null }
+    const r = lignesARattacher([additif], {}, [f1, f2])
+    expect(r.map((x) => x.id)).toEqual(['aA'])
+  })
+
+  it('ne compte pas un additif déjà rattaché', () => {
+    const additif = { id: 'aB', isAdditif: true, montant_ht: 240, facture_id: 'f1' }
+    expect(lignesARattacher([additif], {}, [f1, f2])).toEqual([])
+  })
+
+  it('ne compte pas un additif sans montant', () => {
+    const additif = { id: 'aC', isAdditif: true, montant_ht: null, facture_id: null }
+    expect(lignesARattacher([additif], {}, [f1, f2])).toEqual([])
+  })
+
   it('rend une liste vide sans rien', () => {
     expect(lignesARattacher(null, null, null)).toEqual([])
   })
