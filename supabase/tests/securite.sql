@@ -122,4 +122,31 @@ BEGIN
   RAISE NOTICE 'OK  les gardes de storage repondent vrai a un jeton vivant';
 END $$;
 
+-- ── Les vues de public lisibles par anon ───────────────────────────────────
+-- Le piège des privilèges nominatifs ne touche pas que les fonctions. La base
+-- porte un ALTER DEFAULT PRIVILEGES du propriétaire qui accorde les droits
+-- NOMINATIVEMENT, donc une vue créée sans REVOKE explicite est lisible, et
+-- parfois inscriptible, par anon, dont la clé est publique.
+--
+-- Mesuré le 12/12/2026 : `v_compta_factures` porte `anon=arwdDxtm/postgres`.
+-- Sa `security_invoker` limite les dégâts, mais le grant est faux. Ce cas
+-- fige la situation au lieu de la laisser grandir : le compte ne monte pas
+-- sans qu'on s'en aperçoive.
+DO $$
+DECLARE attendu integer := 1; n integer; liste text;
+BEGIN
+  SELECT count(*), string_agg(c.relname, ', ' ORDER BY c.relname)
+    INTO n, liste
+    FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
+   WHERE s.nspname = 'public'
+     AND c.relkind IN ('v', 'm')
+     AND c.relowner::regrole::text <> 'supabase_admin'
+     AND has_table_privilege('anon', c.oid, 'SELECT');
+
+  IF n <> attendu THEN
+    RAISE EXCEPTION E'anon lit % vues de public au lieu de %.\n  Liste actuelle :\n    %', n, attendu, liste;
+  END IF;
+  RAISE NOTICE 'OK  anon lit exactement % vue de public (v_compta_factures, anterieure et a reprendre)', attendu;
+END $$;
+
 ROLLBACK;

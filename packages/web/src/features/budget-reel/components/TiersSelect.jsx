@@ -244,7 +244,7 @@ export default function TiersSelect({
               placeholder="Chercher ou créer…"
               className="w-full px-2 py-1 text-xs rounded"
               style={{
-                background: 'var(--bg-el)',
+                background: 'var(--bg-elev)',
                 border: '1px solid var(--brd)',
                 color: 'var(--txt)',
               }}
@@ -325,7 +325,7 @@ function Choix({ libelle, actif, onClick, mention, desactive }) {
       title={desactive ? 'Créez sa fiche contact pour pouvoir le choisir ici' : undefined}
       className="w-full text-left px-3 py-1.5 text-xs"
       style={{
-        background: actif ? 'var(--bg-el)' : 'transparent',
+        background: actif ? 'var(--bg-elev)' : 'transparent',
         border: 'none',
         color: desactive ? 'var(--txt-3)' : 'var(--txt)',
         fontWeight: actif ? 600 : 400,

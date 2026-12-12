@@ -16,6 +16,9 @@ import { useProjectPermissions } from '../../hooks/useProjectPermissions'
 import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { notify } from '../../lib/notify'
 import { confirm, prompt } from '../../lib/confirm'
+import { planifierReaffectation, messageDeplacement } from '../../lib/budgetReelFiliation'
+import { lireToutesLesPages } from '../../lib/pagination'
+import { duplicateDevisVersion } from '../../lib/devisDuplicate'
 import { fmtEur, fmtPct } from '../../lib/cotisations'
 import {
   LOT_STATUS,
@@ -264,14 +267,98 @@ export default function DevisTab() {
   // Déplacer le budget d'un lot vers une version acceptée plus récente. Le
   // client accepte depuis la page publique, donc le déplacement se confirme
   // ici, après coup.
+  /**
+   * Le budget du lot change de devis de référence, et les coûts suivent.
+   *
+   * La version cible est une copie : ses lignes sont des lignes neuves, et
+   * `budget_reel.devis_line_id` pointe encore sur celles de l'ancienne. Sans
+   * ré-affectation, les coûts disparaissaient des deux vues tout en restant en
+   * base, alors que le message promettait l'inverse. Mesuré le 12/12/2026 sur
+   * le jeu de test : 26 580,08 € devenus invisibles d'un coup.
+   *
+   * `devis_lines.source_line_id` porte la filiation, posée à la duplication.
+   * Les devis dupliqués avant son existence n'en ont pas : leurs coûts ne
+   * peuvent pas suivre, et le message le dit AVANT de demander confirmation,
+   * plutôt que de le constater après.
+   */
   async function deplacerBudget(lot, devisCible) {
     if (!devisCible) return
+
+    // Les lignes de la version cible et celles des versions traversées : un
+    // saut de la V1 à la V3 remonte la filiation en deux temps.
+    // Paginees, et triees sur l'id, qui est unique : PostgREST tronque a
+    // 1 000 lignes sans le dire, et un lot garni sur trois ou quatre versions
+    // les depasse. Une ligne cible tronquee ferait classer ses couts en
+    // orphelins, donc disparaitre, ce qui est exactement le bug que ce code
+    // repare.
+    const idsDuLot = (devisByLot[lot.id] || []).map((d) => d.id)
+    const lignesDuLot = await lireToutesLesPages((de, a) =>
+      supabase
+        .from('devis_lines')
+        .select('id, devis_id, source_line_id')
+        .in('devis_id', idsDuLot.length ? idsDuLot : [devisCible.id])
+        .order('id', { ascending: true })
+        .range(de, a),
+    )
+
+    const cibles = (lignesDuLot || []).filter((l) => l.devis_id === devisCible.id)
+    const autres = (lignesDuLot || []).filter((l) => l.devis_id !== devisCible.id)
+
+    const coutsDuLot = await lireToutesLesPages((de, a) =>
+      supabase
+        .from('budget_reel')
+        .select('id, devis_line_id, is_additif, montant_ht')
+        .eq('lot_id', lot.id)
+        .order('id', { ascending: true })
+        .range(de, a),
+    )
+
+    const plan = planifierReaffectation(coutsDuLot, cibles, autres)
+
+    const parId = new Map((coutsDuLot || []).map((c) => [c.id, Number(c.montant_ht) || 0]))
+    const eurosOrphelins = plan.orphelins.reduce((somme, id) => somme + (parId.get(id) || 0), 0)
+
     const ok = await confirm({
       title: 'Déplacer le budget du lot',
-      message: `Le budget réel suivra ${formatNumeroDevis(lot, devisCible)}. Les coûts déjà saisis restent, mais le prévisionnel auquel ils se comparent change.`,
+      message: messageDeplacement({
+        nSuivent: plan.aDeplacer.length,
+        nOrphelins: plan.orphelins.length,
+        eurosOrphelins,
+        devis: formatNumeroDevis(lot, devisCible),
+        formatEuros: fmtEur,
+      }),
       confirmLabel: 'Déplacer',
     })
     if (!ok) return
+
+    // Les coûts d'abord : si le lot bascule et qu'une ré-affectation échoue
+    // ensuite, l'écran se vide. Dans l'autre sens, un échec laisse le lot sur
+    // l'ancienne version, où tout s'affiche encore.
+    let deplaces = 0
+    for (const { reelId, versLigne } of plan.aDeplacer) {
+      const { error: errReel } = await supabase
+        .from('budget_reel')
+        .update({ devis_line_id: versLigne })
+        .eq('id', reelId)
+      if (errReel) {
+        console.error('[deplacerBudget] réaffectation', errReel)
+        // Dire ce qui a bouge, pas seulement ce qui n'a pas bouge. Les
+        // premiers couts pointent deja sur la version cible pendant que le
+        // lot reference encore l'ancienne, donc ils ont disparu de l'ecran.
+        // Relancer les rattrape : la regle saute ceux qui sont deja en place.
+        notify.error(
+          deplaces === 0
+            ? "Les coûts n'ont pas pu suivre : le budget n'a pas été déplacé."
+            : `Interrompu après ${deplaces} coût${deplaces > 1 ? 's' : ''} sur ` +
+              `${plan.aDeplacer.length}. Le budget n'a pas été déplacé, et ces ` +
+              `${deplaces > 1 ? 'coûts ne s\'affichent plus' : 'coût ne s\'affiche plus'} ` +
+              `tant que vous ne relancez pas.`,
+        )
+        return
+      }
+      deplaces += 1
+    }
+
     const { data, error } = await supabase
       .from('devis_lots')
       .update({ budget_fige_devis_id: devisCible.id, budget_fige_at: new Date().toISOString() })
@@ -284,6 +371,11 @@ export default function DevisTab() {
       return
     }
     setLots((p) => p.map((l) => (l.id === lot.id ? { ...l, ...data[0] } : l)))
+    notify.success?.(
+      plan.aDeplacer.length
+        ? `Budget déplacé, ${plan.aDeplacer.length} coût${plan.aDeplacer.length > 1 ? 's ont suivi' : ' a suivi'}`
+        : 'Budget déplacé',
+    )
   }
 
   async function toggleArchiveLot(lot, e) {
@@ -455,150 +547,28 @@ export default function DevisTab() {
     setDevisList((p) => p.filter((d) => d.id !== dvId))
   }
 
+  /**
+   * Dupliquer un devis en nouvelle version.
+   *
+   * Le corps de cette fonction etait une copie integrale de
+   * `duplicateDevisVersion`, que l'en-tete de ce module disait pourtant deja
+   * partagee : la factorisation n'avait jamais ete terminee. Les deux copies
+   * ont diverge le 12/12/2026, quand la filiation `source_line_id` n'a ete
+   * posee que dans une des deux, et que la duplication faite depuis CETTE page
+   * ne la posait donc pas. Il ne reste qu'une implementation.
+   */
   async function duplicateDevis(srcDv, e) {
     e.preventDefault()
     e.stopPropagation()
-
-    const { data: srcFull } = await supabase.from('devis').select('*').eq('id', srcDv.id).single()
-    if (!srcFull) {
-      notify.error('Devis source introuvable')
-      return
+    try {
+      const newDevis = await duplicateDevisVersion(srcDv.id, { createdBy: profile?.id })
+      if (!newDevis) return
+      setDevisList((p) => [...p, newDevis])
+      navigate(`/projets/${projectId}/devis/${newDevis.id}`)
+    } catch (err) {
+      console.error('[duplicateDevis]', err)
+      notify.error('Impossible de dupliquer le devis : ' + (err?.message || 'erreur inconnue'))
     }
-
-    // Nouvelle version = MAX du lot + 1 (pas globale)
-    const lotDevis = devisByLot[srcFull.lot_id] || []
-    const nextVer = lotDevis.reduce((m, d) => Math.max(m, d.version_number || 0), 0) + 1
-
-    const { data: newDevis, error: devisErr } = await supabase
-      .from('devis')
-      .insert({
-        project_id: projectId,
-        lot_id: srcFull.lot_id,
-        version_number: nextVer,
-        title: srcFull.title,
-        status: 'brouillon',
-        created_by: profile?.id,
-        tva_rate: srcFull.tva_rate,
-        acompte_pct: srcFull.acompte_pct,
-        notes: srcFull.notes,
-        marge_globale_pct: srcFull.marge_globale_pct,
-        assurance_pct: srcFull.assurance_pct,
-        remise_globale_pct: srcFull.remise_globale_pct,
-        remise_globale_montant: srcFull.remise_globale_montant,
-      })
-      .select()
-      .single()
-
-    if (devisErr) {
-      console.error('[duplicateDevis]', devisErr)
-      notify.error('Impossible de dupliquer le devis : ' + devisErr.message)
-      return
-    }
-    if (!newDevis) return
-
-    const { data: srcCats } = await supabase
-      .from('devis_categories')
-      .select('*')
-      .eq('devis_id', srcDv.id)
-      .order('sort_order')
-
-    const lineIdMap = new Map()
-
-    for (const srcCat of srcCats || []) {
-      const { data: newCat } = await supabase
-        .from('devis_categories')
-        .insert({
-          devis_id: newDevis.id,
-          name: srcCat.name,
-          sort_order: srcCat.sort_order,
-          dans_marge: srcCat.dans_marge,
-          notes: srcCat.notes,
-        })
-        .select()
-        .single()
-
-      if (!newCat) continue
-
-      const { data: srcLines } = await supabase
-        .from('devis_lines')
-        .select('*')
-        .eq('category_id', srcCat.id)
-        .order('sort_order')
-
-      for (const l of srcLines || []) {
-        const { data: newLine } = await supabase
-          .from('devis_lines')
-          .insert({
-            devis_id: newDevis.id,
-            category_id: newCat.id,
-            ref: l.ref,
-            produit: l.produit,
-            description: l.description,
-            regime: l.regime,
-            use_line: l.use_line,
-            interne: l.interne,
-            cout_egal_vente: l.cout_egal_vente,
-            dans_marge: l.dans_marge,
-            nb: l.nb,
-            quantite: l.quantite,
-            unite: l.unite,
-            tarif_ht: l.tarif_ht,
-            cout_ht: l.cout_ht,
-            remise_pct: l.remise_pct,
-            sort_order: l.sort_order,
-            is_crew: l.is_crew,
-          })
-          .select()
-          .single()
-
-        if (newLine) lineIdMap.set(l.id, newLine.id)
-      }
-    }
-
-    if (lineIdMap.size > 0) {
-      // 1. Duplique les liens devis_ligne_membres (table de jointure)
-      const { data: srcMembres } = await supabase
-        .from('devis_ligne_membres')
-        .select('devis_line_id, projet_membre_id, notes')
-        .in('devis_line_id', Array.from(lineIdMap.keys()))
-
-      if (srcMembres?.length) {
-        await supabase.from('devis_ligne_membres').insert(
-          srcMembres
-            .map((m) => ({
-              devis_line_id: lineIdMap.get(m.devis_line_id),
-              projet_membre_id: m.projet_membre_id,
-              notes: m.notes,
-            }))
-            .filter((m) => m.devis_line_id),
-        )
-      }
-
-      // 2. Rebind les projet_membres.devis_line_id (lien direct) vers les
-      //    nouvelles lignes. Sans ça, après duplication les membres
-      //    restent attachés à l'ancien devis et disparaissent de la vue
-      //    Attribution dès que la nouvelle version devient le refDevis.
-      //    Le heal au chargement (healOrphanMembres) sert ensuite de
-      //    filet de sécurité pour les cas où ce code n'a pas tourné
-      //    (data legacy / migration manuelle).
-      const { data: orphanCandidates } = await supabase
-        .from('projet_membres')
-        .select('id, devis_line_id')
-        .in('devis_line_id', Array.from(lineIdMap.keys()))
-      if (orphanCandidates?.length) {
-        await Promise.all(
-          orphanCandidates.map((m) =>
-            supabase
-              .from('projet_membres')
-              .update({ devis_line_id: lineIdMap.get(m.devis_line_id) })
-              .eq('id', m.id),
-          ),
-        )
-      }
-    }
-
-    setDevisList((p) => [...p, newDevis])
-    navigate(`/projets/${projectId}/devis/${newDevis.id}`)
   }
 
   async function renameDevis(dv, e) {

@@ -9,7 +9,11 @@
 //   - recopie catégories + lignes, puis les liens devis_ligne_membres, puis
 //     rebind projet_membres.devis_line_id vers les nouvelles lignes (sinon
 //     l'attribution équipe disparaît quand la nouvelle version devient la
-//     référence).
+//     référence) ;
+//   - chaque ligne neuve garde son source_line_id. Les coûts réels, eux, ne
+//     sont PAS rebindés ici : le budget du lot regarde encore l'ancienne
+//     version, et les déplacer maintenant les ferait disparaître de l'écran
+//     courant. C'est le déplacement du budget qui s'en sert, le jour venu.
 //
 // Lit tout depuis la DB (pas depuis l'état local) : duplique donc la dernière
 // version PERSISTÉE. Les appelants doivent sauvegarder avant si besoin.
@@ -104,6 +108,11 @@ export async function duplicateDevisVersion(devisId, { createdBy = null } = {}) 
           remise_pct: l.remise_pct,
           sort_order: l.sort_order,
           is_crew: l.is_crew,
+          // D'ou vient cette ligne. La correspondance existait deja dans
+          // lineIdMap, mais elle etait jetee a la fin de la copie : deplacer
+          // ensuite le budget du lot vers cette version ne retrouvait plus les
+          // couts saisis, qui disparaissaient de l'ecran en restant en base.
+          source_line_id: l.id,
         })
         .select()
         .single()

@@ -15,6 +15,7 @@ import { useProjet } from '../ProjetLayout'
 import { useProjectPermissions } from '../../hooks/useProjectPermissions'
 import { OUTILS, ACTIONS } from '../../lib/permissions'
 import { fmtEur } from '../../lib/cotisations'
+import { lireToutesLesPages } from '../../lib/pagination'
 import LotScopeSelector from '../../components/LotScopeSelector'
 import PrevisionModal from '../../features/factures/PrevisionModal'
 import ConfirmSuppression from '../../features/factures/ConfirmSuppression'
@@ -174,6 +175,9 @@ function FactureLine({
   onChangeStatut,
   dim,
   canEdit = true,
+  // La ligne de v_facture_couts pour cette facture, ou rien si aucun cout
+  // n'y est rattache.
+  couts,
 }) {
   const type = typeMeta(facture.type)
   const tc = TYPE_COLORS[type.color] || TYPE_COLORS.blue
@@ -267,14 +271,40 @@ function FactureLine({
           </div>
         )}
 
-        {/* Montant HT */}
+        {/* Montant HT, et ce que cette facture a coute. Les couts rattaches
+            EXCLUENT l'interne : du travail fait en interne n'est pas une
+            depense, et le compter ici ferait croire que la facture rapporte
+            moins qu'elle ne rapporte. L'interne se lit a part. */}
         <div className="text-right">
           <p className="font-semibold text-sm" style={{ color: 'var(--txt)' }}>
             {fmtEur(facture.montant_ht)}
           </p>
-          <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
-            HT
-          </p>
+          {couts ? (
+            <>
+              <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
+                Coûts rattachés {fmtEur(Number(couts.couts_externes) || 0)}
+                {Number(couts.couts_internes) > 0 && (
+                  <span> dont {fmtEur(Number(couts.couts_internes))} interne</span>
+                )}
+              </p>
+              {(() => {
+                const reste =
+                  (Number(facture.montant_ht) || 0) - (Number(couts.couts_externes) || 0)
+                return (
+                  <p
+                    className="text-[11px] font-semibold tabular-nums"
+                    style={{ color: reste < 0 ? 'var(--red)' : 'var(--txt-2)' }}
+                  >
+                    Reste {fmtEur(reste)}
+                  </p>
+                )
+              })()}
+            </>
+          ) : (
+            <p className="text-[11px]" style={{ color: 'var(--txt-3)' }}>
+              HT
+            </p>
+          )}
         </div>
 
         {/* Montant TTC */}
@@ -677,14 +707,44 @@ export default function FacturesTab() {
   const [kpiScope, setKpiScope] = useState('__all__')
   const [showReglees, setShowReglees] = useState(false)
 
+  // Les coûts rattachés, par facture. Lus dans v_facture_couts : les agrégats
+  // PostgREST sont désactivés sur cette instance, et additionner les lignes
+  // ici voudrait charger tout le budget réel dans un écran qui ne l'affiche
+  // pas.
+  const [coutsParFacture, setCoutsParFacture] = useState({})
+
   const load = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase
-      .from('factures')
-      .select('*')
-      .eq('project_id', projectId)
-      .order('date_emission', { ascending: true })
-    setFactures(data || [])
+    // Paginé : PostgREST tronque à 1 000 lignes sans le dire. Et trié sur
+    // l'id, qui est unique : date_emission est nullable et se répète, donc
+    // l'ordre n'est pas stable d'une page à l'autre, ce qui fait sauter des
+    // factures et en répéter d'autres.
+    const data = await lireToutesLesPages((de, a) =>
+      supabase
+        .from('factures')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('id', { ascending: true })
+        .range(de, a),
+    )
+    const liste = data || []
+    setFactures(liste)
+
+    // Filtree sur le projet et paginee, plutot que sur la liste des
+    // identifiants : quelques milliers d'UUID dans l'URL butent sur la
+    // longueur maximale d'une query string, et PostgREST tronque a 1 000
+    // lignes sans le dire.
+    const agg = await lireToutesLesPages((de, a) =>
+      supabase
+        .from('v_facture_couts')
+        .select('facture_id, couts_externes, couts_internes, nb_lignes')
+        .eq('project_id', projectId)
+        .order('facture_id', { ascending: true })
+        .range(de, a),
+    )
+    const table = {}
+    for (const l of agg || []) table[l.facture_id] = l
+    setCoutsParFacture(table)
     setLoading(false)
   }, [projectId])
 
@@ -1261,6 +1321,7 @@ export default function FacturesTab() {
                   lot={f.lot_id ? lotById[f.lot_id] : null}
                   lots={lots}
                   showLotCol={showLotCol}
+                  couts={coutsParFacture[f.id]}
                   gridCols={gridCols}
                   canEdit={canEdit}
                   onEdit={(fac) => {
@@ -1305,6 +1366,7 @@ export default function FacturesTab() {
                         lot={f.lot_id ? lotById[f.lot_id] : null}
                         lots={lots}
                         showLotCol={showLotCol}
+                  couts={coutsParFacture[f.id]}
                         gridCols={gridCols}
                         dim
                         canEdit={canEdit}

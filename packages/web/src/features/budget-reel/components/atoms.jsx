@@ -121,6 +121,7 @@ export function Checkbox({ checked, onChange, color = 'blue' }) {
 export const COLONNES_BLOC = [
   { cle: 'produit', label: 'Produit', align: 'left' },
   { cle: 'tiers', label: 'Tiers', align: 'left', width: 170 },
+  { cle: 'facture', label: 'Facture client', align: 'left', width: 150 },
   { cle: 'vendu', label: 'Vendu HT', align: 'right', width: 110 },
   { cle: 'cout', label: 'Coût prévu → réel', align: 'right', width: 215 },
   { cle: 'statut', label: 'Statut', align: 'center', width: 56 },
@@ -130,7 +131,7 @@ export const COLONNES_BLOC = [
 export const STYLE_TABLE_BLOC = {
   fontSize: 12,
   tableLayout: 'fixed',
-  minWidth: 150 + 170 + 110 + 215 + 56,
+  minWidth: 150 + 170 + 150 + 110 + 215 + 56,
 }
 
 export function Th({ children, left, right, _center, style }) {

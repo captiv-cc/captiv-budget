@@ -7,9 +7,14 @@ dans le Desk.
 
 ## 0. Où on en est
 
-**État : étapes 1 à 4 livrées le 11/12/2026, modale de facture refaite le
-12/12/2026, allègement du budget réel livré le 12/12/2026, étape 5 conçue et
-non commencée, étape 6 non commencée.**
+**État : étapes 1 à 5 livrées, la 5 le 12/12/2026, modale de facture refaite le
+12/12/2026, allègement du budget réel livré le 12/12/2026, étape 6 non
+commencée.**
+
+**Les deux migrations de l'étape 5 ne sont pas poussées** :
+`20261213090000_budget_reel_facture_id.sql` et
+`20261213091000_v_facture_couts.sql`, appliquées en local seulement, en
+attente que Hugo les nomme.
 
 **Étape 1.** Les lots portent un numéro, l'acceptation fige le budget, le
 budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
@@ -31,6 +36,41 @@ migration `20261212110000_factures_hors_projet.sql` est passée en production.
 La page Compta a été réparée au passage : elle n'affichait qu'une facture sur
 cinq et annonçait 0 € en attente sur 2 400 € dus, parce qu'elle filtrait sur un
 vocabulaire de statuts que la base n'emploie pas.
+
+**Étape 5.** Chaque coût du budget réel peut désigner la facture client à
+laquelle il se rapporte. Une colonne « Facture client » dans la vue par poste,
+un menu qui ne propose que les factures du lot non annulées, et deux boutons
+de rattachement groupé, sur l'en-tête d'un bloc et sur celui d'un lot. Un lot
+qui n'a qu'une facture rattache implicitement, sans rien écrire : un clic
+l'écrit. Ce qui n'est rattaché à rien se lit dans la barre, en gris, parce que
+c'est l'état normal d'un projet en cours. Côté Factures, chaque ligne dit ce
+qu'elle a coûté et ce qui reste, l'interne compté à part, le dépassement en
+rouge sans rien bloquer.
+
+Quatre choses qui n'étaient pas dans la conception et qui s'y sont ajoutées :
+les additifs ont la colonne aussi, sans quoi des dépenses n'auraient compté
+dans aucune facture ; une facture d'un autre lot s'annonce « hors lot » et non
+« facture non visible », qui faisait croire à une suppression ; une facture
+annulée encore rattachée se signale, sans quoi l'argent paraissait affecté
+alors qu'il ne l'était plus ; et les quatre mentions vivent dans une règle
+testée à part, pour que l'écran ne les re-décide pas.
+
+Ce qui reste ouvert après l'étape 5 :
+
+- **La sélection multiple**, demandée par Hugo le 12/12/2026 : cocher des
+  lignes dans la vue par poste, puis leur appliquer d'un coup un statut, une
+  facture ou un tiers. L'écriture groupée est déjà écrite pour l'accueillir :
+  `rattacherLeGroupe(lignes, factureId)` prend une liste de lignes, jamais un
+  identifiant de bloc.
+- **Le cas « lot sans facture » n'est pas dans le seed.** Il faudrait un
+  troisième lot avec son devis, et huit fichiers de tests SQL se calent sur
+  les deux lots actuels. Vérifié à la main le 12/12/2026 en annulant
+  temporairement les factures du lot 1.
+- **Le format de la colonne « reste »** se figera à l'étape 6, qui s'en
+  servira vraiment. Et le « payé déductible » y est reporté.
+- **La vue par tiers n'est pas un lieu de rattachement**, et c'est voulu :
+  `grouperParTiers` réunit un tiers tous lots confondus, donc un groupe
+  chevauche plusieurs jeux de factures.
 
 Deux choses à savoir avant de reprendre :
 
@@ -256,6 +296,32 @@ Les deux risques connus :
   dépend de quand le client règle.
 - Bloquer un déverrouillage de devis déjà facturé. On avertit, on ne bloque pas.
 
+### Le rattachement implicite, tranché le 12/12/2026
+
+Un lot qui n'a qu'une facture rattachable se passe de rattachement écrit.
+Le budget réel le calculait dans le navigateur ; la page Factures, qui lit
+un agrégat serveur, ne voyait que l'explicite et restait donc muette sur la
+configuration la plus courante, un lot et une facture globale.
+
+Trois sorties étaient possibles : résoudre l'implicite dans la vue, écrire
+le rattachement à la naissance de la facture unique, ou l'assumer et le dire
+côté Factures. **Hugo a choisi la première.** La deuxième écrivait des
+données que personne n'a demandées et contredisait une décision déjà prise,
+la troisième laissait le cas le plus fréquent à faire à la main.
+
+La règle vit donc à deux endroits, `rattachementFacture.js` et la vue
+`v_facture_couts`, parce que les deux écrans ne lisent pas la même chose.
+`supabase/tests/facture_couts_implicite.sql` rejoue les mêmes cas que les
+tests JS et refuse de passer si l'un des deux dérive.
+
+### Le régime se lit sur la ligne de devis, jamais sur budget_reel
+
+`budget_reel.regime` est une copie nullable qu'aucun trigger ne tient à jour,
+renseignée depuis le 11/12/2026 seulement. Toute ligne antérieure vaut NULL,
+et `NULL IS DISTINCT FROM 'Interne'` vaut vrai : une vue qui filtre dessus
+compte en coût externe tout le budget réel déjà en production, interne
+compris. La relecture l'a trouvé avant que la migration parte.
+
 ### Ce qui reste ouvert sur l'étape 2
 
 - **Le format de date attendu par Qonto n'est pas vérifié.** L'échéance sort
@@ -289,45 +355,37 @@ Les deux risques connus :
   supprime ensuite les ids relevés avant l'insert. Dans l'autre sens, une
   coupure réseau ou un insert refusé laissait la facture sans aucune ligne.
   Le pire cas laisse des doublons, qui se voient et se corrigent.
-- **Déplacer le budget vers un devis plus récent casse le lien des coûts.**
-  Trouvé le 12/12/2026 en concevant l'étape 5, pas encore corrigé.
-  `DevisTab.jsx` (`deplacerBudget`) et `lib/devisDuplicate.js` ré-affectent
-  `projet_membres.devis_line_id` mais **pas** `budget_reel.devis_line_id`.
-  Après un déplacement, les lignes de budget réel pointent sur les lignes de
-  l'ancien devis ; comme `reelByLine` est indexé sur `devis_line_id`, elles
-  **disparaissent des deux vues tout en existant en base** avec leur `lot_id`.
-  Le message de confirmation du déplacement promet pourtant que « les coûts
-  déjà saisis restent ».
+- **Déplacer le budget vers un devis plus récent cassait le lien des coûts.**
+  Trouvé le 12/12/2026 en concevant l'étape 5, **corrigé le même jour.**
+  La version cible est une copie, mais ses lignes sont des lignes neuves ;
+  `budget_reel.devis_line_id` pointait toujours sur celles de l'ancienne, et
+  comme l'écran indexe les coûts sur cette colonne, ils **disparaissaient des
+  deux vues tout en existant en base**. Mesuré sur le jeu de test : 24 coûts
+  saisis, 0 rattaché après le déplacement, 26 580,08 € devenus invisibles,
+  pendant que le message promettait que « les coûts déjà saisis restent ».
 
-  À traiter **avant** l'étape 5. Avec un `facture_id` dessus, ces lignes
-  seraient comptées dans les coûts d'une facture sans être visibles nulle
-  part : exactement l'anti-objectif du rattachement invisible, par un chemin
-  que ce chantier n'a pas créé mais qu'il aggraverait.
-- **Deux tables `matos` référencent `fournisseurs` en ON DELETE CASCADE.**
-  Supprimer un fournisseur détruit des lignes de matériel sans aucun message.
-  Toute fusion repointe avant de supprimer.
-- **Aucune contrainte d'unicité sur `fournisseurs(org_id, nom)`.** C'est ce qui
-  a laissé deux CINECOM coexister. La contrainte n'est pas encore posée : il
-  faut d'abord savoir quels autres doublons existent en production.
-- **`RecapPaiements` saute toute ligne de devis sans `fournisseur_id`**
-  (`if (!fId) continue`, ligne 86), et aussi celles dont le fournisseur est
-  absent de la map. Une ligne humaine sans membre lié tombe dans le même trou.
-  Un coût réel peut donc peser sur la marge et n'apparaître dans la liste de
-  personne à payer. C'est l'origine des 30 € manquants, section 11. Les
-  additifs, eux, sont lus par le champ **texte** `budget_reel.fournisseur` :
-  ils ne sont sautés que si ce texte est vide.
-- **La RLS de `factures` passe entièrement par `project_id`.** Une facture sans
-  projet disparaît pour tout le monde, sans erreur. Voir section 6.
-- **Un membre de projet peut n'avoir aucune fiche `contacts`.**
-  `projet_membres.contact_id` est nullable, et il reste vide tant que personne
-  n'a créé la fiche. Le sélecteur de tiers du budget réel proposait ces
-  membres ; les choisir posait `contact_id: null`, que la base lit comme
-  « aucun tiers ». Le clic ne faisait rien, et sur une ligne qui en portait
-  déjà un, **il l'effaçait**. Ils apparaissent désormais grisés, avec la
-  raison (`TiersSelect.jsx`, 12/12/2026). **Hugo a tranché : la fiche ne se
-  crée pas depuis le budget réel.** C'est l'onglet Équipe, là où on rattache
-  une personne au projet, qui doit garantir la fiche ; tout écran qui lit
-  `contact_id` hérite sinon du même trou.
+  `devis_lines.source_line_id` (migration `20261212210000`) garde la
+  correspondance, qui existait une seconde dans `lineIdMap` avant d'être
+  jetée. `lib/budgetReelFiliation.js` dresse le plan de ré-affectation et
+  remonte la chaîne, donc un saut de la V1 à la V3 retrouve ses coûts.
+  Les coûts sont ré-affectés **avant** le lot : dans l'autre sens, un échec
+  laisserait le lot sur la nouvelle version avec un écran vide.
+
+  **Les devis dupliqués avant cette migration n'ont pas de filiation**, et
+  rien ne peut la leur rendre : leurs coûts ne suivront pas. La confirmation
+  l'annonce désormais, avec leur nombre et leur montant, avant de demander
+  l'accord. Hugo a écarté l'appariement par nom en secours (12/12/2026) :
+  renommer une ligne est précisément ce qu'on fait en changeant de version.
+
+- **`duplicateDevis` dans `DevisTab` était une copie intégrale de
+  `duplicateDevisVersion`.** L'en-tête de `lib/devisDuplicate.js` disait
+  pourtant la logique « portée de DevisTab.duplicateDevis pour être
+  partagée » : la factorisation n'avait jamais été terminée. Les deux copies
+  ont divergé dès la première évolution, le 12/12/2026 : `source_line_id`
+  n'a été posé que dans une des deux, donc dupliquer depuis la page Devis ne
+  gardait aucune filiation. Vu à l'écran, pas dans les tests, qui ne
+  couvraient ni l'un ni l'autre chemin. Il ne reste qu'une implémentation.
+
 - **Toute fonction créée est exécutable par `anon` par défaut.** Le `REVOKE`
   explicite est obligatoire, et `supabase/tests/securite.sql` compte.
 - **`TAUX_INTERM = 0.67`** dans `features/budget-reel/utils.js` est un
