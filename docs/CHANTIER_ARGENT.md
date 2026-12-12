@@ -289,45 +289,37 @@ Les deux risques connus :
   supprime ensuite les ids relevés avant l'insert. Dans l'autre sens, une
   coupure réseau ou un insert refusé laissait la facture sans aucune ligne.
   Le pire cas laisse des doublons, qui se voient et se corrigent.
-- **Déplacer le budget vers un devis plus récent casse le lien des coûts.**
-  Trouvé le 12/12/2026 en concevant l'étape 5, pas encore corrigé.
-  `DevisTab.jsx` (`deplacerBudget`) et `lib/devisDuplicate.js` ré-affectent
-  `projet_membres.devis_line_id` mais **pas** `budget_reel.devis_line_id`.
-  Après un déplacement, les lignes de budget réel pointent sur les lignes de
-  l'ancien devis ; comme `reelByLine` est indexé sur `devis_line_id`, elles
-  **disparaissent des deux vues tout en existant en base** avec leur `lot_id`.
-  Le message de confirmation du déplacement promet pourtant que « les coûts
-  déjà saisis restent ».
+- **Déplacer le budget vers un devis plus récent cassait le lien des coûts.**
+  Trouvé le 12/12/2026 en concevant l'étape 5, **corrigé le même jour.**
+  La version cible est une copie, mais ses lignes sont des lignes neuves ;
+  `budget_reel.devis_line_id` pointait toujours sur celles de l'ancienne, et
+  comme l'écran indexe les coûts sur cette colonne, ils **disparaissaient des
+  deux vues tout en existant en base**. Mesuré sur le jeu de test : 24 coûts
+  saisis, 0 rattaché après le déplacement, 26 580,08 € devenus invisibles,
+  pendant que le message promettait que « les coûts déjà saisis restent ».
 
-  À traiter **avant** l'étape 5. Avec un `facture_id` dessus, ces lignes
-  seraient comptées dans les coûts d'une facture sans être visibles nulle
-  part : exactement l'anti-objectif du rattachement invisible, par un chemin
-  que ce chantier n'a pas créé mais qu'il aggraverait.
-- **Deux tables `matos` référencent `fournisseurs` en ON DELETE CASCADE.**
-  Supprimer un fournisseur détruit des lignes de matériel sans aucun message.
-  Toute fusion repointe avant de supprimer.
-- **Aucune contrainte d'unicité sur `fournisseurs(org_id, nom)`.** C'est ce qui
-  a laissé deux CINECOM coexister. La contrainte n'est pas encore posée : il
-  faut d'abord savoir quels autres doublons existent en production.
-- **`RecapPaiements` saute toute ligne de devis sans `fournisseur_id`**
-  (`if (!fId) continue`, ligne 86), et aussi celles dont le fournisseur est
-  absent de la map. Une ligne humaine sans membre lié tombe dans le même trou.
-  Un coût réel peut donc peser sur la marge et n'apparaître dans la liste de
-  personne à payer. C'est l'origine des 30 € manquants, section 11. Les
-  additifs, eux, sont lus par le champ **texte** `budget_reel.fournisseur` :
-  ils ne sont sautés que si ce texte est vide.
-- **La RLS de `factures` passe entièrement par `project_id`.** Une facture sans
-  projet disparaît pour tout le monde, sans erreur. Voir section 6.
-- **Un membre de projet peut n'avoir aucune fiche `contacts`.**
-  `projet_membres.contact_id` est nullable, et il reste vide tant que personne
-  n'a créé la fiche. Le sélecteur de tiers du budget réel proposait ces
-  membres ; les choisir posait `contact_id: null`, que la base lit comme
-  « aucun tiers ». Le clic ne faisait rien, et sur une ligne qui en portait
-  déjà un, **il l'effaçait**. Ils apparaissent désormais grisés, avec la
-  raison (`TiersSelect.jsx`, 12/12/2026). **Hugo a tranché : la fiche ne se
-  crée pas depuis le budget réel.** C'est l'onglet Équipe, là où on rattache
-  une personne au projet, qui doit garantir la fiche ; tout écran qui lit
-  `contact_id` hérite sinon du même trou.
+  `devis_lines.source_line_id` (migration `20261212210000`) garde la
+  correspondance, qui existait une seconde dans `lineIdMap` avant d'être
+  jetée. `lib/budgetReelFiliation.js` dresse le plan de ré-affectation et
+  remonte la chaîne, donc un saut de la V1 à la V3 retrouve ses coûts.
+  Les coûts sont ré-affectés **avant** le lot : dans l'autre sens, un échec
+  laisserait le lot sur la nouvelle version avec un écran vide.
+
+  **Les devis dupliqués avant cette migration n'ont pas de filiation**, et
+  rien ne peut la leur rendre : leurs coûts ne suivront pas. La confirmation
+  l'annonce désormais, avec leur nombre et leur montant, avant de demander
+  l'accord. Hugo a écarté l'appariement par nom en secours (12/12/2026) :
+  renommer une ligne est précisément ce qu'on fait en changeant de version.
+
+- **`duplicateDevis` dans `DevisTab` était une copie intégrale de
+  `duplicateDevisVersion`.** L'en-tête de `lib/devisDuplicate.js` disait
+  pourtant la logique « portée de DevisTab.duplicateDevis pour être
+  partagée » : la factorisation n'avait jamais été terminée. Les deux copies
+  ont divergé dès la première évolution, le 12/12/2026 : `source_line_id`
+  n'a été posé que dans une des deux, donc dupliquer depuis la page Devis ne
+  gardait aucune filiation. Vu à l'écran, pas dans les tests, qui ne
+  couvraient ni l'un ni l'autre chemin. Il ne reste qu'une implémentation.
+
 - **Toute fonction créée est exécutable par `anon` par défaut.** Le `REVOKE`
   explicite est obligatoire, et `supabase/tests/securite.sql` compte.
 - **`TAUX_INTERM = 0.67`** dans `features/budget-reel/utils.js` est un
