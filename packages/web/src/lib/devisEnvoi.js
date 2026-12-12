@@ -39,10 +39,11 @@ export async function markReminded(devisId) {
 // `message`    : mot d'accompagnement affiché sur la page client (optionnel).
 // `validUntil` : date limite de validité ISO ou null (offre sans limite).
 // `totals`     : { ht, ttc } figés à l'envoi (affichés sur la page lot).
+// `lot`        : le lot du devis, pour imprimer son numéro sur le PDF.
 // Retourne { url, hash }. Lève une erreur explicite en cas d'échec.
-export async function sendDevisToClient({ devis, categories, globalAdj, project, client, org, taux, message, validUntil, totals, sentBy }) {
+export async function sendDevisToClient({ devis, categories, globalAdj, project, client, org, taux, lot, message, validUntil, totals, sentBy }) {
   // 1) PDF (même moteur que la préview / le téléchargement admin)
-  const handle = await exportDevisPDF({ ...devis, categories, globalAdj }, project, client, org, taux)
+  const handle = await exportDevisPDF({ ...devis, categories, globalAdj }, project, client, org, taux, lot)
   try {
     const hash = await sha256Hex(handle.blob)
 

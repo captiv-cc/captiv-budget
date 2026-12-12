@@ -117,6 +117,7 @@ export default function DevisLotPublic() {
           project={{ title: project?.title, ref_projet: project?.ref_projet, cover_url: cover }}
           org={org}
           metaItems={[
+            lot?.numero && { type: 'ref', value: lot.numero },
             project?.ref_projet && { type: 'ref', value: project.ref_projet },
             options.length > 1 && {
               type: 'label',

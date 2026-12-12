@@ -117,25 +117,33 @@ export default function DevisEditor({ embedded = false }) {
   // elles sont nommées dans la modale : modifier le devis ici ne les change
   // pas, et c'est précisément ce qu'on veut rendre visible.
   const [facturesDuLot, setFacturesDuLot] = useState([])
+  // Le lot porte le numero imprime sur le PDF et sur la page client.
+  const [lot, setLot] = useState(null)
   useEffect(() => {
     if (!devis?.lot_id) {
       setFacturesDuLot([])
+      setLot(null)
       return undefined
     }
     let annule = false
-    supabase
-      .from('factures')
-      .select('id, numero, type')
-      .eq('lot_id', devis.lot_id)
-      .then(({ data, error }) => {
-        if (annule) return
-        if (error) {
-          console.error('[facturesDuLot]', error)
-          setFacturesDuLot([])
-          return
-        }
-        setFacturesDuLot(data || [])
-      })
+    Promise.all([
+      supabase.from('factures').select('id, numero, type').eq('lot_id', devis.lot_id),
+      supabase.from('devis_lots').select('id, numero, title').eq('id', devis.lot_id).maybeSingle(),
+    ]).then(([fac, lt]) => {
+      if (annule) return
+      if (fac.error) {
+        console.error('[facturesDuLot]', fac.error)
+        setFacturesDuLot([])
+      } else {
+        setFacturesDuLot(fac.data || [])
+      }
+      if (lt.error) {
+        console.error('[lotDuDevis]', lt.error)
+        setLot(null)
+      } else {
+        setLot(lt.data || null)
+      }
+    })
     return () => {
       annule = true
     }
@@ -267,6 +275,7 @@ export default function DevisEditor({ embedded = false }) {
         client,
         org,
         taux,
+        lot,
       )
       // Si une préview était déjà ouverte (double-clic, etc.), on révoque.
       if (pdfPreview?.revoke) {
@@ -365,7 +374,7 @@ export default function DevisEditor({ embedded = false }) {
       const validUntil =
         days > 0 ? new Date(Date.now() + days * 24 * 3600 * 1000).toISOString() : null
       const { url } = await sendDevisToClient({
-        devis, categories, globalAdj, project, client, org, taux,
+        devis, categories, globalAdj, project, client, org, taux, lot,
         message: sendMessage,
         validUntil,
         totals: { ht: synth?.totalHTFinal ?? null, ttc: synth?.totalTTC ?? null },

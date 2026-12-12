@@ -16,6 +16,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { formatNumeroDevis } from '../lib/lots'
 import SharePageHeader from '../components/share/SharePageHeader'
 import PdfPagesViewer from '../components/PdfPagesViewer'
 import { Check, X, Download, FileText, RefreshCw, Mail, ArrowRight, Layers } from 'lucide-react'
@@ -188,7 +189,11 @@ export default function DevisPublic() {
       </div>
     )
 
-  const { devis, project, org, pdfUrl, signature, signedPdfUrl, expired, versions = [] } = data
+  const { devis, project, org, lot, pdfUrl, signature, signedPdfUrl, expired, versions = [] } = data
+  // Reference imprimee : le numero du lot quand il en porte un. Sans numero on
+  // garde la version seule, plutot que de fabriquer une reference qui n'existe
+  // nulle part ailleurs.
+  const refDevis = formatNumeroDevis(lot, devis) || `V${devis.version_number}`
   const accepted = devis.status === 'accepte'
   const refused = devis.status === 'refuse'
   const signaturePending = !accepted && !refused && !expired && signature?.status === 'started'
@@ -226,7 +231,7 @@ export default function DevisPublic() {
           project={{ title: project?.title, ref_projet: project?.ref_projet, cover_url: cover }}
           org={org}
           metaItems={[
-            { type: 'ref', value: `V${devis.version_number}` },
+            { type: 'ref', value: refDevis },
             project?.ref_projet && { type: 'ref', value: project.ref_projet },
             devis.sent_at && { type: 'label', value: `Envoyé le ${fmtDate(devis.sent_at)}` },
           ].filter(Boolean)}

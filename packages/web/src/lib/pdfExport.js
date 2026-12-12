@@ -10,6 +10,7 @@ import { calcLine, calcSynthese, fmtEur, TAUX_DEFAUT } from './cotisations'
 import { getBlocInfo } from './blocs'
 import { listLivrablesForDevisPdf } from './livrables'
 import { pickOrgLogo } from './branding'
+import { refDevisClient } from './lots'
 
 // Calcul du SIREN à partir d'un SIRET : 9 premiers chiffres formattés
 // en groupes de 3 (ex: "898201025 00019" → "898 201 025"). Renvoie ''
@@ -126,14 +127,6 @@ function addDays(d, n) {
   return dt
 }
 
-function devisNum(devis, project) {
-  if (project?.ref_projet) return `DE${project.ref_projet}`
-  const d = new Date(devis.created_at || Date.now())
-  const y = String(d.getFullYear())
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  return `DE${y}${m}-V${devis.version_number || 1}`
-}
-
 // `num` = numéro séquentiel du bloc tel qu'affiché dans le builder (1-N sur
 // les canoniques présents). Les blocs libres gardent leur nom tel que saisi.
 function getCatLabel(cat, num = null) {
@@ -170,7 +163,7 @@ const LABELS_C2 = {
 }
 
 // ─── Export principal ─────────────────────────────────────────────────────────
-export async function exportDevisPDF(devis, project, client, org, taux = TAUX_DEFAUT) {
+export async function exportDevisPDF(devis, project, client, org, taux = TAUX_DEFAUT, lot = null) {
   // Choix du logo bannière selon org. Pas de fallback sur le logo Captiv
   // en dur : si une org a uploadé un logo qui ne charge pas, on préfère
   // un PDF sans logo plutôt qu'un logo qui n'est pas le sien (poserait
@@ -255,7 +248,8 @@ export async function exportDevisPDF(devis, project, client, org, taux = TAUX_DE
     globalAdj,
   )
 
-  const NUM = devisNum(devis, project)
+  // Référence imprimée : le numéro du lot, pas un calcul local. cf. refDevisClient.
+  const NUM = refDevisClient(lot, devis, project)
   const DATE_DEVIS = fmtDate(devis.date_devis || devis.created_at || new Date())
   const DATE_VALIDITE = fmtDate(addDays(devis.date_devis || devis.created_at || new Date(), 30))
 
