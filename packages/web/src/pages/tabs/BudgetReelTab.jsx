@@ -20,8 +20,27 @@ import {
 } from '../../lib/budgetReelTotaux'
 import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
+import {
+  cleLigne,
+  lignesCochablesDuBloc,
+  lotsDeLaSelection,
+  cibleTiers,
+  cibleFacturer,
+  cibleValider,
+  ciblePayer,
+  totalAValider,
+  phraseResultat,
+} from '../../lib/selectionGroupee'
+import BarreSelection from '../../features/budget-reel/components/BarreSelection'
 import { notify } from '../../lib/notify'
+import { confirm } from '../../lib/confirm'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
+import {
+  facturesRattachables,
+  lignesARattacher,
+  rattachementDeLaLigne,
+  identiteFacture,
+} from '../../lib/rattachementFacture'
 import { Link } from 'react-router-dom'
 import { useProjet } from '../ProjetLayout'
 import { supabase } from '../../lib/supabase'
@@ -31,12 +50,15 @@ import { calcLine, calcSynthese, CATS_HUMAINS, TAUX_DEFAUT, fmtEur } from '../..
 import { getBlocInfo } from '../../lib/blocs'
 import { Activity, Check, ChevronDown, ChevronRight, Plus, Package } from 'lucide-react'
 import { isIntermittentLike, refCout } from '../../features/budget-reel/utils'
-import { Th } from '../../features/budget-reel/components/atoms'
+import { Th, colonnesBloc, styleTableBloc } from '../../features/budget-reel/components/atoms'
 import KpiBar from '../../features/budget-reel/components/KpiBar'
 import LotScopeSelector from '../../components/LotScopeSelector'
+import VueSelector from '../../features/budget-reel/components/VueSelector'
 import FiltersBar from '../../features/budget-reel/components/FiltersBar'
 import BlocFooter from '../../features/budget-reel/components/BlocFooter'
 import LineRow from '../../features/budget-reel/components/LineRow'
+import { RattacherGroupe } from '../../features/budget-reel/components/FactureSelect'
+import { partagerLesLignes } from '../../lib/budgetReelAffichage'
 import AdditifRow from '../../features/budget-reel/components/AdditifRow'
 import VueParTiers from '../../features/budget-reel/components/VueParTiers'
 
@@ -69,6 +91,10 @@ export default function BudgetReelTab() {
   const canRead = canDo(OUTILS.BUDGET, ACTIONS.READ)
   const canEdit = canDo(OUTILS.BUDGET, ACTIONS.EDIT)
 
+  // Les factures client du projet, pour le rattachement des coûts. Paginées :
+  // PostgREST tronque à 1 000 lignes sans le dire.
+  const [factures, setFactures] = useState([])
+
   // Lots actifs triés (non archivés) — base de l'affichage multi-lot
   const activeLots = useMemo(() => (lots || []).filter((l) => !l.archived), [lots])
   // Lots avec un refDevis (ceux où on peut charger cats/lines)
@@ -77,6 +103,11 @@ export default function BudgetReelTab() {
     [activeLots, refDevisByLot],
   )
   const isMultiLot = lotsWithRef.length > 1
+
+  // Les deux axes du budget reel. La vue par tiers s'affichait SOUS la vue par
+  // poste, toujours : la page montrait deux fois les memes couts, et il fallait
+  // la defiler en entier pour atteindre celle qu'on venait lire.
+  const [vue, setVue] = useState('poste')
   // IDs des devis de référence (un par lot signé)
   const refDevisIds = useMemo(
     () => lotsWithRef.map((l) => refDevisByLot[l.id].id),
@@ -133,6 +164,47 @@ export default function BudgetReelTab() {
   }, [lotCollapsed, lotCollapseStorageKey])
   const toggleLotCollapsed = (lotId) => setLotCollapsed((p) => ({ ...p, [lotId]: !p[lotId] }))
 
+  // ── Les factures client du projet ────────────────────────────────────────
+  // Rechargées quand le projet change. Paginées, et triées sur l'id, qui est
+  // unique : un tri sur un champ non unique fait sauter des lignes et en
+  // répéter d'autres entre deux pages.
+  useEffect(() => {
+    if (!projectId || !canRead) return
+    let annule = false
+    ;(async () => {
+      try {
+        const lignes = await lireToutesLesPages((de, a) =>
+          supabase
+            .from('factures')
+            .select('id, lot_id, statut, type, numero, objet, montant_ht')
+            .eq('project_id', projectId)
+            .order('id', { ascending: true })
+            .range(de, a),
+        )
+        if (!annule) setFactures(lignes || [])
+      } catch {
+        if (!annule) setFactures([])
+      }
+    })()
+    return () => {
+      annule = true
+    }
+  }, [projectId, canRead])
+
+  // Les factures rattachables, par lot, calculées une fois pour tout l'écran.
+  // La clé '__sans_lot__' porte celles du projet sans lot, pour les lignes et
+  // les additifs qui n'appartiennent à aucun lot.
+  const facturesParLot = useMemo(() => {
+    const parLot = { __sans_lot__: facturesRattachables(factures, null) }
+    for (const lot of activeLots) parLot[lot.id] = facturesRattachables(factures, lot.id)
+    return parLot
+  }, [factures, activeLots])
+
+  const facturesDuLot = useCallback(
+    (lotId) => facturesParLot[lotId || '__sans_lot__'] || [],
+    [facturesParLot],
+  )
+
   // ── Scope KpiBar ('__all__' = somme de tous les lots, lotId = lot unique) ──
   const [kpiScope, setKpiScope] = useState('__all__')
   useEffect(() => {
@@ -141,6 +213,45 @@ export default function BudgetReelTab() {
   }, [kpiScope, lotsWithRef])
 
   // ── Filtres rapides (globaux à tous les lots) ─────────────────────────────
+  // La selection groupee. Un Set de CLES, jamais d'objets : une ligne
+  // rechargee depuis Supabase est un nouvel objet, et un Set d'objets perdrait
+  // la selection a chaque rafraichissement.
+  const [selection, setSelection] = useState(() => new Set())
+  const estSelectionnee = useCallback((ligne) => selection.has(cleLigne(ligne)), [selection])
+  const viderSelection = useCallback(() => setSelection(new Set()), [])
+  /**
+   * Coche ou decoche un bloc entier.
+   *
+   * Prend les lignes VISIBLES, jamais toutes celles du bloc : filtrer puis
+   * cocher l'en-tete doit donner ce qui est a l'ecran, sinon le filtre ne
+   * servirait a rien et on agirait sur des lignes qu'on ne voit pas.
+   *
+   * Tout coche si une seule manque, tout decoche sinon : c'est le geste
+   * attendu quand on en a decoche une par erreur.
+   */
+  const basculerBloc = useCallback((lignesVisibles) => {
+    const cles = (lignesVisibles || []).map(cleLigne)
+    setSelection((p) => {
+      const n = new Set(p)
+      const toutesDedans = cles.length > 0 && cles.every((c) => n.has(c))
+      for (const c of cles) {
+        if (toutesDedans) n.delete(c)
+        else n.add(c)
+      }
+      return n
+    })
+  }, [])
+
+  const basculerLigne = useCallback((ligne) => {
+    const cle = cleLigne(ligne)
+    setSelection((p) => {
+      const n = new Set(p)
+      if (n.has(cle)) n.delete(cle)
+      else n.add(cle)
+      return n
+    })
+  }, [])
+
   const [filters, setFilters] = useState({
     estimees: false,
     nonPayees: false,
@@ -151,6 +262,22 @@ export default function BudgetReelTab() {
   const clearFilters = () =>
     setFilters({ estimees: false, nonPayees: false, ecart: false, additifs: false })
   const anyFilter = filters.estimees || filters.nonPayees || filters.ecart || filters.additifs
+
+  /**
+   * On n'agit jamais sur une ligne qu'on ne voit pas.
+   *
+   * Changer un filtre, de lot, replier un bloc ou un lot fait sortir des
+   * lignes de l'ecran. Sans ce vidage, on coche vingt-quatre lignes, on
+   * filtre, et l'action groupee ecrit sur des lignes que plus personne ne
+   * regarde.
+   *
+   * La version de devis n'est pas dans la liste : cet onglet n'a pas de
+   * selecteur de version, elle se change dans l'onglet Devis, ce qui remonte
+   * celui-ci et remet l'etat a zero de lui-meme.
+   */
+  useEffect(() => {
+    viderSelection()
+  }, [filters, kpiScope, blocCollapsed, lotCollapsed, viderSelection])
 
   // ── Chargement ────────────────────────────────────────────────────────────
   const load = useCallback(async () => {
@@ -336,6 +463,25 @@ export default function BudgetReelTab() {
     return map
   }, [reel])
   const orphanAdditifs = additifsByLot.__orphan__ || []
+
+  /**
+   * Les lignes cochees, retrouvees depuis les cles.
+   *
+   * On part de la selection et non des lignes visibles : la selection est
+   * videe des que ce qui est visible change, donc tout ce qu'elle contient
+   * est a l'ecran par construction.
+   */
+  const lignesSelectionnees = useMemo(() => {
+    if (selection.size === 0) return []
+    const res = []
+    for (const l of lines) if (selection.has(cleLigne(l))) res.push(l)
+    for (const r of reel) {
+      if (!r.is_additif) continue
+      const a = { ...r, isAdditif: true }
+      if (selection.has(cleLigne(a))) res.push(a)
+    }
+    return res
+  }, [selection, lines, reel])
 
   // ── Filtres : une ligne passe si tous les filtres actifs sont satisfaits ─
   const lineMatchesFilters = useCallback(
@@ -691,6 +837,9 @@ export default function BudgetReelTab() {
     let nbLignes = 0
     let nbLignesSaisies = 0
     let resteRegler = 0
+    // Ce qui n'est rattache a aucune facture client. Suit le scope de lot,
+    // comme ses voisins : en scope lot, c'est le non rattache de ce lot.
+    let nonRattache = 0
     let tvaRecuperable = 0
 
     // Ce que la cascade consomme : le montant projete de chaque ligne, avec son
@@ -717,6 +866,27 @@ export default function BudgetReelTab() {
           resteRegler += e.montant_ht
         }
         tvaRecuperable += ((e.montant_ht || 0) * (Number(e.tva_rate) || 0)) / 100
+        // rattachementDeLaLigne, et pas un simple test sur facture_id : un
+        // lot a facture unique rattache implicitement, et compter ces lignes
+        // comme non rattachees annoncerait un travail qui n'existe pas.
+        //
+        // estCoutExterne, comme resteRegler trois lignes plus haut et comme
+        // « Couts rattaches » cote Factures : l'interne ne sort pas de la
+        // societe, donc il n'y a rien a rattacher a une facture. Sans ce
+        // filtre, la barre annoncait « Non rattache 5 910 € », on rattachait
+        // tout, et la page Factures ajoutait 0 € : deux nombres qu'on ne
+        // pouvait pas reconcilier.
+        // e.lot_id, et non line.lot_id : une ligne de devis ne porte pas de
+        // lot, c'est la saisie du reel qui le porte. Avec line.lot_id, en
+        // scope global chaque ligne tombait sur les factures SANS lot, dont
+        // il n'y en a qu'une, donc tout paraissait implicitement rattache et
+        // le compteur restait a zero.
+        if (
+          estCoutExterne(line.regime) &&
+          !rattachementDeLaLigne(e, facturesDuLot(e.lot_id ?? null)).factureId
+        ) {
+          nonRattache += e.montant_ht || 0
+        }
       } else {
         coutReelProjete += cp
       }
@@ -731,6 +901,12 @@ export default function BudgetReelTab() {
       coutReelConfirme += a.montant_ht || 0
       coutReelProjete += a.montant_ht || 0
       if (!a.paye && estCoutExterne(a.regime)) resteRegler += a.montant_ht || 0
+      if (
+        estCoutExterne(a.regime) &&
+        !rattachementDeLaLigne(a, facturesDuLot(a.lot_id ?? null)).factureId
+      ) {
+        nonRattache += a.montant_ht || 0
+      }
       tvaRecuperable += ((a.montant_ht || 0) * (Number(a.tva_rate) || 0)) / 100
       lignesCascade.push({ regime: a.regime, montant_ht: a.montant_ht })
       lignesCascadePrevu.push({ regime: a.regime, montant_ht: a.montant_ht })
@@ -840,6 +1016,7 @@ export default function BudgetReelTab() {
       resteAEngager,
       ecartEngage,
       resteRegler,
+      nonRattache,
       nbLignes,
       nbLignesSaisies,
       tvaCollectee,
@@ -856,6 +1033,37 @@ export default function BudgetReelTab() {
       lines,
       reel,
       reelByLine,
+      // Sans ca, le compteur du non rattache reste fige au premier rendu :
+      // les factures arrivent apres, par une requete.
+      facturesParLot,
+      membreByLine,
+      lotsWithRef,
+      refDevisByLot,
+      catsByLot,
+      linesByLot,
+      additifsByLot,
+    ],
+  )
+
+  // Les KPI de chaque lot etaient calcules DANS le corps du rendu, un appel
+  // complet par lot et par rendu, en plus des deux memos qui encadrent celui-ci.
+  // Le moindre clic relancait l'ensemble, et la colonne de rattachement a venir
+  // ajoutera un parcours de plus. Memes dependances que globalKpis, parce que
+  // c'est la meme fonction.
+  const kpisParLot = useMemo(
+    () => {
+      const table = {}
+      for (const lot of lotsWithRef) table[lot.id] = computeKpis({ lotId: lot.id })
+      return table
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      lines,
+      reel,
+      reelByLine,
+      // Sans ca, le compteur du non rattache reste fige au premier rendu :
+      // les factures arrivent apres, par une requete.
+      facturesParLot,
       membreByLine,
       lotsWithRef,
       refDevisByLot,
@@ -875,6 +1083,9 @@ export default function BudgetReelTab() {
       lines,
       reel,
       reelByLine,
+      // Sans ca, le compteur du non rattache reste fige au premier rendu :
+      // les factures arrivent apres, par une requete.
+      facturesParLot,
       membreByLine,
       lotsWithRef,
       refDevisByLot,
@@ -987,6 +1198,244 @@ export default function BudgetReelTab() {
    * Et elle demande confirmation au-dela de TROIS lignes : repartir un total
    * reecrit des montants d'argent, sans annulation possible.
    */
+  /**
+   * Le cout reel d'UNE ligne, pose depuis la vue par tiers.
+   *
+   * Le total d'un tiers s'y modifiait deja, mais il se repartit au prorata sur
+   * toutes ses lignes. Quand une seule a bouge (une location negociee parce
+   * qu'on paie autre chose au meme prestataire), le prorata repartait l'ecart
+   * sur des lignes qui n'avaient pas change. Ici on ecrit la ligne visee, et
+   * rien d'autre.
+   *
+   * Aucune replication n'est necessaire : les deux vues lisent le meme etat
+   * `reel`, donc la vue par poste se met a jour en meme temps.
+   */
+  async function setMontantLigne(ligne, montant) {
+    if (!canEdit) return
+    if (!Number.isFinite(montant) || montant < 0) return
+    const champs = { montant_ht: montant }
+    if (ligne?.isAdditif) await updateAdditif(ligne.id, champs)
+    else await saveLineReel(ligne.id, champs)
+  }
+
+  /**
+   * La facture a laquelle UNE ligne se rattache.
+   *
+   * N'ecrit que `facture_id` : ni montant, ni validation, ni paiement. Un
+   * rattachement est une information sur une depense qui existe deja, jamais
+   * la confirmation de cette depense.
+   */
+  async function setFactureLigne(ligne, factureId) {
+    if (!canEdit) return
+    const champs = { facture_id: factureId || null }
+    if (ligne?.isAdditif) await updateAdditif(ligne.id, champs)
+    else await saveLineReel(ligne.id, champs)
+  }
+
+  /**
+   * Le rattachement d'un groupe de lignes, en une fois.
+   *
+   * Prend une LISTE DE LIGNES, jamais un identifiant de bloc ou de lot : les
+   * boutons de bloc et de lot ne sont que deux facons de constituer cette
+   * liste, et une selection manuelle en sera une troisieme sans toucher a ce
+   * chemin d'ecriture.
+   *
+   * Ne passe pas par setGroupe, qui cree des lignes et confirme des montants.
+   */
+  async function rattacherLeGroupe(lignesDuGroupe, factureId) {
+    if (!canEdit) return
+    const cibles = lignesARattacher(lignesDuGroupe, reelByLine, factures)
+    if (cibles.length === 0) {
+      notify.error('Aucune ligne saisie à rattacher dans ce groupe.')
+      return
+    }
+    if (cibles.length > 3) {
+      const cible = factureId ? factures.find((f) => f.id === factureId) : null
+      const ident = cible ? identiteFacture(cible) : null
+      const nom = ident
+        ? `${ident.titre}${ident.detail ? ` (${ident.detail})` : ''}`
+        : 'aucune facture'
+      const ok = await confirm({
+        title: 'Rattacher les coûts',
+        message: `Rattacher ${cibles.length} coûts à ${nom} ?`,
+        confirmLabel: 'Rattacher',
+      })
+      if (!ok) return
+    }
+    for (const ligne of cibles) await setFactureLigne(ligne, factureId)
+    notify.success(
+      cibles.length === 1 ? '1 coût rattaché.' : `${cibles.length} coûts rattachés.`,
+    )
+  }
+
+  /**
+   * Le meme tiers sur toutes les lignes cochees.
+   *
+   * `cibleTiers` ecarte ce que `selectTiers` ne saurait pas traiter : un
+   * contact ne s'ecrit que sur une ligne deja saisie, ou la fonction sort
+   * sans rien faire. Sans ce partage, dix lignes cochees, trois ecrites, et
+   * l'ecran dirait « fait ».
+   */
+  async function tiersGroupe(choix) {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleTiers(lignesSelectionnees, reelByLine, choix)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'poser un tiers'))
+      viderSelection()
+      return
+    }
+    if (cibles.length > 3) {
+      const nom = choix?.nom || choix?.label || 'ce tiers'
+      const ok = await confirm({
+        title: 'Poser le tiers',
+        message: `Poser ${nom} sur ${cibles.length} lignes ?`,
+        confirmLabel: 'Poser',
+      })
+      if (!ok) return
+    }
+    // Le fournisseur se resout UNE fois. Un choix « creer » n'a pas d'id :
+    // resolu dans la boucle, il tentait un INSERT par ligne, et l'unicite du
+    // nom par organisation renvoyait un 23505 a chaque tour. Cinq lignes
+    // donnaient une ecriture, quatre toasts d'erreur, et un succes annoncant
+    // cinq.
+    let aPoser = choix
+    if (choix?.type === 'fournisseur') {
+      const fId = await resoudreFournisseur(choix)
+      if (!fId) return
+      aPoser = { ...choix, id: fId }
+    }
+    for (const ligne of cibles) await selectTiers(ligne.id, aPoser)
+    notify.success(
+      phraseResultat(
+        `${cibles.length} tiers pos${cibles.length > 1 ? 'és' : 'é'}`,
+        ignorees,
+        'poser un tiers',
+      ),
+    )
+    viderSelection()
+  }
+
+  /**
+   * La meme facture sur toutes les lignes cochees.
+   *
+   * Ne delegue PAS a `rattacherLeGroupe`, qui refiltre par `lignesARattacher`
+   * et ecarterait les lignes deja rattachees : sur un projet qui avance, elles
+   * sont la majorite, et le bouton n'aurait rien a faire. Une selection dit
+   * « ces lignes-la », changement de facture compris. Le chemin d'ecriture,
+   * lui, reste le meme : `setFactureLigne`.
+   */
+  async function factureGroupe(factureId) {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleFacturer(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'rattacher'))
+      viderSelection()
+      return
+    }
+    if (cibles.length > 3) {
+      const cible = factureId ? factures.find((f) => f.id === factureId) : null
+      const ident = cible ? identiteFacture(cible) : null
+      const nom = ident
+        ? `${ident.titre}${ident.detail ? ` (${ident.detail})` : ''}`
+        : 'aucune facture'
+      const ok = await confirm({
+        title: 'Rattacher les coûts',
+        message: `Rattacher ${cibles.length} coûts à ${nom} ?`,
+        confirmLabel: 'Rattacher',
+      })
+      if (!ok) return
+    }
+    for (const ligne of cibles) await setFactureLigne(ligne, factureId)
+    notify.success(
+      phraseResultat(
+        `${cibles.length} coût${cibles.length > 1 ? 's' : ''} rattaché${cibles.length > 1 ? 's' : ''}`,
+        ignorees,
+        'rattacher',
+      ),
+    )
+    viderSelection()
+  }
+
+  /**
+   * Valider au cout prevu toutes les lignes estimees cochees.
+   *
+   * La confirmation nomme LE NOMBRE ET LA SOMME. Le bouton de bloc se
+   * contente du nombre parce qu'il ne quitte pas un bloc ; une selection
+   * traverse les blocs, et « 7 lignes » ne dit pas si c'est 400 € ou
+   * 40 000 €. C'est de l'argent qu'on inscrit comme reel.
+   */
+  async function validerGroupe() {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleValider(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'valider'))
+      viderSelection()
+      return
+    }
+    const total = totalAValider(cibles, (l) => refCout(l, membreByLine[l.id]))
+    const n = cibles.length
+    const ok = await confirm({
+      title: 'Valider au coût prévu',
+      message:
+        `Confirmer ${n} ligne${n > 1 ? 's' : ''} au coût prévu ? ` +
+        `${fmtEur(total)} ${n > 1 ? 'seront écrits' : 'sera écrit'}.`,
+      confirmLabel: 'Valider',
+    })
+    if (!ok) return
+    for (const ligne of cibles) await confirmLineAtPrevu(ligne.id)
+    notify.success(
+      phraseResultat(`${n} ligne${n > 1 ? 's' : ''} validée${n > 1 ? 's' : ''}`, ignorees, 'valider'),
+    )
+    viderSelection()
+  }
+
+  /**
+   * Marquer payees les lignes cochees.
+   *
+   * MARQUE, ne bascule pas : `paye: true`, jamais `paye: !paye`. Une
+   * selection melangee deviendrait sinon moitie payee moitie non, au hasard
+   * de son etat de depart. Basculer une ligne reste possible par sa pastille.
+   */
+  async function payerGroupe() {
+    if (!canEdit) return
+    const { cibles, ignorees } = ciblePayer(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'marquer payé'))
+      viderSelection()
+      return
+    }
+    const n = cibles.length
+    if (n > 3) {
+      const ok = await confirm({
+        title: 'Marquer payé',
+        message: `Marquer ${n} lignes payées ?`,
+        confirmLabel: 'Marquer payé',
+      })
+      if (!ok) return
+    }
+    for (const ligne of cibles) {
+      if (ligne.isAdditif) {
+        await updateAdditif(ligne.id, { paye: true })
+      } else {
+        const e = reelByLine[ligne.id]
+        await saveLineReel(ligne.id, {
+          paye: true,
+          montant_ht: e?.montant_ht ?? 0,
+          valide: e?.valide ?? false,
+          tva_rate: e?.tva_rate ?? 20,
+        })
+      }
+    }
+    notify.success(
+      phraseResultat(
+        `${n} ligne${n > 1 ? 's' : ''} marquée${n > 1 ? 's' : ''} payée${n > 1 ? 's' : ''}`,
+        ignorees,
+        'marquer payé',
+      ),
+    )
+    viderSelection()
+  }
+
   async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
 
@@ -1142,6 +1591,17 @@ export default function BudgetReelTab() {
     updateAdditif,
     deleteAdditif,
     toggleBlocCollapsed,
+    setFactureLigne,
+    rattacherLeGroupe,
+    estSelectionnee,
+    basculerLigne,
+    lignesSelectionnees,
+    tiersGroupe,
+    factureGroupe,
+    validerGroupe,
+    payerGroupe,
+    basculerBloc,
+    viderSelection,
   }
 
   // Sous-titre dynamique du header : compteurs lots + total réel.
@@ -1183,7 +1643,10 @@ export default function BudgetReelTab() {
       </div>
 
       {/* ── Body : padding cohérent avec MaterielTab/LivrablesTab ─────────── */}
-      <div className="p-4 sm:p-6 space-y-5 flex-1">
+      <div className="p-4 sm:p-6 space-y-5 flex-1"
+      // La barre est en fixed : sans cette marge elle recouvre la derniere
+      // ligne et le bouton d'ajout d'additif des qu'on est defile en bas.
+      style={lignesSelectionnees.length > 0 ? { paddingBottom: 72 } : undefined}>
         {/* ── Notice lecture seule (BUDGET-PERM) ─────────────────────────── */}
         {!canEdit && (
           <div
@@ -1198,20 +1661,31 @@ export default function BudgetReelTab() {
           </div>
         )}
 
-        {/* ── Sélecteur de scope (masqué en mono-lot) ─────────────────────── */}
-        {isMultiLot && (
-          <LotScopeSelector
-            lotsWithRef={lotsWithRef}
-            scope={kpiScope}
-            onChange={setKpiScope}
-            lotColor={lotColor}
-          />
-        )}
+        {/* ── Axe de lecture, et scope de lot quand il y a de quoi choisir ── */}
+        {/* Le sélecteur de vue s'affiche toujours, celui de scope seulement en
+            multi-lot : les deux axes existent sur tous les projets, un seul lot
+            n'offre rien à sélectionner. */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <VueSelector vue={vue} onChange={setVue} />
+          {isMultiLot && (
+            <LotScopeSelector
+              lotsWithRef={lotsWithRef}
+              scope={kpiScope}
+              onChange={setKpiScope}
+              lotColor={lotColor}
+            />
+          )}
+        </div>
 
         {/* ── KpiBar — réactive au scope (agrégé par défaut) ────────────── */}
         <KpiBar global={displayedKpis} refDevis={displayedHeaderRefDevis} />
 
+        {/* ══ Vue par poste ══════════════════════════════════════════════ */}
+        {vue === 'poste' && (
+          <>
         {/* ── Filtres rapides ─────────────────────────────────────────────── */}
+        {/* Dans cette vue seulement : recapData suit le scope de lot, pas les
+            filtres rapides, donc ils n'agissent pas sur la vue par tiers. */}
         <FiltersBar
           filters={filters}
           counts={filterCounts}
@@ -1262,8 +1736,11 @@ export default function BudgetReelTab() {
             isMultiLot={isMultiLot}
             isCollapsed={isMultiLot ? Boolean(lotCollapsed[lot.id]) : false}
             onToggleCollapse={() => toggleLotCollapsed(lot.id)}
-            lotKpis={computeKpis({ lotId: lot.id })}
+            lotKpis={kpisParLot[lot.id]}
             handlers={handlers}
+            facturesDuLot={facturesDuLot}
+            factures={factures}
+            canEdit={canEdit}
           />
         ))}
 
@@ -1274,16 +1751,51 @@ export default function BudgetReelTab() {
             totalOrphans={orphanAdditifs.length}
             updateAdditif={updateAdditif}
             deleteAdditif={deleteAdditif}
+            facturesSansLot={facturesDuLot(null)}
+            toutesFactures={factures}
+            canEdit={canEdit}
+            estSelectionnee={estSelectionnee}
+            basculerLigne={basculerLigne}
+            viderSelection={viderSelection}
           />
         )}
 
-        {/* ── Récap Paiements (groupé par personne × lot / fournisseur × lot) — scope ── */}
-        <VueParTiers
-          lignes={lignesParTiers}
-          contexteTiers={contexteTiers}
-          canEdit={canEdit}
-          onSetGroupe={setGroupe}
-        />
+        {/* La barre des actions groupees. Elle ne parait qu'avec une selection,
+            et le lot unique de celle-ci decide des factures proposees. */}
+        {canEdit && (
+          <BarreSelection
+            nombre={lignesSelectionnees.length}
+            lignes={lignesSelectionnees}
+            reelByLine={reelByLine}
+            facturesDuLot={facturesDuLot(
+              lotsDeLaSelection(
+                cibleFacturer(lignesSelectionnees, reelByLine).cibles,
+                reelByLine,
+              )[0],
+            )}
+            fournisseurs={fournisseurs}
+            membres={membres}
+            onTiers={tiersGroupe}
+            onFacture={factureGroupe}
+            onValider={validerGroupe}
+            onPayer={payerGroupe}
+            onVider={viderSelection}
+          />
+        )}
+
+          </>
+        )}
+
+        {/* ══ Vue par tiers (groupée par personne × lot / fournisseur × lot) ══ */}
+        {vue === 'tiers' && (
+          <VueParTiers
+            lignes={lignesParTiers}
+            contexteTiers={contexteTiers}
+            canEdit={canEdit}
+            onSetGroupe={setGroupe}
+            onSetLigne={setMontantLigne}
+          />
+        )}
       </div>
       {/* /body */}
     </div>
@@ -1316,8 +1828,24 @@ function LotBlocsSection({
   onToggleCollapse,
   lotKpis,
   handlers,
+  // Les factures rattachables, par lot, et le droit d'ecrire. Le composant
+  // n'est pas dans la portee du composant principal : sans ces deux props,
+  // la colonne Facture client s'affiche sans jamais pouvoir ecrire.
+  facturesDuLot,
+  factures,
+  canEdit,
 }) {
   const color = lotColor(lot.id, orderedLots)
+  // Toutes les lignes du lot, additifs marques comme tels : la liste que le
+  // bouton de rattachement du lot constitue.
+  const lignesDuLot = [
+    ...(lines || []),
+    ...(additifs || []).map((a) => ({ ...a, isAdditif: true })),
+  ]
+
+  // Quels blocs ont leurs lignes sans coût dépliées. Par bloc, et pas remonté
+  // plus haut : c'est de l'affichage, personne d'autre n'en a besoin.
+  const [sansCoutDeplie, setSansCoutDeplie] = useState({})
 
   // Regroupe additifs par catégorie (via bloc_name) — les additifs sont rattachés
   // à une cat par leur bloc_name, pas par category_id
@@ -1331,7 +1859,7 @@ function LotBlocsSection({
   // Contenu des blocs (code migré de la version mono-lot, inchangé fonctionnellement)
   const blocsContent = (
     <>
-      {cats.map((cat) => {
+      {cats.map((cat, iCat) => {
         const allCatLines = linesForCat(cat.id)
         const allCatAdditifs = additifsForCat(cat)
         if (allCatLines.length === 0 && allCatAdditifs.length === 0) return null
@@ -1339,9 +1867,27 @@ function LotBlocsSection({
         const catAdditifs = allCatAdditifs.filter(additifMatchesFilters)
         if (anyFilter && catLines.length === 0 && catAdditifs.length === 0) return null
 
+        // Les lignes saisies a zero se replient : elles sont traitees, elles ne
+        // coutent rien, elles n'ont plus rien a dire. Une ligne jamais saisie
+        // reste visible, elle : c'est du travail a faire, pas du bruit.
+        const partageSansCout = partagerLesLignes(catLines, reelByLine)
+        const sansCoutOuvert = Boolean(sansCoutDeplie[cat.id])
+        const lignesAffichees = sansCoutOuvert ? catLines : partageSansCout.visibles
+        // Le vendu se calcule avec la formule du reste de l'ecran, jamais une
+        // autre : un second calcul finirait par diverger du premier.
+        const venduReplie = partageSansCout.repliees.reduce((somme, l) => {
+          const c = calcLine(l)
+          return somme + c.prixVenteHT + c.chargesFacturees
+        }, 0)
+
         const blocInfo = getBlocInfo(cat.name)
         const isTermine = Boolean(blocTermine[cat.id])
         const isBlocCollapsed = Boolean(blocCollapsed[cat.id])
+        // Ce que la case d'en-tete coche : les lignes a l'ecran, pas toutes
+        // celles du bloc. Donc rien si le bloc est replie, et les lignes
+        // AFFICHEES, qui excluent les saisies a zero euro repliees dans
+        // « lignes sans cout ».
+        const lignesDuBloc = lignesCochablesDuBloc(lignesAffichees, catAdditifs, isBlocCollapsed)
 
         let venteBloc = 0
         let prevuBloc = 0
@@ -1382,17 +1928,20 @@ function LotBlocsSection({
           allCatLines.length - catLines.length + (allCatAdditifs.length - catAdditifs.length)
 
         return (
+          /* Le bloc n'est plus une carte dans une carte dans une carte : il
+             perd sa bordure et son fond propres, et un filet le sépare du
+             suivant. Trois niveaux de bordures imbriquées, c'était trois fois
+             la même information. */
           <div
             key={cat.id}
             className="rounded-xl overflow-hidden"
-            style={{ border: '1px solid var(--brd)', background: 'var(--bg-surf)' }}
+            style={iCat > 0 ? { borderTop: '1px solid var(--brd-sub)', paddingTop: 4 } : undefined}
           >
             {/* En-tête bloc (cliquable pour replier/déplier) */}
             <div
               className="flex items-center gap-3 px-4 py-2.5"
               onClick={() => handlers.toggleBlocCollapsed(cat.id)}
               style={{
-                background: 'var(--bg-elev)',
                 borderBottom: isBlocCollapsed ? 'none' : '1px solid var(--brd-sub)',
                 cursor: 'pointer',
                 userSelect: 'none',
@@ -1407,21 +1956,62 @@ function LotBlocsSection({
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ background: blocInfo.color }}
               />
-              <span
-                className="text-[11px] font-bold uppercase tracking-widest flex-1"
-                style={{ color: blocInfo.color }}
-              >
+              {/* Du texte, pas des capitales colorées. Et le nombre de lignes
+                  toujours affiché, pas seulement quand le bloc est replié :
+                  c'est là qu'on le cherche. */}
+              {/* La case du bloc : elle ne coche que ce qui est VISIBLE.
+                  Elle disparait donc avec le repli, parce que l'en-tete, lui,
+                  reste rendu : sans ca, un clic cochait vingt-neuf lignes dont
+                  aucune n'etait a l'ecran. A moitie remplie quand une partie
+                  seulement est cochee. */}
+              {canEdit && !isBlocCollapsed && (
+                <input
+                  type="checkbox"
+                  className="case-selection"
+
+                  checked={lignesDuBloc.length > 0 && lignesDuBloc.every(handlers.estSelectionnee)}
+                  ref={(el) => {
+                    if (!el) return
+                    const n = lignesDuBloc.filter(handlers.estSelectionnee).length
+                    el.indeterminate = n > 0 && n < lignesDuBloc.length
+                  }}
+                  onChange={(ev) => {
+                    ev.stopPropagation()
+                    handlers.basculerBloc(lignesDuBloc)
+                  }}
+                  onClick={(ev) => ev.stopPropagation()}
+                  aria-label={`Sélectionner le bloc ${blocInfo.label}`}
+                />
+              )}
+              <span className="text-xs font-semibold flex-1" style={{ color: 'var(--txt)' }}>
                 {blocInfo.label}
-                {isBlocCollapsed && (
-                  <span
-                    className="ml-2 normal-case tracking-normal"
-                    style={{ color: 'var(--txt-3)', fontWeight: 500, fontSize: 10 }}
-                  >
-                    · {allCatLines.length + allCatAdditifs.length} ligne
-                    {allCatLines.length + allCatAdditifs.length > 1 ? 's' : ''}
-                  </span>
-                )}
+                <span className="ml-2" style={{ color: 'var(--txt-3)', fontWeight: 400 }}>
+                  {allCatLines.length + allCatAdditifs.length} ligne
+                  {allCatLines.length + allCatAdditifs.length > 1 ? 's' : ''}
+                </span>
               </span>
+              {canEdit && (
+                <RattacherGroupe
+                  nombre={lignesARattacher(
+                    [
+                      ...allCatLines,
+                      ...allCatAdditifs.map((a) => ({ ...a, isAdditif: true })),
+                    ],
+                    reelByLine,
+                    null,
+                  ).length}
+                  factures={facturesDuLot(lot.id)}
+                  onRattacher={(id) =>
+                    handlers.rattacherLeGroupe(
+                      [
+                        ...allCatLines,
+                        ...allCatAdditifs.map((a) => ({ ...a, isAdditif: true })),
+                      ],
+                      id,
+                    )
+                  }
+                />
+              )}
               {nbEstimes >= 2 && (
                 <button
                   onClick={(ev) => {
@@ -1466,24 +2056,19 @@ function LotBlocsSection({
 
             {!isBlocCollapsed && (
               <div className="overflow-x-auto">
-                <table className="w-full" style={{ fontSize: 12 }}>
+                <table className="w-full" style={styleTableBloc(canEdit)}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                      <Th left style={{ minWidth: 150 }}>
-                        Produit
-                      </Th>
-                      <Th left style={{ minWidth: 110 }}>
-                        Tiers
-                      </Th>
-                      <Th right style={{ minWidth: 90 }}>
-                        Vendu HT
-                      </Th>
-                      <Th right style={{ minWidth: 170 }}>
-                        Coût prévu → réel
-                      </Th>
-                      <Th center style={{ width: 56 }}>
-                        Statut
-                      </Th>
+                      {colonnesBloc(canEdit).map((c) => (
+                        <Th
+                          key={c.cle}
+                          left={c.align === 'left'}
+                          right={c.align === 'right'}
+                          style={c.width ? { width: c.width } : undefined}
+                        >
+                          {c.label}
+                        </Th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -1492,7 +2077,7 @@ function LotBlocsSection({
                         (l) => !CATS_HUMAINS.includes(l.regime),
                       )
                       const emptyInBloc = blocFournLines.filter((l) => !l.fournisseur_id).length
-                      return catLines.map((line, idx) => {
+                      return lignesAffichees.map((line, idx) => {
                         const calc = calcLine(line)
                         const memb = membreByLine[line.id]
                         const entry = reelByLine[line.id]
@@ -1508,6 +2093,7 @@ function LotBlocsSection({
                           <LineRow
                             key={line.id}
                             line={line}
+                            lignesDuBloc={allCatLines}
                             prixVenteHT={venduHT}
                             coutPrevu={cp}
                             hasConvenu={hasConvenu}
@@ -1537,14 +2123,52 @@ function LotBlocsSection({
                             onApplyTiersToBloc={(choix) =>
                               handlers.applyTiersToBloc(line.id, choix)
                             }
+                            facturesDuLot={facturesDuLot(lot.id)}
+                            toutesFactures={factures}
+                            lotDeLaLigne={lot.id}
+                            nomDuLot={lot.title}
+                            onSelectFacture={
+                              canEdit
+                                ? (id) => handlers.setFactureLigne({ id: line.id }, id)
+                                : undefined
+                            }
+                            selectionActive={canEdit}
+                            selectionnee={handlers.estSelectionnee(line)}
+                            onToggleSelection={() => handlers.basculerLigne(line)}
                           />
                         )
                       })
                     })()}
 
+                    {partageSansCout.repliees.length > 0 && (
+                      <tr>
+                        <td colSpan={canEdit ? 7 : 6} className="px-4 py-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              // Replier « lignes sans cout » cache des
+                              // lignes, donc ca vide la selection comme
+                              // n'importe quel autre repli. Cet etat est
+                              // local a la section, le useEffect de vidage
+                              // ne peut pas le voir.
+                              handlers.viderSelection()
+                              setSansCoutDeplie((p) => ({ ...p, [cat.id]: !sansCoutOuvert }))
+                            }}
+                            className="flex items-center gap-1.5 text-[11px] transition-colors"
+                            style={{ color: 'var(--txt-3)' }}
+                          >
+                            <span style={{ fontSize: 10 }}>{sansCoutOuvert ? '▾' : '▸'}</span>
+                            {partageSansCout.repliees.length} ligne
+                            {partageSansCout.repliees.length > 1 ? 's' : ''} sans coût
+                            <span style={{ opacity: 0.6 }}>· {fmtEur(venduReplie)} vendus</span>
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+
                     {catAdditifs.length > 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 pt-3 pb-1">
+                        <td colSpan={canEdit ? 7 : 6} className="px-4 pt-3 pb-1">
                           <span
                             className="text-[10px] font-bold uppercase tracking-widest"
                             style={{ color: 'var(--txt-3)' }}
@@ -1561,13 +2185,27 @@ function LotBlocsSection({
                         odd={idx % 2 === 1}
                         onChange={(f) => handlers.updateAdditif(a.id, f)}
                         onDelete={() => handlers.deleteAdditif(a.id)}
+                        facturesDuLot={facturesDuLot(a.lot_id ?? null)}
+                        toutesFactures={factures}
+                        nomDuLot={a.lot_id ? lot.title : null}
+                        onSelectFacture={
+                          canEdit
+                            ? (id) =>
+                                handlers.setFactureLigne({ id: a.id, isAdditif: true }, id)
+                            : undefined
+                        }
+                        selectionActive={canEdit}
+                        selectionnee={handlers.estSelectionnee({ ...a, isAdditif: true })}
+                        onToggleSelection={() =>
+                          handlers.basculerLigne({ ...a, isAdditif: true })
+                        }
                       />
                     ))}
 
                     {nbMasquees > 0 && (
                       <tr>
                         <td
-                          colSpan={5}
+                          colSpan={canEdit ? 7 : 6}
                           className="px-4 py-1.5 text-center text-[10px] italic"
                           style={{ color: 'var(--txt-3)', background: 'rgba(0,122,255,.04)' }}
                         >
@@ -1577,7 +2215,7 @@ function LotBlocsSection({
                       </tr>
                     )}
                     <tr>
-                      <td colSpan={5} className="px-4 py-2">
+                      <td colSpan={canEdit ? 7 : 6} className="px-4 py-2">
                         <button
                           onClick={() => handlers.addAdditif(cat.id)}
                           className="flex items-center gap-1.5 text-[10px] px-2.5 py-1.5 rounded-lg transition-all"
@@ -1616,9 +2254,35 @@ function LotBlocsSection({
     </>
   )
 
-  // Mono-lot : pas d'accordéon, on renvoie directement les blocs en flux
+  // Mono-lot : pas d'accordéon, mais une carte quand même. Les blocs ont perdu
+  // la leur pour ne plus empiler trois bordures ; en multi-lot c'est la carte
+  // du lot qui les porte, et en mono-lot il n'y en a aucune. Sans celle-ci, six
+  // tableaux flotteraient à nu sur le fond de page, et c'est le cas de la
+  // majorité des projets.
   if (!isMultiLot) {
-    return <div className="space-y-5">{blocsContent}</div>
+    return (
+      <div
+        className="rounded-xl p-4 space-y-4"
+        style={{ border: '1px solid var(--brd)', background: 'var(--bg-surf)' }}
+      >
+        {/* Le bouton de rattachement du lot, qui vit sinon dans l'en-tete de
+            l'accordeon. Le mono-lot n'a pas d'accordeon, donc sans cette
+            barre le cas le plus courant, qui est la majorite des projets,
+            n'aurait que les boutons de bloc : cinq menus a ouvrir la ou un
+            seul suffit. Meme piege que le selecteur de vue, rendu sous
+            isMultiLot a ses debuts. */}
+        {canEdit && lignesARattacher(lignesDuLot, reelByLine, null).length > 0 && (
+          <div className="flex justify-end">
+            <RattacherGroupe
+              nombre={lignesARattacher(lignesDuLot, reelByLine, null).length}
+              factures={facturesDuLot(lot.id)}
+              onRattacher={(id) => handlers.rattacherLeGroupe(lignesDuLot, id)}
+            />
+          </div>
+        )}
+        {blocsContent}
+      </div>
+    )
   }
 
   // Multi-lot : accordéon avec header coloré + mini-KPI lot
@@ -1689,6 +2353,16 @@ function LotBlocsSection({
           {/* margeBrute, pas margeReelle : le troisieme endroit qui comptait
               l'interne comme un cout, apres l'en-tete et le pied de bloc. */}
           <KpiChip label="Marge brute" value={fmtEur(lotKpis.margeBrute)} color={margeColor} />
+          {/* Le meme bouton qu'en tete de bloc, pour tout le lot. Le clic ne
+              doit pas replier l'accordeon : le composant arrete lui-meme la
+              propagation. */}
+          {canEdit && (
+            <RattacherGroupe
+              nombre={lignesARattacher(lignesDuLot, reelByLine, null).length}
+              factures={facturesDuLot(lot.id)}
+              onRattacher={(id) => handlers.rattacherLeGroupe(lignesDuLot, id)}
+            />
+          )}
         </div>
       </div>
 
@@ -1718,7 +2392,20 @@ function KpiChip({ label, value, color }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // SOUS-COMPOSANT : Additifs orphelins (legacy, lot_id IS NULL)
 // ══════════════════════════════════════════════════════════════════════════════
-function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAdditif }) {
+function OrphanAdditifsSection({
+  additifs,
+  totalOrphans,
+  updateAdditif,
+  deleteAdditif,
+  // Ces additifs n'ont pas de lot : leurs cibles sont les factures du projet
+  // sans lot, deja filtrees par le parent.
+  facturesSansLot,
+  toutesFactures,
+  canEdit,
+  estSelectionnee,
+  basculerLigne,
+  viderSelection,
+}) {
   const [collapsed, setCollapsed] = useState(false)
   if (totalOrphans === 0) return null
   // Regroupés par bloc_name pour garder un minimum de structure
@@ -1735,7 +2422,11 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
     >
       <div
         className="flex items-center gap-3 px-4 py-2.5"
-        onClick={() => setCollapsed((c) => !c)}
+        onClick={() => {
+          // Meme raison que pour « lignes sans cout » : cet etat est local.
+          viderSelection?.()
+          setCollapsed((c) => !c)
+        }}
         style={{
           background: 'var(--bg-elev)',
           borderBottom: collapsed ? 'none' : '1px solid var(--brd-sub)',
@@ -1767,31 +2458,27 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
       </div>
       {!collapsed && (
         <div className="overflow-x-auto">
-          <table className="w-full" style={{ fontSize: 12 }}>
+          <table className="w-full" style={styleTableBloc(canEdit)}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                <Th left style={{ minWidth: 150 }}>
-                  Produit
-                </Th>
-                <Th left style={{ minWidth: 110 }}>
-                  Tiers
-                </Th>
-                <Th right style={{ minWidth: 90 }}>
-                  Vendu HT
-                </Th>
-                <Th right style={{ minWidth: 170 }}>
-                  Coût réel
-                </Th>
-                <Th center style={{ width: 56 }}>
-                  Statut
-                </Th>
+                {colonnesBloc(canEdit).map((c) => (
+                  <Th
+                    key={c.cle}
+                    left={c.align === 'left'}
+                    right={c.align === 'right'}
+                    style={c.width ? { width: c.width } : undefined}
+                  >
+                    {/* Les additifs orphelins n'ont pas de prévu : seulement un réel. */}
+                    {c.cle === 'cout' ? 'Coût réel' : c.label}
+                  </Th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {Object.entries(byBloc).map(([blocName, arr]) => (
                 <Fragment key={blocName}>
                   <tr>
-                    <td colSpan={5} className="px-4 pt-3 pb-1">
+                    <td colSpan={canEdit ? 7 : 6} className="px-4 pt-3 pb-1">
                       <span
                         className="text-[10px] font-bold uppercase tracking-widest"
                         style={{ color: 'var(--txt-3)' }}
@@ -1807,6 +2494,16 @@ function OrphanAdditifsSection({ additifs, totalOrphans, updateAdditif, deleteAd
                       odd={idx % 2 === 1}
                       onChange={(f) => updateAdditif(a.id, f)}
                       onDelete={() => deleteAdditif(a.id)}
+                      facturesDuLot={facturesSansLot}
+                      toutesFactures={toutesFactures}
+                      onSelectFacture={
+                        canEdit
+                          ? (id) => updateAdditif(a.id, { facture_id: id || null })
+                          : undefined
+                      }
+                      selectionActive={canEdit}
+                      selectionnee={estSelectionnee({ ...a, isAdditif: true })}
+                      onToggleSelection={() => basculerLigne({ ...a, isAdditif: true })}
                     />
                   ))}
                 </Fragment>

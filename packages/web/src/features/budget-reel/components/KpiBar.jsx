@@ -196,6 +196,20 @@ export default function KpiBar({ global: g, refDevis }) {
             {fmtEur(g.resteRegler)}
           </span>
         </span>
+        {/* Des couts non rattaches sur un projet en cours sont un etat sain,
+            pas une alerte : en neutre, jamais en ambre. Masque a zero, pour
+            ne pas occuper une place a dire qu'il n'y a rien a dire. */}
+        {g.nonRattache > 0 && (
+          <>
+            <span>·</span>
+            <span>
+              Non rattaché{' '}
+              <span className="tabular-nums font-semibold" style={{ color: 'var(--txt-3)' }}>
+                {fmtEur(g.nonRattache)}
+              </span>
+            </span>
+          </>
+        )}
       </div>
 
       {/* La TVA se replie derriere un bouton : la spec compte dix-sept

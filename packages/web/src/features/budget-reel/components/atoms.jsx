@@ -47,10 +47,18 @@ export function StatusToggle({ isEstime, _valide, paye, onConfirmAtPrevu, onTogg
     title = 'Estimé · clic pour confirmer le coût au prévu'
     onClick = onConfirmAtPrevu
   } else {
-    // saisi (auto-validé) mais non payé
+    // Saisi (auto-validé) mais non payé : l'état d'arrivée de la saisie, donc
+    // le plus fréquent. En bleu vif, vingt-quatre pastilles saturées tiraient
+    // l'œil sur la colonne la moins utile de la page. Elle reste cliquable et
+    // garde son infobulle ; ce qui reste à faire est dit ailleurs, par « Reste
+    // à régler » dans la barre d'engagement.
+    //
+    // L'ambre de « estimé » et le vert de « payé » ne bougent pas : l'un
+    // signale un coût qui manque, l'autre une bonne nouvelle. Ni l'un ni
+    // l'autre n'est l'état par défaut.
     _state = 'valide'
-    color = 'var(--blue)'
-    fill = true
+    color = 'var(--txt-3)'
+    fill = false
     Icon = Check
     title = 'Validé · clic pour marquer payé'
     onClick = onTogglePaye
@@ -75,7 +83,7 @@ export function StatusToggle({ isEstime, _valide, paye, onConfirmAtPrevu, onTogg
         cursor: onClick ? 'pointer' : 'default',
       }}
     >
-      {Icon && <Icon className="w-2.5 h-2.5" style={{ color: 'white' }} />}
+      {Icon && <Icon className="w-2.5 h-2.5" style={{ color: fill ? 'white' : color }} />}
     </button>
   )
 }
@@ -95,6 +103,56 @@ export function Checkbox({ checked, onChange, color = 'blue' }) {
       {checked && <Check className="w-2.5 h-2.5" style={{ color: 'white' }} />}
     </button>
   )
+}
+
+/**
+ * Les largeurs des colonnes d'un bloc de budget réel.
+ *
+ * Chaque bloc est un `<table>` autonome dans sa carte. En `table-layout: auto`,
+ * chacun calait ses colonnes sur SON propre contenu : « Vendu HT » tombait à
+ * un endroit dans Équipe technique et à un autre dans Matériel image, et l'œil
+ * ne pouvait plus descendre une colonne d'un bloc à l'autre. Tant que les blocs
+ * étaient des cartes bordées, le décalage se lisait comme une séparation ; une
+ * fois les bordures retirées, il saute aux yeux.
+ *
+ * Les mêmes largeurs sur tous les tableaux, en `fixed`, les alignent. Produit
+ * n'a pas de largeur : en `fixed`, la colonne sans largeur prend le reste.
+ */
+export const COLONNES_BLOC = [
+  { cle: 'produit', label: 'Produit', align: 'left' },
+  { cle: 'tiers', label: 'Tiers', align: 'left', width: 170 },
+  { cle: 'facture', label: 'Facture client', align: 'left', width: 150 },
+  { cle: 'vendu', label: 'Vendu HT', align: 'right', width: 110 },
+  { cle: 'cout', label: 'Coût prévu → réel', align: 'right', width: 215 },
+  { cle: 'statut', label: 'Statut', align: 'center', width: 56 },
+]
+
+/** Posé sur chaque `<table>` d'un bloc, pour que `fixed` ait de quoi répartir. */
+/**
+ * Les colonnes d'un bloc, avec ou sans celle des cases a cocher.
+ *
+ * Conditionnelle, et pas toujours presente : sur un budget verrouille il n'y
+ * a rien a cocher, et une colonne vide de 32 px prendrait de la place a un
+ * tableau qui en manque deja. Le libelle est vide parce que la case qui coche
+ * tout le bloc vit dans l'en-tete du bloc, pas dans celui du tableau.
+ */
+export function colonnesBloc(avecSelection) {
+  if (!avecSelection) return COLONNES_BLOC
+  return [{ cle: 'selection', label: '', align: 'center', width: 32 }, ...COLONNES_BLOC]
+}
+
+/** Le style du tableau, dont la largeur minimale suit la colonne de cases. */
+export function styleTableBloc(avecSelection) {
+  return {
+    ...STYLE_TABLE_BLOC,
+    minWidth: STYLE_TABLE_BLOC.minWidth + (avecSelection ? 32 : 0),
+  }
+}
+
+export const STYLE_TABLE_BLOC = {
+  fontSize: 12,
+  tableLayout: 'fixed',
+  minWidth: 150 + 170 + 150 + 110 + 215 + 56,
 }
 
 export function Th({ children, left, right, _center, style }) {
@@ -196,5 +254,34 @@ export function RegimeBadge({ regime }) {
     >
       {regime}
     </span>
+  )
+}
+
+
+/**
+ * La case a cocher d'une ligne, dans sa cellule.
+ *
+ * Rendue seulement quand la selection est possible, c'est a dire quand le
+ * budget est modifiable. La cellule fait 44 px de haut sur telephone, comme
+ * tout controle tactile du Desk.
+ */
+export function CelluleSelection({ active, cochee, onBasculer }) {
+  if (!active) return null
+  // Le <label> remplit la cellule : la zone cliquable est toute la hauteur de
+  // la ligne, pas les 14 px de la case. L'ecran n'atteint pas les 44 px du
+  // Desk tactile, mais aucune de ses lignes ne les atteint : les y porter ici
+  // seulement rendrait cette colonne plus haute que les six autres.
+  return (
+    <td className="p-0 text-center" style={{ width: 32 }}>
+      <label className="flex h-full w-full items-center justify-center py-2 cursor-pointer">
+        <input
+          type="checkbox"
+          className="case-selection"
+          checked={Boolean(cochee)}
+          onChange={onBasculer}
+          aria-label="Sélectionner la ligne"
+        />
+      </label>
+    </td>
   )
 }

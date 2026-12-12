@@ -9,11 +9,18 @@
 import { useState, useRef } from 'react'
 import { Check, Lock } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
-import { RegimeBadge, StatusToggle } from './atoms'
+import { RegimeBadge, StatusToggle, CelluleSelection } from './atoms'
+import { afficherRegime } from '../../../lib/budgetReelAffichage'
 import TiersSelect from './TiersSelect'
+import FactureSelect from './FactureSelect'
+import { rattachementDeLaLigne } from '../../../lib/rattachementFacture'
 
 export default function LineRow({
   line,
+  // TOUTES les lignes du bloc, jamais les seules visibles : un badge de régime
+  // qui apparaîtrait en dépliant les lignes sans coût serait pire que pas de
+  // badge du tout.
+  lignesDuBloc,
   prixVenteHT,
   coutPrevu,
   hasConvenu,
@@ -31,6 +38,16 @@ export default function LineRow({
   onConfirmAtPrevu,
   onSelectTiers,
   onApplyTiersToBloc,
+  // Les factures auxquelles CETTE ligne peut se rattacher, deja filtrees par
+  // facturesRattachables : celles de son lot, non annulees.
+  facturesDuLot,
+  toutesFactures,
+  lotDeLaLigne,
+  nomDuLot,
+  onSelectFacture,
+  selectionActive = false,
+  selectionnee = false,
+  onToggleSelection,
 }) {
   const [editing, setEditing] = useState(false)
   const [editVal, setEditVal] = useState('')
@@ -88,13 +105,21 @@ export default function LineRow({
         borderLeft: isEstime ? '2px solid rgba(255,174,0,.45)' : '2px solid transparent',
       }}
     >
+      <CelluleSelection
+        active={selectionActive}
+        cochee={selectionnee}
+        onBasculer={onToggleSelection}
+      />
       {/* Produit + tags (régime + description) sur ligne unique sous le nom */}
       <td className="px-3 py-2">
         <p
           className="font-medium"
           style={{
             color: 'var(--txt)',
-            maxWidth: 160,
+            // 160 px était un reste de l'époque où la colonne Produit se calait
+            // sur son contenu. Elle a maintenant une largeur garantie et large,
+            // donc « Préparation, tourna… » se coupait devant 700 px de vide.
+            maxWidth: '100%',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -102,9 +127,9 @@ export default function LineRow({
         >
           {line.produit || '—'}
         </p>
-        {(line.regime || line.description) && (
+        {(afficherRegime(line, lignesDuBloc) || line.description) && (
           <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-            {line.regime && <RegimeBadge regime={line.regime} />}
+            {afficherRegime(line, lignesDuBloc) && <RegimeBadge regime={line.regime} />}
             {line.description && (
               <span
                 style={{
@@ -116,7 +141,10 @@ export default function LineRow({
                   background: 'var(--bg-elev)',
                   color: 'var(--txt-3)',
                   letterSpacing: '0.03em',
-                  maxWidth: 120,
+                  // Même raison que le nom du produit juste au-dessus : la
+                  // colonne a de la place, la description n'a plus à se couper
+                  // à 120 px. Elle garde son ellipse pour les cas longs.
+                  maxWidth: 420,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
@@ -157,6 +185,26 @@ export default function LineRow({
             />
           )}
         </span>
+      </td>
+
+      {/* Facture client. Une ligne sans coût n'a rien à rattacher : le menu
+          n'apparaît que sur une ligne saisie, sinon il laisserait croire
+          qu'une dépense existe. */}
+      <td className="px-3 py-2">
+        {entry ? (
+          <span className="inline-flex items-center w-full">
+            <FactureSelect
+              factureId={rattachementDeLaLigne(entry, facturesDuLot).factureId}
+              implicite={rattachementDeLaLigne(entry, facturesDuLot).implicite}
+              factures={facturesDuLot || []}
+              toutesFactures={toutesFactures || []}
+              lotDeLaLigne={lotDeLaLigne}
+              nomDuLot={nomDuLot}
+              canEdit={Boolean(onSelectFacture)}
+              onSelect={(id) => onSelectFacture?.(id)}
+            />
+          </span>
+        ) : null}
       </td>
 
       {/* Vendu HT */}
@@ -204,30 +252,38 @@ export default function LineRow({
             />
           </span>
         ) : coutReel != null ? (
-          /* États #1 et #2 — valeur saisie : prévu → réel + écart sous-ligne */
+          /* États #1 et #2 — valeur saisie : prévu → réel, écart sur la même
+             ligne. Le prévu passe en gris et le réel en blanc : en ambre, le
+             prévu était plus visible que la réponse qu'on vient chercher. */
           <span>
-            <span className="inline-flex items-baseline justify-end gap-1.5">
-              <span className="font-semibold" style={{ color: 'var(--amber)' }}>
-                {fmtEur(coutPrevu)}
-              </span>
+            <span className="inline-flex items-baseline justify-end gap-1.5 flex-wrap">
+              <span style={{ color: 'var(--txt-3)' }}>{fmtEur(coutPrevu)}</span>
               <span style={{ color: 'var(--txt-3)', fontSize: 11 }}>→</span>
-              <span className="font-semibold" style={{ color: ecartColor ?? 'var(--txt)' }}>
+              <span className="font-semibold" style={{ color: 'var(--txt)' }}>
                 {fmtEur(coutReel)}
               </span>
-            </span>
             {/* Au-dela de 10 %, le seuil du filtre « ecart > 10 % » : s'il
                 prouve qu'on sait quand l'ecart interesse, l'afficher sur
                 chaque ligne le reste du temps est du bruit. Un ecart sur un
                 cout prevu nul s'affiche toujours : il n'a pas de pourcentage
                 et c'est justement ce qui merite l'oeil. */}
-            {ecart != null &&
-            Math.abs(ecart) > 0.005 &&
-            (!coutPrevu || Math.abs(ecart / coutPrevu) >= 0.1) ? (
-              <span style={{ fontSize: 10, color: ecartColor, display: 'block' }}>
-                {ecart > 0 ? '+' : ''}
-                {fmtEur(ecart)} ({((ecart / (coutPrevu || 1)) * 100).toFixed(0)} %)
-              </span>
-            ) : hasConvenu && isIntermittent ? (
+              {/* Le pourcentage seul, a cote du reel et non sous lui : la
+                  seconde ligne doublait la hauteur d'une ligne sur deux. Les
+                  euros exacts restent au survol. */}
+              {ecart != null &&
+              Math.abs(ecart) > 0.005 &&
+              (!coutPrevu || Math.abs(ecart / coutPrevu) >= 0.1) ? (
+                <span
+                  style={{ fontSize: 11, color: ecartColor }}
+                  title={`${ecart > 0 ? '+' : ''}${fmtEur(ecart)} sur un prévu de ${fmtEur(coutPrevu)}`}
+                >
+                  {coutPrevu
+                    ? `${ecart > 0 ? '+' : ''}${((ecart / coutPrevu) * 100).toFixed(0)} %`
+                    : `${ecart > 0 ? '+' : ''}${fmtEur(ecart)}`}
+                </span>
+              ) : null}
+            </span>
+            {hasConvenu && isIntermittent ? (
               <span style={{ color: 'var(--txt-3)', fontSize: 10, display: 'block' }}>
                 brut + charges
               </span>

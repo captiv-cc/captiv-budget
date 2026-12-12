@@ -599,3 +599,156 @@ VALUES
   -- Hors projet : saisies à la main, il n'y a pas de devis à reprendre.
   ('66666666-0000-0000-0000-000000000007','Accompagnement éditorial','Trois demi-journées', 3, 'jour', 1000, 20, 0),
   ('66666666-0000-0000-0000-000000000007','Rédaction des synopsis',  NULL,                  1, 'F',    1500, 20, 1);
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- Le budget réel, que cet écran n'avait jamais eu
+-- ════════════════════════════════════════════════════════════════════════════
+--
+-- `budget_reel` était vide dans ce fichier, donc la page Budget réel s'ouvrait
+-- sur un devis garni et zéro coût : ni les écarts, ni les régimes, ni le repli
+-- des lignes sans coût n'étaient vérifiables à l'écran.
+--
+-- Les lignes ci-dessous ne sont pas écrites à la main : elles sont produites
+-- depuis `devis_lines` par la même règle que le code, celle du payload de
+-- `BudgetReelTab.jsx` (project_id, devis_line_id, lot_id, bloc_name = la
+-- catégorie, regime = celui de la ligne, description = le produit). Un seed
+-- écrit en face de la règle validerait un chemin que personne n'emprunte.
+--
+-- `valide` suit `withAutoValide` : écrire un montant confirme la ligne.
+--
+-- Les six catégories couvrent les six cas que les écrans doivent tenir :
+--
+--   Équipe technique     mixte (Intermittent + Interne)  le badge de régime reste
+--   Production interne   tout Interne                    le badge ne disparaît jamais
+--   Matériel image       uniforme, tout saisi non nul    le badge se masque, rien ne se replie
+--   Son et lumière       uniforme, deux lignes à zéro    le repli s'affiche
+--   Frais de tournage    uniforme, tout à zéro           le repli ne doit pas vider le bloc
+--   Post-production      aucune ligne saisie             « à faire » n'est pas « sans coût »
+
+-- ── Un bloc entièrement interne ─────────────────────────────────────────────
+-- Le devis n'en avait aucun, et c'est le cas qui compte : « Interne » change le
+-- calcul de la marge, donc son badge doit rester visible même seul dans son
+-- bloc.
+INSERT INTO public.devis_categories (id, devis_id, name, sort_order, dans_marge) VALUES
+  ('44444444-0000-0000-0000-000000000106','44444444-0000-0000-0000-000000000010','Production interne', 5, true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.devis_lines
+  (devis_id, category_id, ref, produit, description, regime, use_line, quantite, unite, tarif_ht, cout_ht, nb, sort_order, is_crew)
+VALUES
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000106','INT-01','Direction de production', 'Suivi du dossier, 3 semaines', 'Interne', true, 15, 'jour', 420, 280, 1, 26, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000106','INT-02','Régie interne',           NULL,                          'Interne', true,  6, 'jour', 310, 205, 1, 27, true),
+  ('44444444-0000-0000-0000-000000000010','44444444-0000-0000-0000-000000000106','INT-03','Matériel maison',         'Parc propre, amorti',         'Interne', true,  3, 'jour', 240, 160, 1, 28, false)
+ON CONFLICT DO NOTHING;
+
+-- ── Les coûts réels ─────────────────────────────────────────────────────────
+-- Un facteur par catégorie, pour que les écarts tombent des deux côtés : la
+-- page doit montrer des économies comme des dépassements, pas seulement l'un.
+--
+-- Les facteurs sortent du seuil de 10 % au-delà duquel `LineRow` affiche le
+-- pourcentage, celui du filtre « écart > 10 % ». À +7 %, le dépassement de
+-- l'équipe technique existait en base sans jamais s'afficher, et la branche
+-- rouge du composant n'était exercée par aucune ligne.
+--
+-- La base de chaque montant est le COÛT PRÉVU tel que `calcLine` le calcule,
+-- et il n'a pas la même formule selon le régime :
+--
+--   Intermittent Technicien et Artiste  tarif_ht × quantité × nb × 1,67
+--                                       `cout_ht` est IGNORÉ, et le brut est
+--                                       chargé à 67 % (TAUX_DEFAUT)
+--   tous les autres régimes             cout_ht × quantité × nb
+--
+-- Prendre `cout_ht` pour tout le monde, comme le faisait la première version
+-- de ce seed, donnait des coûts réels valant 40 % du prévu sur l'équipe
+-- technique : six économies de 57 % là où le facteur annonçait +7 %.
+INSERT INTO public.budget_reel
+  (project_id, devis_line_id, lot_id, bloc_name, regime, description,
+   montant_ht, tva_rate, valide, paye, is_additif, date)
+SELECT
+  '33333333-3333-3333-3333-333333333333',
+  l.id,
+  '44444444-0000-0000-0000-000000000001',
+  c.name,
+  l.regime,
+  l.produit,
+  ROUND(
+    CASE c.name
+      -- tout saisi, avec un écart dans chaque sens
+      WHEN 'Matériel image'     THEN coutPrevu.v * 0.88
+      WHEN 'Équipe technique'   THEN coutPrevu.v * 1.15
+      WHEN 'Production interne' THEN coutPrevu.v * 1.00
+      -- deux lignes sur cinq restent à zéro : le repli doit les ramasser
+      WHEN 'Son et lumière'     THEN CASE WHEN l.sort_order IN (14, 16) THEN 0
+                                          ELSE coutPrevu.v * 0.95 END
+      -- tout à zéro : le repli ne doit pas vider le bloc
+      WHEN 'Frais de tournage'  THEN 0
+    END, 2),
+  20,
+  -- withAutoValide : un montant écrit confirme la ligne. Une saisie à zéro est
+  -- une saisie, donc elle est confirmée elle aussi.
+  true,
+  false,
+  false,
+  '2026-12-01'
+FROM public.devis_lines l
+JOIN public.devis_categories c ON c.id = l.category_id
+-- Le coût prévu, par la règle de `calcLine` et non par une formule à soi.
+CROSS JOIN LATERAL (
+  SELECT CASE
+    WHEN l.regime IN ('Intermittent Technicien', 'Intermittent Artiste')
+      THEN l.tarif_ht * l.quantite * COALESCE(l.nb, 1) * 1.67
+    ELSE COALESCE(l.cout_ht, 0) * l.quantite * COALESCE(l.nb, 1)
+  END AS v
+) AS coutPrevu
+WHERE l.devis_id = '44444444-0000-0000-0000-000000000010'
+  -- Post-production est volontairement absente : ses lignes n'ont aucune ligne
+  -- de budget reel, donc elles sont « a faire », ce qui n'est pas « sans cout ».
+  AND c.name <> 'Post-production'
+ON CONFLICT DO NOTHING;
+
+-- ── Un additif sans lot ─────────────────────────────────────────────────────
+-- Le cas legacy que l'ecran ramasse dans « Additifs orphelins » : un cout
+-- hors devis, pose avant que les lots existent. Ses cibles de rattachement
+-- sont les factures du projet SANS lot, et non celles d'un lot.
+INSERT INTO public.budget_reel
+  (project_id, devis_line_id, lot_id, bloc_name, regime, description,
+   montant_ht, tva_rate, valide, paye, is_additif, date)
+VALUES
+  ('33333333-3333-3333-3333-333333333333', NULL, NULL,
+   'Frais de tournage', 'Technique', 'Peage et parking, releve tardif',
+   184.50, 20, true, false, true, '2026-12-02')
+ON CONFLICT DO NOTHING;
+
+-- ── Les rattachements aux factures ──────────────────────────────────────────
+-- Produits par une regle, pas ecrits a la main en face d'elle : un seed pose
+-- a la main valide un chemin que personne n'emprunte.
+--
+-- La regle : chaque bloc part sur une facture du lot, pour que les trois
+-- statuts rattachables portent des couts.
+--
+--   Materiel image      F-2026-0042, emise
+--   Equipe technique    la planifiee sans numero, pour verifier qu'une
+--                       facture pas encore partie est bien une cible
+--   Production interne  F-2026-0031, reglee, et son bloc est entierement
+--                       interne : cote Factures il doit compter a part, et
+--                       ne pas reduire le reste de la facture
+--
+-- Son et lumiere et Frais de tournage restent NON RATTACHES : sur un projet
+-- en cours c'est l'etat normal, et le compteur de la barre doit le dire.
+-- L'additif orphelin aussi, pour que le menu « sans lot » ait un cas.
+UPDATE public.budget_reel br
+   SET facture_id = f.id
+  FROM public.factures f
+ WHERE br.project_id = '33333333-3333-3333-3333-333333333333'
+   AND br.lot_id = '44444444-0000-0000-0000-000000000001'
+   AND f.project_id = br.project_id
+   AND f.lot_id = br.lot_id
+   AND f.statut <> 'annulee'
+   AND br.facture_id IS NULL
+   AND br.montant_ht IS NOT NULL
+   AND (
+        (br.bloc_name = 'Materiel image'     AND f.numero = 'F-2026-0042')
+     OR (br.bloc_name = 'Matériel image'     AND f.numero = 'F-2026-0042')
+     OR (br.bloc_name = 'Équipe technique'   AND f.statut = 'planifiee')
+     OR (br.bloc_name = 'Production interne' AND f.numero = 'F-2026-0031')
+   );

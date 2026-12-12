@@ -99,3 +99,6 @@ supabase/.temp/
 .claude/skills/
 packages/web/.taste-skill/
 packages/web/shots/
+
+# Maquettes de conception, jetables
+.superpowers/

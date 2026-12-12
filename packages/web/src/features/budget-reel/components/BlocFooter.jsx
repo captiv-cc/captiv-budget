@@ -37,25 +37,22 @@ export default function BlocFooter({
   const ecartLabelColor =
     ecartCout > 0.01 ? 'var(--red)' : ecartCout < -0.01 ? 'var(--green)' : 'var(--txt-3)'
 
+  // Les huit nombres restent, tous. C'est leur mise en page qui s'allège :
+  // sans capitales, sans interlettrage, sans gras sur chacun.
   const Lbl = ({ children }) => (
-    <span
-      className="uppercase tracking-widest font-semibold"
-      style={{ color: 'var(--txt-3)', fontSize: 10 }}
-    >
-      {children}
-    </span>
+    <span style={{ color: 'var(--txt-3)', fontSize: 11 }}>{children}</span>
   )
   const Sep = () => <span style={{ color: 'var(--brd)', fontSize: 11 }}>·</span>
 
   return (
     <div
       className="flex items-center gap-3 px-4 py-1.5 flex-wrap"
-      style={{ borderTop: '1px solid var(--brd-sub)', background: 'var(--bg-elev)', fontSize: 11 }}
+      style={{ borderTop: '1px solid var(--brd-sub)', fontSize: 11 }}
     >
       {/* Vente */}
       <span className="flex items-baseline gap-1.5">
         <Lbl>Vente</Lbl>
-        <span className="font-bold tabular-nums" style={{ color: 'var(--blue)', fontSize: 12 }}>
+        <span className="font-semibold tabular-nums" style={{ color: 'var(--blue)', fontSize: 12 }}>
           {fmtEur(venteBloc)}
         </span>
       </span>
@@ -69,7 +66,7 @@ export default function BlocFooter({
           {fmtEur(prevuBloc)}
         </span>
         <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>→</span>
-        <span className="font-bold tabular-nums" style={{ color: coutColor, fontSize: 12 }}>
+        <span className="font-semibold tabular-nums" style={{ color: coutColor, fontSize: 12 }}>
           {fmtEur(reelBloc)}
         </span>
         {Math.abs(ecartCout) >= 0.01 && (
@@ -90,7 +87,7 @@ export default function BlocFooter({
           {fmtEur(beneficePrevis)}
         </span>
         <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>→</span>
-        <span className="font-bold tabular-nums" style={{ color: margeColor, fontSize: 12 }}>
+        <span className="font-semibold tabular-nums" style={{ color: margeColor, fontSize: 12 }}>
           {fmtEur(beneficeReel)}
         </span>
         {venteBloc > 0 && (

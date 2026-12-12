@@ -12,7 +12,7 @@
  * perd, et le total de la vue egale toujours la somme des montants.
  */
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
 import { grouperParTiers } from '../grouperParTiers'
@@ -35,9 +35,17 @@ const LIBELLE_NATURE = {
   sans_tiers: 'Sans tiers',
 }
 
-export default function VueParTiers({ lignes, contexteTiers, canEdit = false, onSetGroupe }) {
+export default function VueParTiers({
+  lignes,
+  contexteTiers,
+  canEdit = false,
+  onSetGroupe,
+  onSetLigne,
+}) {
   const [ouvert, setOuvert] = useState(null)
-  const groupes = grouperParTiers(lignes, contexteTiers)
+  // Regroupait toutes les lignes du projet a chaque rendu, y compris quand le
+  // rendu venait d'un etat qui ne les concerne pas.
+  const groupes = useMemo(() => grouperParTiers(lignes, contexteTiers), [lignes, contexteTiers])
 
   if (groupes.length === 0) {
     return (
@@ -86,7 +94,7 @@ export default function VueParTiers({ lignes, contexteTiers, canEdit = false, on
             <Th right>Écart</Th>
             <Th right>Reste dû</Th>
             <Th>TVA</Th>
-            <Th>Facture</Th>
+            <Th>Facture reçue</Th>
           </tr>
         </thead>
         <tbody>
@@ -100,6 +108,7 @@ export default function VueParTiers({ lignes, contexteTiers, canEdit = false, on
                 canEdit={canEdit}
                 onBasculer={() => setOuvert(estOuvert ? null : g.cle)}
                 onSetGroupe={onSetGroupe}
+                onSetLigne={onSetLigne}
               />
             )
           })}
@@ -109,9 +118,21 @@ export default function VueParTiers({ lignes, contexteTiers, canEdit = false, on
   )
 }
 
-function GroupeLignes({ groupe: g, estOuvert, canEdit, onBasculer, onSetGroupe }) {
+function GroupeLignes({ groupe: g, estOuvert, canEdit, onBasculer, onSetGroupe, onSetLigne }) {
   const [champ, setChamp] = useState(null) // 'facture' | 'tva' | null
   const [val, setVal] = useState('')
+  // La ligne dont le montant est en cours de saisie, et sa valeur. Le total du
+  // tiers reste modifiable au-dessus, mais il se répartit au prorata ; ici on
+  // pose un montant sur UNE ligne, pour le cas où une seule a été négociée.
+  const [ligneEnSaisie, setLigneEnSaisie] = useState(null)
+  const [valLigne, setValLigne] = useState('')
+
+  function validerLigne(ligne) {
+    setLigneEnSaisie(null)
+    const n = Number(String(valLigne).replace(',', '.'))
+    if (!Number.isFinite(n)) return
+    onSetLigne?.(ligne, n)
+  }
 
   const tvaDuGroupe = tauxCommun(g.lignes)
 
@@ -281,8 +302,32 @@ function GroupeLignes({ groupe: g, estOuvert, canEdit, onBasculer, onSetGroupe }
             <td className="px-3 py-1.5 text-right tabular-nums" style={{ color: 'var(--txt-3)' }}>
               {fmtEur(Number(l.prevu) || 0)}
             </td>
-            <td className="px-3 py-1.5 text-right tabular-nums" style={{ color: 'var(--txt-2)' }}>
-              {l.estime ? (
+            <td
+              className="px-3 py-1.5 text-right tabular-nums"
+              style={{
+                color: 'var(--txt-2)',
+                cursor: canEdit && ligneEnSaisie !== l.id ? 'text' : 'default',
+              }}
+              title={canEdit ? 'Cliquer pour poser le coût réel de cette ligne' : undefined}
+              onClick={
+                canEdit && ligneEnSaisie !== l.id
+                  ? () => {
+                      // Une ligne estimée part de son prévu : c'est le montant
+                      // qu'on vient corriger, pas zéro.
+                      setValLigne(String(l.estime ? Number(l.prevu) || 0 : Number(l.montant_ht) || 0))
+                      setLigneEnSaisie(l.id)
+                    }
+                  : undefined
+              }
+            >
+              {ligneEnSaisie === l.id ? (
+                <Saisie
+                  val={valLigne}
+                  setVal={setValLigne}
+                  valider={() => validerLigne(l)}
+                  annuler={() => setLigneEnSaisie(null)}
+                />
+              ) : l.estime ? (
                 <span style={{ fontSize: 10, color: 'var(--txt-3)' }}>estimé</span>
               ) : (
                 fmtEur(Number(l.montant_ht) || 0)
@@ -300,6 +345,11 @@ function Saisie({ val, setVal, valider, annuler }) {
   return (
     <input
       autoFocus
+      // Le champ s'ouvre sur un montant deja pose : sans selection, il fallait
+      // l'effacer a la main avant de taper le nouveau, et taper par-dessus
+      // donnait « 500380 ». La valeur part selectionnee, donc la frappe la
+      // remplace.
+      onFocus={(e) => e.target.select()}
       value={val}
       onChange={(e) => setVal(e.target.value)}
       onBlur={valider}
