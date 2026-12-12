@@ -236,7 +236,10 @@ Dans l'ordre, chaque étape rendant la suivante possible :
 5. Attribution des coûts aux factures client. **Conçue le 12/12/2026**, voir
    `docs/superpowers/specs/2026-12-12-budget-reel-allege-attribution-design.md`.
    Sa première livraison, l'allègement de la page, est faite.
-6. Page Compta globale.
+6. Page Compta globale. **Reste la seule étape non faite.** Sa section 9,
+   corriger le vocabulaire de `Compta.jsx`, est faite depuis ; il reste la
+   section 8, les deux blocs et les quatre compteurs, qui tient en dix lignes
+   et demande donc une conception avant d'être découpée.
 
 **Allègement du budget réel, 12/12/2026.** Demandé par Hugo devant sa page
 CHECK IN x CDISCOUNT, et livré avant l'attribution, qui a besoin de la place.
@@ -849,7 +852,13 @@ ce que la structure a gardé.
 
 ## 9. Corriger `Compta.jsx` avant de s'en servir
 
-La page filtre sur `en_retard`, `en_attente`, `envoyee`, `brouillon`,
+**Fait.** Vérifié le 12/12/2026 : `Compta.jsx` importe `typeMeta`, `isLate` et
+`sortKey` de `lib/factureStatuts`, et ses catégories de `lib/facturesListe`,
+dont l'en-tête raconte l'ancien second vocabulaire. Il ne reste dans la page
+que `emise` et `reglee`, et le retard y est dérivé de `date_echeance`, jamais
+lu dans `statut`. Ce qui suit est l'état d'avant, gardé pour la mémoire.
+
+La page filtrait sur `en_retard`, `en_attente`, `envoyee`, `brouillon`,
 `reglee`. La base n'accepte que `planifiee`, `emise`, `reglee`, `annulee`. Un
 seul mot commun.
 
