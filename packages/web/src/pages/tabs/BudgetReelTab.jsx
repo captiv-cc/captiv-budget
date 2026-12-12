@@ -872,6 +872,31 @@ export default function BudgetReelTab() {
     ],
   )
 
+  // Les KPI de chaque lot etaient calcules DANS le corps du rendu, un appel
+  // complet par lot et par rendu, en plus des deux memos qui encadrent celui-ci.
+  // Le moindre clic relancait l'ensemble, et la colonne de rattachement a venir
+  // ajoutera un parcours de plus. Memes dependances que globalKpis, parce que
+  // c'est la meme fonction.
+  const kpisParLot = useMemo(
+    () => {
+      const table = {}
+      for (const lot of lotsWithRef) table[lot.id] = computeKpis({ lotId: lot.id })
+      return table
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      lines,
+      reel,
+      reelByLine,
+      membreByLine,
+      lotsWithRef,
+      refDevisByLot,
+      catsByLot,
+      linesByLot,
+      additifsByLot,
+    ],
+  )
+
   // KPIs affichés dans la barre principale — dépendent du scope choisi par l'utilisateur
   const displayedKpis = useMemo(
     () => (kpiScope === '__all__' ? globalKpis : computeKpis({ lotId: kpiScope })),
@@ -1280,7 +1305,7 @@ export default function BudgetReelTab() {
             isMultiLot={isMultiLot}
             isCollapsed={isMultiLot ? Boolean(lotCollapsed[lot.id]) : false}
             onToggleCollapse={() => toggleLotCollapsed(lot.id)}
-            lotKpis={computeKpis({ lotId: lot.id })}
+            lotKpis={kpisParLot[lot.id]}
             handlers={handlers}
           />
         ))}

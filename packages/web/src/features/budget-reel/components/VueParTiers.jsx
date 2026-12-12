@@ -12,7 +12,7 @@
  * perd, et le total de la vue egale toujours la somme des montants.
  */
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
 import { grouperParTiers } from '../grouperParTiers'
@@ -37,7 +37,9 @@ const LIBELLE_NATURE = {
 
 export default function VueParTiers({ lignes, contexteTiers, canEdit = false, onSetGroupe }) {
   const [ouvert, setOuvert] = useState(null)
-  const groupes = grouperParTiers(lignes, contexteTiers)
+  // Regroupait toutes les lignes du projet a chaque rendu, y compris quand le
+  // rendu venait d'un etat qui ne les concerne pas.
+  const groupes = useMemo(() => grouperParTiers(lignes, contexteTiers), [lignes, contexteTiers])
 
   if (groupes.length === 0) {
     return (
