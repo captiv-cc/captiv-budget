@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planifierReaffectation } from './budgetReelFiliation'
+import { planifierReaffectation, messageDeplacement } from './budgetReelFiliation'
 
 // Un coût saisi sur une ligne de la V1, et la ligne de la V2 qui en descend.
 const coutSurV1 = { id: 'reel-1', devis_line_id: 'v1-cadreur' }
@@ -54,7 +54,6 @@ describe('planifierReaffectation', () => {
   })
 })
 
-import { messageDeplacement } from './budgetReelFiliation'
 
 describe('messageDeplacement', () => {
   it('accorde le singulier', () => {

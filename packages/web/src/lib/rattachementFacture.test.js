@@ -3,6 +3,7 @@ import {
   facturesRattachables,
   rattachementDeLaLigne,
   lignesARattacher,
+  mentionDuRattachement,
   LIBELLE_STATUT_FACTURE,
 } from './rattachementFacture'
 
@@ -134,6 +135,53 @@ describe('lignesARattacher', () => {
 
   it('rend une liste vide sans rien', () => {
     expect(lignesARattacher(null, null, null)).toEqual([])
+  })
+})
+
+describe('mentionDuRattachement', () => {
+  it('ne dit rien pour une facture normale du bon lot', () => {
+    expect(mentionDuRattachement({ facture: f1, lotDeLaLigne: 'lotA' })).toBe(null)
+  })
+
+  it('dit « facture non visible » quand la facture est introuvable', () => {
+    expect(mentionDuRattachement({ facture: null, factureId: 'perdue' })).toBe(
+      'facture non visible',
+    )
+  })
+
+  it('dit « facture annulée » pour une annulée encore rattachée', () => {
+    // Le cas qui fait mentir l'ecran : la facture est annulee, la page
+    // Factures ne la montre plus, donc ses couts disparaissent du total,
+    // mais le budget reel affichait son numero comme si tout allait bien.
+    expect(mentionDuRattachement({ facture: fAnnulee, lotDeLaLigne: 'lotA' })).toBe(
+      'facture annulée',
+    )
+  })
+
+  it("l'annulée l'emporte sur le hors lot", () => {
+    expect(mentionDuRattachement({ facture: fAnnulee, lotDeLaLigne: 'lotB' })).toBe(
+      'facture annulée',
+    )
+  })
+
+  it('dit « hors lot » pour une facture d’un autre lot', () => {
+    expect(mentionDuRattachement({ facture: fAutreLot, lotDeLaLigne: 'lotA' })).toBe('hors lot')
+  })
+
+  it('dit « seule facture du lot » pour un rattachement implicite', () => {
+    expect(mentionDuRattachement({ facture: f1, lotDeLaLigne: 'lotA', implicite: true })).toBe(
+      'seule facture du lot',
+    )
+  })
+
+  it("n'emploie pas de tiret cadratin", () => {
+    const toutes = [
+      mentionDuRattachement({ facture: null, factureId: 'x' }),
+      mentionDuRattachement({ facture: fAnnulee, lotDeLaLigne: 'lotA' }),
+      mentionDuRattachement({ facture: fAutreLot, lotDeLaLigne: 'lotA' }),
+      mentionDuRattachement({ facture: f1, lotDeLaLigne: 'lotA', implicite: true }),
+    ].join(' ')
+    expect(toutes).not.toContain('\u2014')
   })
 })
 

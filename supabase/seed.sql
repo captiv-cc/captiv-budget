@@ -705,3 +705,50 @@ WHERE l.devis_id = '44444444-0000-0000-0000-000000000010'
   -- de budget reel, donc elles sont « a faire », ce qui n'est pas « sans cout ».
   AND c.name <> 'Post-production'
 ON CONFLICT DO NOTHING;
+
+-- ── Un additif sans lot ─────────────────────────────────────────────────────
+-- Le cas legacy que l'ecran ramasse dans « Additifs orphelins » : un cout
+-- hors devis, pose avant que les lots existent. Ses cibles de rattachement
+-- sont les factures du projet SANS lot, et non celles d'un lot.
+INSERT INTO public.budget_reel
+  (project_id, devis_line_id, lot_id, bloc_name, regime, description,
+   montant_ht, tva_rate, valide, paye, is_additif, date)
+VALUES
+  ('33333333-3333-3333-3333-333333333333', NULL, NULL,
+   'Frais de tournage', 'Technique', 'Peage et parking, releve tardif',
+   184.50, 20, true, false, true, '2026-12-02')
+ON CONFLICT DO NOTHING;
+
+-- ── Les rattachements aux factures ──────────────────────────────────────────
+-- Produits par une regle, pas ecrits a la main en face d'elle : un seed pose
+-- a la main valide un chemin que personne n'emprunte.
+--
+-- La regle : chaque bloc part sur une facture du lot, pour que les trois
+-- statuts rattachables portent des couts.
+--
+--   Materiel image      F-2026-0042, emise
+--   Equipe technique    la planifiee sans numero, pour verifier qu'une
+--                       facture pas encore partie est bien une cible
+--   Production interne  F-2026-0031, reglee, et son bloc est entierement
+--                       interne : cote Factures il doit compter a part, et
+--                       ne pas reduire le reste de la facture
+--
+-- Son et lumiere et Frais de tournage restent NON RATTACHES : sur un projet
+-- en cours c'est l'etat normal, et le compteur de la barre doit le dire.
+-- L'additif orphelin aussi, pour que le menu « sans lot » ait un cas.
+UPDATE public.budget_reel br
+   SET facture_id = f.id
+  FROM public.factures f
+ WHERE br.project_id = '33333333-3333-3333-3333-333333333333'
+   AND br.lot_id = '44444444-0000-0000-0000-000000000001'
+   AND f.project_id = br.project_id
+   AND f.lot_id = br.lot_id
+   AND f.statut <> 'annulee'
+   AND br.facture_id IS NULL
+   AND br.montant_ht IS NOT NULL
+   AND (
+        (br.bloc_name = 'Materiel image'     AND f.numero = 'F-2026-0042')
+     OR (br.bloc_name = 'Matériel image'     AND f.numero = 'F-2026-0042')
+     OR (br.bloc_name = 'Équipe technique'   AND f.statut = 'planifiee')
+     OR (br.bloc_name = 'Production interne' AND f.numero = 'F-2026-0031')
+   );

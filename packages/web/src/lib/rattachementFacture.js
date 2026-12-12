@@ -98,3 +98,40 @@ export function lignesARattacher(lignes, reelByLine, _factures) {
     return !saisie.facture_id
   })
 }
+
+/**
+ * Ce qu'il faut dire a cote du nom de la facture, ou rien.
+ *
+ * Quatre cas, dans cet ordre de gravite :
+ *
+ *   facture non visible   le facture_id est pose mais la facture est
+ *                         introuvable : supprimee, ou que la RLS ne rend pas
+ *   facture annulee       elle existe mais ne sera jamais encaissee. La page
+ *                         Factures ne la montre plus, donc ses couts sortent
+ *                         du total sans redevenir « non rattaches » : sans
+ *                         cette mention, l'argent parait affecte alors qu'il
+ *                         ne l'est plus
+ *   hors lot              elle appartient a un autre lot que la ligne. Rien
+ *                         ne l'empeche, et la verite est le rattachement
+ *   seule facture du lot  rien n'est ecrit, mais il n'y a qu'une reponse
+ *                         possible
+ *
+ * L'annulee passe avant le hors lot : une facture morte est un probleme plus
+ * grand que mal rangee.
+ *
+ * @returns {string|null}
+ */
+export function mentionDuRattachement({
+  facture = null,
+  factureId = null,
+  lotDeLaLigne = null,
+  implicite = false,
+}) {
+  const pose = factureId || facture?.id || null
+  if (pose && !facture) return 'facture non visible'
+  if (!facture) return null
+  if (facture.statut === 'annulee') return 'facture annulée'
+  if ((facture.lot_id ?? null) !== (lotDeLaLigne ?? null)) return 'hors lot'
+  if (implicite) return 'seule facture du lot'
+  return null
+}

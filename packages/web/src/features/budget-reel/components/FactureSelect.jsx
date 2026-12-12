@@ -10,7 +10,10 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { LIBELLE_STATUT_FACTURE } from '../../../lib/rattachementFacture'
+import {
+  LIBELLE_STATUT_FACTURE,
+  mentionDuRattachement,
+} from '../../../lib/rattachementFacture'
 
 const LARGEUR = 260
 const HAUTEUR_MAX = 300
@@ -65,13 +68,6 @@ export default function FactureSelect({
   // ressemblerait à « Aucune ».
   const posseSansFacture = Boolean(factureId) && !choisie
 
-  // Une facture d'un autre lot que la ligne. Rien ne l'empêche : déplacer une
-  // facture laisse derrière elle des rattachements dont le lot ne correspond
-  // plus. La vérité est le rattachement, donc on le garde et on le signale.
-  const horsLot = Boolean(
-    choisie && (choisie.lot_id ?? null) !== (lotDeLaLigne ?? null),
-  )
-
   if (factures.length === 0 && !factureId) {
     return (
       <span style={{ color: 'var(--txt-3)', fontSize: 10 }}>aucune facture sur ce lot</span>
@@ -92,13 +88,13 @@ export default function FactureSelect({
     setOpen((o) => !o)
   }
 
-  const mention = posseSansFacture
-    ? 'facture non visible'
-    : horsLot
-      ? 'hors lot'
-      : implicite
-        ? 'seule facture du lot'
-        : null
+  // Une seule regle, testee a part : l'ecran ne la re-decide pas.
+  const mention = mentionDuRattachement({
+    facture: choisie,
+    factureId,
+    lotDeLaLigne,
+    implicite,
+  })
 
   return (
     <div ref={containerRef} style={{ position: 'relative', flex: 1, minWidth: 0 }}>
