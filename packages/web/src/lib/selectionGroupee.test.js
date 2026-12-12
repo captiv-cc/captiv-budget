@@ -131,14 +131,14 @@ describe('phraseResultat', () => {
   it('dit que rien n’a été fait plutôt que d’annoncer zéro', () => {
     expect(
       phraseResultat('', [{ raison: 'additifs', nombre: 3 }], 'valider'),
-    ).toBe('Rien à valider : 3 additifs écartés.')
+    ).toBe('Rien à valider (3 additifs).')
   })
 
   it('accorde au singulier', () => {
     // Vu a l'ecran : « Rien a valider : 1 additifs ecartes. »
     expect(
       phraseResultat('', [{ raison: 'additif', nombre: 1 }], 'valider'),
-    ).toBe('Rien à valider : 1 additif écarté.')
+    ).toBe('Rien à valider (1 additif).')
     expect(
       phraseResultat('1 ligne validée', [{ raison: 'additif', nombre: 1 }], 'valider'),
     ).toBe('1 ligne validée, 1 écartée (1 additif).')

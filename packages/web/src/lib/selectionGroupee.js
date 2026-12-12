@@ -167,7 +167,11 @@ export function phraseResultat(faits, ignorees, infinitif) {
   const detail = ecartees.map((i) => `${i.nombre} ${i.raison}`).join(', ')
   const total = ecartees.reduce((t, i) => t + i.nombre, 0)
 
-  if (!faits) return `Rien à ${infinitif} : ${detail} écarté${total > 1 ? 's' : ''}.`
+  // Le détail entre parenthèses, sans participe : « 1 déjà payée écarté »
+  // était faux, et un participe ne peut pas s'accorder à la fois avec
+  // « déjà payée » et avec « additifs ». La forme est aussi celle de la
+  // branche du dessous, qui parenthésait déjà.
+  if (!faits) return `Rien à ${infinitif} (${detail}).`
   if (total === 0) return `${faits}.`
   return `${faits}, ${total} écartée${total > 1 ? 's' : ''} (${detail}).`
 }

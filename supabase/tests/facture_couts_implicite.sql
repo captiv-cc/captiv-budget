@@ -48,8 +48,18 @@ BEGIN
      AND br.facture_id IS NULL
      AND coalesce(dl.regime, br.regime) IS DISTINCT FROM 'Interne';
 
+  -- Le cas s'EXERCE, il ne se cherche pas. Le seed garnit le lot principal,
+  -- qui porte trois factures ; le lot à facture unique, lui, peut très bien
+  -- n'avoir aucun coût, et le test passait alors sans rien vérifier avant
+  -- d'échouer sur un reset propre. On pose donc la ligne manquante dans la
+  -- transaction, que le ROLLBACK final efface.
   IF attendu = 0 THEN
-    RAISE EXCEPTION 'le lot a facture unique n a aucun cout non rattache : le cas est vide';
+    INSERT INTO public.budget_reel (project_id, lot_id, description, montant_ht, regime, is_additif)
+    VALUES (
+      (SELECT f.project_id FROM public.factures f WHERE f.id = facture_unique),
+      lot_unique, 'cout de test, implicite', 1234.00, 'Prestataire', true
+    );
+    attendu := 1234.00;
   END IF;
 
   SELECT coalesce(v.couts_externes, 0) INTO obtenu
