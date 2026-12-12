@@ -121,18 +121,46 @@ export function cibleFacturer(lignes, reelByLine) {
 /**
  * Les lignes sur lesquelles poser un tiers.
  *
- * `selectTiers` sait écrire un fournisseur sur une ligne sans saisie, mais pas
- * un contact : il sort sans rien faire. Cette asymétrie se dit, plutôt que de
- * se taire.
+ * Deux règles, et toutes deux se disent plutôt que de se taire.
+ *
+ * Les additifs sont écartés : `selectTiers` passe par `devis_lines`, où un
+ * additif n'existe pas, donc l'UPDATE ne touche aucune ligne et ne lève rien.
+ * Comptés comme posés, ils faisaient annoncer cinq tiers pour quatre
+ * écritures. Un additif porte d'ailleurs son tiers dans sa propre colonne
+ * texte, qu'aucun de ces chemins n'écrit.
+ *
+ * Et `selectTiers` sait écrire un fournisseur sur une ligne sans saisie, mais
+ * pas un contact : il sort sans rien faire.
  */
 export function cibleTiers(lignes, reelByLine, choix) {
   const liste = lignes || []
-  if (choix?.type !== 'contact') return { cibles: liste, ignorees: [] }
-  const cibles = liste.filter((l) => estSaisie(l, reelByLine))
+  const additifs = liste.filter((l) => l?.isAdditif)
+  const devis = liste.filter((l) => !l?.isAdditif)
+  const cibles = choix?.type === 'contact' ? devis.filter((l) => estSaisie(l, reelByLine)) : devis
   return {
     cibles,
-    ignorees: compter([['sans saisie', 'sans saisie', liste.length - cibles.length]]),
+    ignorees: compter([
+      ['sans saisie', 'sans saisie', devis.length - cibles.length],
+      ['additif', 'additifs', additifs.length],
+    ]),
   }
+}
+
+/**
+ * Ce que la case d'en-tête d'un bloc doit cocher.
+ *
+ * Jamais une ligne que l'utilisateur ne voit pas, et il y a deux façons de
+ * ne pas la voir : le bloc est replié, ou la ligne est une saisie à zéro euro
+ * repliée dans « lignes sans coût ». La case reste cliquable sur un bloc
+ * replié (seule la table est masquée), donc la règle vit ici et non dans le
+ * rendu.
+ */
+export function lignesCochablesDuBloc(lignesAffichees, additifs, replie) {
+  if (replie) return []
+  return [
+    ...(lignesAffichees || []),
+    ...(additifs || []).map((a) => ({ ...a, isAdditif: true })),
+  ]
 }
 
 /**

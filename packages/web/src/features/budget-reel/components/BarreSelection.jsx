@@ -55,6 +55,10 @@ export default function BarreSelection({
   const lots = lotsDeLaSelection(aRattacher, reelByLine)
   const plusieursLots = lots.length > 1
   const rienARattacher = aRattacher.length === 0
+  // RattacherGroupe se rend null quand il n'a aucune facture a proposer. Dans
+  // une cellule c'est juste, la colonne reste ; dans une barre il ne restait
+  // rien entre « Tiers » et « Valider », sans un mot.
+  const sansFacture = facturesDuLot.length === 0
   // Un contact ne s'écrit que sur une ligne déjà saisie. On propose le choix
   // dès qu'une seule l'est : cibleTiers écarte les autres et le dit.
   const peutChoisirPersonne = lignes.some((l) =>
@@ -90,19 +94,23 @@ export default function BarreSelection({
           onSelect={onTiers}
         />
 
-        {plusieursLots || rienARattacher ? (
+        {plusieursLots || rienARattacher || sansFacture ? (
           <span
             className="px-2"
             style={{ color: 'var(--txt-3)', fontSize: 10, maxWidth: 170 }}
             title={
               plusieursLots
                 ? "Les factures proposées sont celles du lot : deux lots n'en ont aucune en commun."
-                : 'Une ligne sans montant saisi ne se rattache à aucune facture.'
+                : rienARattacher
+                  ? 'Une ligne sans montant saisi ne se rattache à aucune facture.'
+                  : "Ce lot n'a aucune facture à laquelle rattacher un coût."
             }
           >
             {plusieursLots
               ? `Facture : sélection sur ${lots.length} lots`
-              : 'Facture : aucune ligne saisie'}
+              : rienARattacher
+                ? 'Facture : aucune ligne saisie'
+                : 'Facture : aucune sur ce lot'}
           </span>
         ) : (
           <RattacherGroupe

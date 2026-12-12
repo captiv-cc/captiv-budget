@@ -5,6 +5,7 @@ import {
   ciblePayer,
   cibleFacturer,
   cibleTiers,
+  lignesCochablesDuBloc,
   lotsDeLaSelection,
   totalAValider,
   phraseResultat,
@@ -90,6 +91,43 @@ describe('cibleTiers', () => {
     const r = cibleTiers([L('a'), L('b')], {}, { type: 'fournisseur' })
     expect(r.cibles).toHaveLength(2)
     expect(r.ignorees).toEqual([])
+  })
+
+  it('ecarte les additifs : selectTiers ne sait pas les ecrire', () => {
+    // selectTiers passe par devis_lines, ou l'additif n'existe pas : l'UPDATE
+    // ne touche aucune ligne, sans erreur. Compte comme pose, il faisait dire
+    // « 5 tiers poses » pour quatre ecritures.
+    const r = cibleTiers([L('a'), A('x')], { a: { montant_ht: 10 } }, { type: 'fournisseur' })
+    expect(r.cibles.map((l) => l.id)).toEqual(['a'])
+    expect(r.ignorees).toEqual([{ raison: 'additif', nombre: 1 }])
+  })
+
+  it('ecarte les additifs aussi pour un contact', () => {
+    const r = cibleTiers([A('x', { montant_ht: 10 })], {}, { type: 'contact' })
+    expect(r.cibles).toEqual([])
+    expect(r.ignorees).toEqual([{ raison: 'additif', nombre: 1 }])
+  })
+})
+
+describe('lignesCochablesDuBloc', () => {
+  it('ne rend rien quand le bloc est replie', () => {
+    // La case d'en-tete reste cliquable sur un bloc replie : sans cette
+    // regle, un clic cochait 29 lignes dont aucune n'etait a l'ecran.
+    expect(lignesCochablesDuBloc([L('a')], [A('x')], true)).toEqual([])
+  })
+
+  it('ne rend que les lignes affichees, pas celles repliees a zero euro', () => {
+    const visibles = [L('a'), L('b')]
+    expect(lignesCochablesDuBloc(visibles, [A('x')], false).map((l) => l.id)).toEqual([
+      'a',
+      'b',
+      'x',
+    ])
+  })
+
+  it('marque les additifs', () => {
+    const r = lignesCochablesDuBloc([], [A('x')], false)
+    expect(r[0].isAdditif).toBe(true)
   })
 })
 

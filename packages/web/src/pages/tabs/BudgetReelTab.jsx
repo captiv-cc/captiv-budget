@@ -22,6 +22,7 @@ import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
 import {
   cleLigne,
+  lignesCochablesDuBloc,
   lotsDeLaSelection,
   cibleTiers,
   cibleFacturer,
@@ -1281,7 +1282,18 @@ export default function BudgetReelTab() {
       const nom = choix?.nom || choix?.label || 'ce tiers'
       if (!window.confirm(`Poser ${nom} sur ${cibles.length} lignes ?`)) return
     }
-    for (const ligne of cibles) await selectTiers(ligne.id, choix)
+    // Le fournisseur se resout UNE fois. Un choix « creer » n'a pas d'id :
+    // resolu dans la boucle, il tentait un INSERT par ligne, et l'unicite du
+    // nom par organisation renvoyait un 23505 a chaque tour. Cinq lignes
+    // donnaient une ecriture, quatre toasts d'erreur, et un succes annoncant
+    // cinq.
+    let aPoser = choix
+    if (choix?.type === 'fournisseur') {
+      const fId = await resoudreFournisseur(choix)
+      if (!fId) return
+      aPoser = { ...choix, id: fId }
+    }
+    for (const ligne of cibles) await selectTiers(ligne.id, aPoser)
     notify.success(
       phraseResultat(
         `${cibles.length} tiers pos${cibles.length > 1 ? 'és' : 'é'}`,
@@ -1607,7 +1619,10 @@ export default function BudgetReelTab() {
       </div>
 
       {/* ── Body : padding cohérent avec MaterielTab/LivrablesTab ─────────── */}
-      <div className="p-4 sm:p-6 space-y-5 flex-1">
+      <div className="p-4 sm:p-6 space-y-5 flex-1"
+      // La barre est en fixed : sans cette marge elle recouvre la derniere
+      // ligne et le bouton d'ajout d'additif des qu'on est defile en bas.
+      style={lignesSelectionnees.length > 0 ? { paddingBottom: 72 } : undefined}>
         {/* ── Notice lecture seule (BUDGET-PERM) ─────────────────────────── */}
         {!canEdit && (
           <div
@@ -1717,6 +1732,7 @@ export default function BudgetReelTab() {
             canEdit={canEdit}
             estSelectionnee={estSelectionnee}
             basculerLigne={basculerLigne}
+            viderSelection={viderSelection}
           />
         )}
 
@@ -1844,11 +1860,10 @@ function LotBlocsSection({
         const isTermine = Boolean(blocTermine[cat.id])
         const isBlocCollapsed = Boolean(blocCollapsed[cat.id])
         // Ce que la case d'en-tete coche : les lignes a l'ecran, pas toutes
-        // celles du bloc.
-        const lignesDuBloc = [
-          ...catLines,
-          ...catAdditifs.map((a) => ({ ...a, isAdditif: true })),
-        ]
+        // celles du bloc. Donc rien si le bloc est replie, et les lignes
+        // AFFICHEES, qui excluent les saisies a zero euro repliees dans
+        // « lignes sans cout ».
+        const lignesDuBloc = lignesCochablesDuBloc(lignesAffichees, catAdditifs, isBlocCollapsed)
 
         let venteBloc = 0
         let prevuBloc = 0
@@ -1920,10 +1935,12 @@ function LotBlocsSection({
               {/* Du texte, pas des capitales colorées. Et le nombre de lignes
                   toujours affiché, pas seulement quand le bloc est replié :
                   c'est là qu'on le cherche. */}
-              {/* La case du bloc : elle ne coche que ce qui est VISIBLE, donc
-                  catLines et catAdditifs apres filtrage, jamais allCatLines.
-                  A moitie remplie quand une partie seulement est cochee. */}
-              {canEdit && (
+              {/* La case du bloc : elle ne coche que ce qui est VISIBLE.
+                  Elle disparait donc avec le repli, parce que l'en-tete, lui,
+                  reste rendu : sans ca, un clic cochait vingt-neuf lignes dont
+                  aucune n'etait a l'ecran. A moitie remplie quand une partie
+                  seulement est cochee. */}
+              {canEdit && !isBlocCollapsed && (
                 <input
                   type="checkbox"
                   className="cursor-pointer"
@@ -2104,9 +2121,15 @@ function LotBlocsSection({
                         <td colSpan={canEdit ? 7 : 6} className="px-4 py-1.5">
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              // Replier « lignes sans cout » cache des
+                              // lignes, donc ca vide la selection comme
+                              // n'importe quel autre repli. Cet etat est
+                              // local a la section, le useEffect de vidage
+                              // ne peut pas le voir.
+                              handlers.viderSelection()
                               setSansCoutDeplie((p) => ({ ...p, [cat.id]: !sansCoutOuvert }))
-                            }
+                            }}
                             className="flex items-center gap-1.5 text-[11px] transition-colors"
                             style={{ color: 'var(--txt-3)' }}
                           >
@@ -2357,6 +2380,7 @@ function OrphanAdditifsSection({
   canEdit,
   estSelectionnee,
   basculerLigne,
+  viderSelection,
 }) {
   const [collapsed, setCollapsed] = useState(false)
   if (totalOrphans === 0) return null
@@ -2374,7 +2398,11 @@ function OrphanAdditifsSection({
     >
       <div
         className="flex items-center gap-3 px-4 py-2.5"
-        onClick={() => setCollapsed((c) => !c)}
+        onClick={() => {
+          // Meme raison que pour « lignes sans cout » : cet etat est local.
+          viderSelection?.()
+          setCollapsed((c) => !c)
+        }}
         style={{
           background: 'var(--bg-elev)',
           borderBottom: collapsed ? 'none' : '1px solid var(--brd-sub)',
