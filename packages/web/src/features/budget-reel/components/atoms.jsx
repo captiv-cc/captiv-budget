@@ -128,6 +128,27 @@ export const COLONNES_BLOC = [
 ]
 
 /** Posé sur chaque `<table>` d'un bloc, pour que `fixed` ait de quoi répartir. */
+/**
+ * Les colonnes d'un bloc, avec ou sans celle des cases a cocher.
+ *
+ * Conditionnelle, et pas toujours presente : sur un budget verrouille il n'y
+ * a rien a cocher, et une colonne vide de 32 px prendrait de la place a un
+ * tableau qui en manque deja. Le libelle est vide parce que la case qui coche
+ * tout le bloc vit dans l'en-tete du bloc, pas dans celui du tableau.
+ */
+export function colonnesBloc(avecSelection) {
+  if (!avecSelection) return COLONNES_BLOC
+  return [{ cle: 'selection', label: '', align: 'center', width: 32 }, ...COLONNES_BLOC]
+}
+
+/** Le style du tableau, dont la largeur minimale suit la colonne de cases. */
+export function styleTableBloc(avecSelection) {
+  return {
+    ...STYLE_TABLE_BLOC,
+    minWidth: STYLE_TABLE_BLOC.minWidth + (avecSelection ? 32 : 0),
+  }
+}
+
 export const STYLE_TABLE_BLOC = {
   fontSize: 12,
   tableLayout: 'fixed',
@@ -233,5 +254,34 @@ export function RegimeBadge({ regime }) {
     >
       {regime}
     </span>
+  )
+}
+
+
+/**
+ * La case a cocher d'une ligne, dans sa cellule.
+ *
+ * Rendue seulement quand la selection est possible, c'est a dire quand le
+ * budget est modifiable. La cellule fait 44 px de haut sur telephone, comme
+ * tout controle tactile du Desk.
+ */
+export function CelluleSelection({ active, cochee, onBasculer }) {
+  if (!active) return null
+  // Le <label> remplit la cellule : la zone cliquable est toute la hauteur de
+  // la ligne, pas les 14 px de la case. L'ecran n'atteint pas les 44 px du
+  // Desk tactile, mais aucune de ses lignes ne les atteint : les y porter ici
+  // seulement rendrait cette colonne plus haute que les six autres.
+  return (
+    <td className="p-0 text-center" style={{ width: 32 }}>
+      <label className="flex h-full w-full items-center justify-center py-2 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={Boolean(cochee)}
+          onChange={onBasculer}
+          style={{ width: 14, height: 14 }}
+          aria-label="Sélectionner la ligne"
+        />
+      </label>
+    </td>
   )
 }

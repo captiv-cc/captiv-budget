@@ -20,6 +20,7 @@ import {
 } from '../../lib/budgetReelTotaux'
 import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
+import { cleLigne } from '../../lib/selectionGroupee'
 import { notify } from '../../lib/notify'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
 import {
@@ -37,7 +38,7 @@ import { calcLine, calcSynthese, CATS_HUMAINS, TAUX_DEFAUT, fmtEur } from '../..
 import { getBlocInfo } from '../../lib/blocs'
 import { Activity, Check, ChevronDown, ChevronRight, Plus, Package } from 'lucide-react'
 import { isIntermittentLike, refCout } from '../../features/budget-reel/utils'
-import { Th, COLONNES_BLOC, STYLE_TABLE_BLOC } from '../../features/budget-reel/components/atoms'
+import { Th, colonnesBloc, styleTableBloc } from '../../features/budget-reel/components/atoms'
 import KpiBar from '../../features/budget-reel/components/KpiBar'
 import LotScopeSelector from '../../components/LotScopeSelector'
 import VueSelector from '../../features/budget-reel/components/VueSelector'
@@ -200,6 +201,22 @@ export default function BudgetReelTab() {
   }, [kpiScope, lotsWithRef])
 
   // ── Filtres rapides (globaux à tous les lots) ─────────────────────────────
+  // La selection groupee. Un Set de CLES, jamais d'objets : une ligne
+  // rechargee depuis Supabase est un nouvel objet, et un Set d'objets perdrait
+  // la selection a chaque rafraichissement.
+  const [selection, setSelection] = useState(() => new Set())
+  const estSelectionnee = useCallback((ligne) => selection.has(cleLigne(ligne)), [selection])
+  const viderSelection = useCallback(() => setSelection(new Set()), [])
+  const basculerLigne = useCallback((ligne) => {
+    const cle = cleLigne(ligne)
+    setSelection((p) => {
+      const n = new Set(p)
+      if (n.has(cle)) n.delete(cle)
+      else n.add(cle)
+      return n
+    })
+  }, [])
+
   const [filters, setFilters] = useState({
     estimees: false,
     nonPayees: false,
@@ -1333,6 +1350,9 @@ export default function BudgetReelTab() {
     toggleBlocCollapsed,
     setFactureLigne,
     rattacherLeGroupe,
+    estSelectionnee,
+    basculerLigne,
+    viderSelection,
   }
 
   // Sous-titre dynamique du header : compteurs lots + total réel.
@@ -1482,6 +1502,8 @@ export default function BudgetReelTab() {
             facturesSansLot={facturesDuLot(null)}
             toutesFactures={factures}
             canEdit={canEdit}
+            estSelectionnee={estSelectionnee}
+            basculerLigne={basculerLigne}
           />
         )}
 
@@ -1729,10 +1751,10 @@ function LotBlocsSection({
 
             {!isBlocCollapsed && (
               <div className="overflow-x-auto">
-                <table className="w-full" style={STYLE_TABLE_BLOC}>
+                <table className="w-full" style={styleTableBloc(canEdit)}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                      {COLONNES_BLOC.map((c) => (
+                      {colonnesBloc(canEdit).map((c) => (
                         <Th
                           key={c.cle}
                           left={c.align === 'left'}
@@ -1805,6 +1827,9 @@ function LotBlocsSection({
                                 ? (id) => handlers.setFactureLigne({ id: line.id }, id)
                                 : undefined
                             }
+                            selectionActive={canEdit}
+                            selectionnee={handlers.estSelectionnee(line)}
+                            onToggleSelection={() => handlers.basculerLigne(line)}
                           />
                         )
                       })
@@ -1812,7 +1837,7 @@ function LotBlocsSection({
 
                     {partageSansCout.repliees.length > 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-1.5">
+                        <td colSpan={canEdit ? 7 : 6} className="px-4 py-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -1832,7 +1857,7 @@ function LotBlocsSection({
 
                     {catAdditifs.length > 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 pt-3 pb-1">
+                        <td colSpan={canEdit ? 7 : 6} className="px-4 pt-3 pb-1">
                           <span
                             className="text-[10px] font-bold uppercase tracking-widest"
                             style={{ color: 'var(--txt-3)' }}
@@ -1858,13 +1883,18 @@ function LotBlocsSection({
                                 handlers.setFactureLigne({ id: a.id, isAdditif: true }, id)
                             : undefined
                         }
+                        selectionActive={canEdit}
+                        selectionnee={handlers.estSelectionnee({ ...a, isAdditif: true })}
+                        onToggleSelection={() =>
+                          handlers.basculerLigne({ ...a, isAdditif: true })
+                        }
                       />
                     ))}
 
                     {nbMasquees > 0 && (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={canEdit ? 7 : 6}
                           className="px-4 py-1.5 text-center text-[10px] italic"
                           style={{ color: 'var(--txt-3)', background: 'rgba(0,122,255,.04)' }}
                         >
@@ -1874,7 +1904,7 @@ function LotBlocsSection({
                       </tr>
                     )}
                     <tr>
-                      <td colSpan={6} className="px-4 py-2">
+                      <td colSpan={canEdit ? 7 : 6} className="px-4 py-2">
                         <button
                           onClick={() => handlers.addAdditif(cat.id)}
                           className="flex items-center gap-1.5 text-[10px] px-2.5 py-1.5 rounded-lg transition-all"
@@ -2061,6 +2091,8 @@ function OrphanAdditifsSection({
   facturesSansLot,
   toutesFactures,
   canEdit,
+  estSelectionnee,
+  basculerLigne,
 }) {
   const [collapsed, setCollapsed] = useState(false)
   if (totalOrphans === 0) return null
@@ -2110,10 +2142,10 @@ function OrphanAdditifsSection({
       </div>
       {!collapsed && (
         <div className="overflow-x-auto">
-          <table className="w-full" style={STYLE_TABLE_BLOC}>
+          <table className="w-full" style={styleTableBloc(canEdit)}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                {COLONNES_BLOC.map((c) => (
+                {colonnesBloc(canEdit).map((c) => (
                   <Th
                     key={c.cle}
                     left={c.align === 'left'}
@@ -2130,7 +2162,7 @@ function OrphanAdditifsSection({
               {Object.entries(byBloc).map(([blocName, arr]) => (
                 <Fragment key={blocName}>
                   <tr>
-                    <td colSpan={6} className="px-4 pt-3 pb-1">
+                    <td colSpan={canEdit ? 7 : 6} className="px-4 pt-3 pb-1">
                       <span
                         className="text-[10px] font-bold uppercase tracking-widest"
                         style={{ color: 'var(--txt-3)' }}
@@ -2153,6 +2185,9 @@ function OrphanAdditifsSection({
                           ? (id) => updateAdditif(a.id, { facture_id: id || null })
                           : undefined
                       }
+                      selectionActive={canEdit}
+                      selectionnee={estSelectionnee({ ...a, isAdditif: true })}
+                      onToggleSelection={() => basculerLigne({ ...a, isAdditif: true })}
                     />
                   ))}
                 </Fragment>
