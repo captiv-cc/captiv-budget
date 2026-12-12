@@ -20,7 +20,13 @@ import {
 } from '../../lib/budgetReelTotaux'
 import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
-import { cleLigne, lotsDeLaSelection } from '../../lib/selectionGroupee'
+import {
+  cleLigne,
+  lotsDeLaSelection,
+  cibleTiers,
+  cibleFacturer,
+  phraseResultat,
+} from '../../lib/selectionGroupee'
 import BarreSelection from '../../features/budget-reel/components/BarreSelection'
 import { notify } from '../../lib/notify'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
@@ -1252,6 +1258,73 @@ export default function BudgetReelTab() {
     )
   }
 
+  /**
+   * Le meme tiers sur toutes les lignes cochees.
+   *
+   * `cibleTiers` ecarte ce que `selectTiers` ne saurait pas traiter : un
+   * contact ne s'ecrit que sur une ligne deja saisie, ou la fonction sort
+   * sans rien faire. Sans ce partage, dix lignes cochees, trois ecrites, et
+   * l'ecran dirait « fait ».
+   */
+  async function tiersGroupe(choix) {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleTiers(lignesSelectionnees, reelByLine, choix)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'poser un tiers'))
+      viderSelection()
+      return
+    }
+    if (cibles.length > 3) {
+      const nom = choix?.nom || choix?.label || 'ce tiers'
+      if (!window.confirm(`Poser ${nom} sur ${cibles.length} lignes ?`)) return
+    }
+    for (const ligne of cibles) await selectTiers(ligne.id, choix)
+    notify.success(
+      phraseResultat(
+        `${cibles.length} tiers pos${cibles.length > 1 ? 'és' : 'é'}`,
+        ignorees,
+        'poser un tiers',
+      ),
+    )
+    viderSelection()
+  }
+
+  /**
+   * La meme facture sur toutes les lignes cochees.
+   *
+   * Ne delegue PAS a `rattacherLeGroupe`, qui refiltre par `lignesARattacher`
+   * et ecarterait les lignes deja rattachees : sur un projet qui avance, elles
+   * sont la majorite, et le bouton n'aurait rien a faire. Une selection dit
+   * « ces lignes-la », changement de facture compris. Le chemin d'ecriture,
+   * lui, reste le meme : `setFactureLigne`.
+   */
+  async function factureGroupe(factureId) {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleFacturer(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'rattacher'))
+      viderSelection()
+      return
+    }
+    if (cibles.length > 3) {
+      const cible = factureId ? factures.find((f) => f.id === factureId) : null
+      const ident = cible ? identiteFacture(cible) : null
+      const nom = ident
+        ? `${ident.titre}${ident.detail ? ` (${ident.detail})` : ''}`
+        : 'aucune facture'
+      if (!window.confirm(`Rattacher ${cibles.length} coûts à ${nom} ?`)) return
+    }
+    for (const ligne of cibles) await setFactureLigne(ligne, factureId)
+    notify.success(
+      phraseResultat(
+        `${cibles.length} coût${cibles.length > 1 ? 's' : ''} rattaché${cibles.length > 1 ? 's' : ''}`,
+        ignorees,
+        'rattacher',
+      ),
+    )
+    viderSelection()
+  }
+
   async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
 
@@ -1412,6 +1485,8 @@ export default function BudgetReelTab() {
     estSelectionnee,
     basculerLigne,
     lignesSelectionnees,
+    tiersGroupe,
+    factureGroupe,
     basculerBloc,
     viderSelection,
   }
@@ -1575,9 +1650,16 @@ export default function BudgetReelTab() {
             nombre={lignesSelectionnees.length}
             lignes={lignesSelectionnees}
             reelByLine={reelByLine}
-            facturesDuLot={facturesDuLot(lotsDeLaSelection(lignesSelectionnees, reelByLine)[0])}
+            facturesDuLot={facturesDuLot(
+              lotsDeLaSelection(
+                cibleFacturer(lignesSelectionnees, reelByLine).cibles,
+                reelByLine,
+              )[0],
+            )}
             fournisseurs={fournisseurs}
             membres={membres}
+            onTiers={tiersGroupe}
+            onFacture={factureGroupe}
             onVider={viderSelection}
           />
         )}

@@ -21,7 +21,6 @@
 // Rien ici n'écrit en base.
 // ════════════════════════════════════════════════════════════════════════════
 
-import { lignesARattacher } from './rattachementFacture'
 
 /**
  * La clé d'une ligne dans l'ensemble de sélection.
@@ -96,12 +95,18 @@ export function ciblePayer(lignes, reelByLine) {
 /**
  * Les lignes à rattacher à une facture.
  *
- * Délègue à `lignesARattacher`, qui porte déjà la règle depuis l'étape 5, et
- * compte les écartées par différence plutôt que de la réécrire.
+ * Seule la règle du montant : une ligne sans montant n'a rien à rattacher.
+ *
+ * `lignesARattacher`, elle, écarte en plus les lignes DÉJÀ rattachées, et
+ * c'est juste pour ce qu'elle sert : un bouton d'en-tête qui annonce
+ * « Rattacher les 6 » parle de ce qui traîne, pas de ce qui est fait. Une
+ * sélection dit le contraire : on a coché ces lignes-là, souvent justement
+ * pour changer leur facture. Les écarter ici rendrait le bouton muet sur un
+ * projet déjà rattaché, ce qui est le cas de tous ceux qui avancent.
  */
 export function cibleFacturer(lignes, reelByLine) {
   const liste = lignes || []
-  const cibles = lignesARattacher(liste, reelByLine, null)
+  const cibles = liste.filter((l) => estSaisie(l, reelByLine))
   return {
     cibles,
     ignorees: compter([['non saisies', liste.length - cibles.length]]),

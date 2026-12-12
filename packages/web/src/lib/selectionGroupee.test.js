@@ -62,6 +62,20 @@ describe('cibleFacturer', () => {
     expect(r.cibles.map((l) => l.id)).toEqual(['a'])
     expect(r.ignorees).toEqual([{ raison: 'non saisies', nombre: 1 }])
   })
+
+  it('garde les lignes deja rattachees : on a coche pour changer', () => {
+    // lignesARattacher les ecarte, parce qu'elle sert un bouton « rattacher ce
+    // qui traine ». Une selection explicite dit le contraire : ces lignes-la.
+    const reel = { a: { montant_ht: 100, facture_id: 'F1' } }
+    const r = cibleFacturer([L('a')], reel)
+    expect(r.cibles.map((l) => l.id)).toEqual(['a'])
+    expect(r.ignorees).toEqual([])
+  })
+
+  it('garde un additif deja rattache', () => {
+    const r = cibleFacturer([A('x', { montant_ht: 50, facture_id: 'F1' })], {})
+    expect(r.cibles).toHaveLength(1)
+  })
 })
 
 describe('cibleTiers', () => {

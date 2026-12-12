@@ -13,7 +13,7 @@
 import { useEffect } from 'react'
 import TiersSelect from './TiersSelect'
 import { RattacherGroupe } from './FactureSelect'
-import { lotsDeLaSelection } from '../../../lib/selectionGroupee'
+import { lotsDeLaSelection, cibleFacturer } from '../../../lib/selectionGroupee'
 
 const BOUTON =
   'text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40'
@@ -46,8 +46,15 @@ export default function BarreSelection({
 
   if (!nombre) return null
 
-  const lots = lotsDeLaSelection(lignes, reelByLine)
+  // Les lots se comptent sur ce qui sera REELLEMENT rattache, pas sur toute la
+  // selection. Une ligne estimee n'a pas encore de saisie, donc pas de lot
+  // connu : comptee ici, elle faisait passer pour « deux lots » une selection
+  // qui n'en touchait qu'un, et desactivait le bouton sans raison. Et elle
+  // est de toute facon ecartee du rattachement.
+  const aRattacher = cibleFacturer(lignes, reelByLine).cibles
+  const lots = lotsDeLaSelection(aRattacher, reelByLine)
   const plusieursLots = lots.length > 1
+  const rienARattacher = aRattacher.length === 0
   // Un contact ne s'écrit que sur une ligne déjà saisie. On propose le choix
   // dès qu'une seule l'est : cibleTiers écarte les autres et le dit.
   const peutChoisirPersonne = lignes.some((l) =>
@@ -83,17 +90,23 @@ export default function BarreSelection({
           onSelect={onTiers}
         />
 
-        {plusieursLots ? (
+        {plusieursLots || rienARattacher ? (
           <span
             className="px-2"
-            style={{ color: 'var(--txt-3)', fontSize: 10, maxWidth: 150 }}
-            title="Les factures proposées sont celles du lot : deux lots n'en ont aucune en commun."
+            style={{ color: 'var(--txt-3)', fontSize: 10, maxWidth: 170 }}
+            title={
+              plusieursLots
+                ? "Les factures proposées sont celles du lot : deux lots n'en ont aucune en commun."
+                : 'Une ligne sans montant saisi ne se rattache à aucune facture.'
+            }
           >
-            Facture : sélection sur {lots.length} lots
+            {plusieursLots
+              ? `Facture : sélection sur ${lots.length} lots`
+              : 'Facture : aucune ligne saisie'}
           </span>
         ) : (
           <RattacherGroupe
-            nombre={nombre}
+            nombre={aRattacher.length}
             factures={facturesDuLot}
             libelle="Facture"
             onRattacher={onFacture}
