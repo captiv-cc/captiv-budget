@@ -1019,6 +1019,26 @@ export default function BudgetReelTab() {
    * Et elle demande confirmation au-dela de TROIS lignes : repartir un total
    * reecrit des montants d'argent, sans annulation possible.
    */
+  /**
+   * Le cout reel d'UNE ligne, pose depuis la vue par tiers.
+   *
+   * Le total d'un tiers s'y modifiait deja, mais il se repartit au prorata sur
+   * toutes ses lignes. Quand une seule a bouge (une location negociee parce
+   * qu'on paie autre chose au meme prestataire), le prorata repartait l'ecart
+   * sur des lignes qui n'avaient pas change. Ici on ecrit la ligne visee, et
+   * rien d'autre.
+   *
+   * Aucune replication n'est necessaire : les deux vues lisent le meme etat
+   * `reel`, donc la vue par poste se met a jour en meme temps.
+   */
+  async function setMontantLigne(ligne, montant) {
+    if (!canEdit) return
+    if (!Number.isFinite(montant) || montant < 0) return
+    const champs = { montant_ht: montant }
+    if (ligne?.isAdditif) await updateAdditif(ligne.id, champs)
+    else await saveLineReel(ligne.id, champs)
+  }
+
   async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
 
@@ -1330,6 +1350,7 @@ export default function BudgetReelTab() {
             contexteTiers={contexteTiers}
             canEdit={canEdit}
             onSetGroupe={setGroupe}
+            onSetLigne={setMontantLigne}
           />
         )}
       </div>
