@@ -59,7 +59,7 @@ export default function FiltersBar({
             <span
               className="tabular-nums rounded-full px-1.5"
               style={{
-                fontSize: 9,
+                fontSize: 10,
                 background: active ? 'rgba(255,255,255,.25)' : 'var(--bg-elev)',
                 color: active ? 'white' : 'var(--txt-3)',
                 minWidth: 16,
