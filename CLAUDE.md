@@ -293,6 +293,28 @@ nombreux pour se lire comme du désordre. Les six tailles hors échelle ont
 écrans non repris. Elles se replieront quand on y touchera : ce ne sont pas
 des pas supplémentaires.
 
+## Une seule case à cocher
+
+**Au repos, un contour de `--brd` sur fond transparent. Jamais une case
+native :** le navigateur la rend en carré blanc plein sur fond sombre, et
+vingt-neuf d'entre elles passent avant les montants qu'elles accompagnent.
+Cochée, fond `--blue-solid` bordé de `--blue`, coche blanche ; à moitié, un
+trait. Le fond n'est pas `--blue` : une coche blanche dessus tombe sous
+2,5:1.
+
+Le dessin est dans `.case-selection` (`src/index.css`). Sur un
+`<input type="checkbox">`, une classe suffit, et le label cliquable, le
+clavier et les formulaires continuent de marcher.
+
+Deux composants font le même dessin en `<button role="checkbox">`, écrits
+avant, sur les mêmes couleurs (la taille, elle, se règle par contexte) : `features/livrables/components/Checkbox.jsx`,
+qui a en plus un mode `subtle` (opacité 0.4 au repos), et
+`features/materiel/components/SelectCheckbox.jsx`. Les reprendre n'apporterait
+rien ; en écrire un troisième, si.
+
+Il reste **46 cases natives dans 31 fichiers**, à reprendre écran par écran
+quand on y touche, comme les vides et les tailles de texte.
+
 ## Les vides ne pèsent pas plus que ce qu'ils disent
 
 `components/ui/EtatVide.jsx` : une phrase, alignée à gauche. Le motif

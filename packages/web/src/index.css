@@ -1070,9 +1070,12 @@ html[data-check-theme='light'] ::-webkit-scrollbar-thumb:hover {
   border-color: var(--txt-3);
 }
 
+/* Le fond prend --blue-solid et non --blue : une coche blanche sur #4d9fff
+   tombe sous 2,5:1, alors qu'elle passe 4,5:1 sur #1870e0. C'est le choix
+   qu'avaient deja fait Checkbox et SelectCheckbox. */
 .case-selection:checked,
 .case-selection:indeterminate {
-  background: var(--blue);
+  background: var(--blue-solid);
   border-color: var(--blue);
 }
 
