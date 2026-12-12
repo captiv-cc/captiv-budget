@@ -14,15 +14,13 @@ dans le Desk.
 budget réel suit le devis figé, et le numéro s'imprime sur le PDF et les pages
 clientes. Les migrations `20261212090000_devis_lots_numero.sql` et
 `20261212091000_devis_lots_figeage.sql` sont passées en production, et la
-fonction Edge `devis-public` est déployée. La PR est ouverte, pas encore
-fusionnée.
+fonction Edge `devis-public` est déployée.
 
 **Étape 2.** Une facture porte ses lignes, dérivées du devis figé pour une
 globale, une seule ligne pour un acompte ou un solde. Le bloc « À recopier
 dans Qonto » sort l'en-tête (objet, délai, échéance) et chaque champ de chaque
 ligne au format Qonto. La migration `20261212100000_facture_lignes.sql` est
-passée en production. La PR est ouverte, basée sur celle de l'étape 1, donc à
-fusionner après elle.
+passée en production.
 
 **Étape 3.** Une facture peut exister sans projet : elle porte son `org_id` et
 son `client_id`, et seuls les administrateurs la voient. C'était la décision de
@@ -169,11 +167,21 @@ projet en écriture, avec un message quand la base refuse. La corbeille arrive
 sur la page Comptabilité, réservée aux admins, et sa confirmation nomme le
 numéro Qonto et dit que supprimer ne retire que le suivi. Migrations
 `20261212200000_factures_bon_commande.sql` et
-`20261212200100_projects_bon_commande_projet_info.sql`, **non poussées en
-production**.
+`20261212200100_projects_bon_commande_projet_info.sql`, **poussées en
+production le 12/12/2026**. Tout le chantier a atteint `main` le même jour
+par la PR #6, après que les PR #3, #4 et #5 eurent fusionné dans leur
+branche de base au lieu de `main` : GitHub ne repointe la base d'une PR
+que lorsque la branche de base est supprimée.
 
 Ce qui attend le chantier Qonto : l'émission reste manuelle, le bloc « à
 recopier » étant le seul pont. Rien ne part du Desk vers Qonto.
+
+**Le bon de commande ne figure pas sur la facture**, trouvé par Hugo en
+production le 12/12/2026 sur CHECK IN x CDISCOUNT. Il se saisit dans la
+modale et remonte au projet, mais `objetFacture()` ne connaît que le
+projet (`PROJET <ref> : <titre>`) et l'en-tête du bloc « à recopier » ne
+porte que trois champs : objet, délai, échéance. Le numéro reste donc dans
+le Desk. Un client qui exige sa référence sur la facture la renvoie.
 
 Les deux risques connus :
 
