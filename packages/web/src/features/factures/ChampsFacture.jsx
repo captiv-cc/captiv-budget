@@ -43,6 +43,9 @@ export default function ChampsFacture({
   blocMontant = null,
   blocQonto = null,
   children = null,
+  // Pose a la fois le numero et l'objet, qui le reprend. Sans elle, le
+  // champ se contente de se remplir lui-meme.
+  onBonCommande = null,
 }) {
   const set = (champ) => (e) => onChange?.(champ, e.target.value)
 
@@ -66,7 +69,7 @@ export default function ChampsFacture({
           <input
             type="text"
             value={form.bon_commande ?? ''}
-            onChange={set('bon_commande')}
+            onChange={onBonCommande || set('bon_commande')}
             placeholder="Référence du client"
             className="mt-1 w-full rounded-lg px-3 text-sm outline-none"
             style={CHAMP}

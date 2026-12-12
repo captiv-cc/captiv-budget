@@ -61,10 +61,30 @@ export function pctDepart(type, acomptePct) {
  * Sans reference, on tombe sur « PROJET : {titre} » plutot que d'imprimer un
  * trou : c'est le genre de chaine qui part chez le client.
  */
-export function objetFacture(project) {
+export function objetFacture(project, bonCommande) {
   if (!project) return ''
   const ref = project.ref_projet ? `${project.ref_projet} ` : ''
-  return `PROJET ${ref}: ${project.title || ''}`
+  // Le bon de commande est la reference du CLIENT, celle que sa comptabilite
+  // reclame sur la facture. `ref_projet` est la notre, et la plupart des
+  // projets n'en ont pas. Les deux coexistent : ce ne sont pas les memes.
+  const bc = String(bonCommande ?? '').trim()
+  const suffixe = bc ? ` (BC ${bc})` : ''
+  return `PROJET ${ref}: ${project.title || ''}${suffixe}`
+}
+
+/**
+ * L'objet a poser quand le bon de commande change.
+ *
+ * Il ne se recalcule que s'il vaut exactement ce que `objetFacture` aurait
+ * produit avec l'ancien bon de commande. Autrement dit : tant que personne
+ * ne l'a retouche. Un objet ecrit a la main n'est jamais ecrase, sinon
+ * saisir un numero effacerait la phrase que l'utilisateur venait de taper.
+ */
+export function objetSuitBonCommande(objetActuel, project, ancienBC, nouveauBC) {
+  if (!project) return objetActuel
+  const attendu = objetFacture(project, ancienBC)
+  if ((objetActuel || '') !== attendu) return objetActuel
+  return objetFacture(project, nouveauBC)
 }
 
 /**

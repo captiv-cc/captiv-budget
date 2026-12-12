@@ -311,12 +311,25 @@ que lorsque la branche de base est supprimée.
 Ce qui attend le chantier Qonto : l'émission reste manuelle, le bloc « à
 recopier » étant le seul pont. Rien ne part du Desk vers Qonto.
 
-**Le bon de commande ne figure pas sur la facture**, trouvé par Hugo en
-production le 12/12/2026 sur CHECK IN x CDISCOUNT. Il se saisit dans la
-modale et remonte au projet, mais `objetFacture()` ne connaît que le
-projet (`PROJET <ref> : <titre>`) et l'en-tête du bloc « à recopier » ne
-porte que trois champs : objet, délai, échéance. Le numéro reste donc dans
-le Desk. Un client qui exige sa référence sur la facture la renvoie.
+**Le bon de commande figure sur la facture depuis le 12/12/2026**, après
+que Hugo l'a cherché en production sur CHECK IN x CDISCOUNT. Il se saisit
+dans la modale, remonte au projet, et désormais : l'objet le reprend
+(`PROJET <ref> : <titre> (BC <numéro>)`) et le bloc « à recopier » en fait
+une ligne copiable à part, entre l'objet et le délai. Avant, il ne
+quittait pas le Desk, et un client qui exige sa référence renvoyait la
+facture.
+
+`objetSuitBonCommande()` ne recalcule l'objet que s'il vaut exactement ce
+que `objetFacture()` aurait produit avec l'ancien numéro. Un objet écrit à
+la main n'est jamais écrasé : sans cette garde, saisir une référence
+effacerait la phrase que l'utilisateur venait de taper.
+
+**`projects.ref_projet` n'est PAS le bon de commande**, confusion possible
+et déjà faite. La « Référence projet » est la nôtre, format « 2026-001 »,
+et s'imprime déjà sur les PDF matériel, livrables, logistique, déroulé et
+techlist, où elle sert même de titre. Le bon de commande est celui du
+client. La plupart des projets de production n'ont pas de `ref_projet`,
+d'où les objets qui commencent par « PROJET : ».
 
 Les deux risques connus :
 
