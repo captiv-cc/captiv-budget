@@ -473,6 +473,26 @@ Attendu : tout vert, 0 erreur de lint, build OK.
 
 ---
 
+## La suite, demandée par Hugo le 12/12/2026
+
+**Cocher des lignes dans la vue par poste, puis leur appliquer d'un coup un
+statut, une facture ou un tiers.** Hors périmètre de cette livraison, mais
+elle doit l'accueillir sans réécriture.
+
+Ce qui existe déjà : `applyTiersToBloc` pose un tiers sur les lignes vides
+d'un bloc, `setGroupe` écrit des champs sur les lignes d'un tiers.
+
+Ce qui manque : la sélection elle-même, et une barre d'actions qui paraît
+quand des lignes sont cochées.
+
+**Donc, dans la tâche 4 :** `rattacherLeGroupe(lignes, factureId)` prend une
+**liste de lignes quelconque**, jamais un identifiant de bloc ou de lot. Les
+boutons de bloc et de lot ne sont que deux façons de constituer cette liste ;
+une sélection manuelle en sera une troisième, sans toucher au chemin
+d'écriture.
+
+---
+
 ## Pour finir
 
 - [ ] Mettre à jour `docs/CHANTIER_ARGENT.md` section 0 : l'étape 5 est
