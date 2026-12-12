@@ -20,6 +20,18 @@ import {
 } from '../../lib/budgetReelTotaux'
 import { resolveTiers } from '../../lib/tiers'
 import { lireToutesLesPages } from '../../lib/pagination'
+import {
+  cleLigne,
+  lignesCochablesDuBloc,
+  lotsDeLaSelection,
+  cibleTiers,
+  cibleFacturer,
+  cibleValider,
+  ciblePayer,
+  totalAValider,
+  phraseResultat,
+} from '../../lib/selectionGroupee'
+import BarreSelection from '../../features/budget-reel/components/BarreSelection'
 import { notify } from '../../lib/notify'
 import { payloadTiers } from '../../features/budget-reel/payloadTiers'
 import {
@@ -37,7 +49,7 @@ import { calcLine, calcSynthese, CATS_HUMAINS, TAUX_DEFAUT, fmtEur } from '../..
 import { getBlocInfo } from '../../lib/blocs'
 import { Activity, Check, ChevronDown, ChevronRight, Plus, Package } from 'lucide-react'
 import { isIntermittentLike, refCout } from '../../features/budget-reel/utils'
-import { Th, COLONNES_BLOC, STYLE_TABLE_BLOC } from '../../features/budget-reel/components/atoms'
+import { Th, colonnesBloc, styleTableBloc } from '../../features/budget-reel/components/atoms'
 import KpiBar from '../../features/budget-reel/components/KpiBar'
 import LotScopeSelector from '../../components/LotScopeSelector'
 import VueSelector from '../../features/budget-reel/components/VueSelector'
@@ -200,6 +212,45 @@ export default function BudgetReelTab() {
   }, [kpiScope, lotsWithRef])
 
   // ── Filtres rapides (globaux à tous les lots) ─────────────────────────────
+  // La selection groupee. Un Set de CLES, jamais d'objets : une ligne
+  // rechargee depuis Supabase est un nouvel objet, et un Set d'objets perdrait
+  // la selection a chaque rafraichissement.
+  const [selection, setSelection] = useState(() => new Set())
+  const estSelectionnee = useCallback((ligne) => selection.has(cleLigne(ligne)), [selection])
+  const viderSelection = useCallback(() => setSelection(new Set()), [])
+  /**
+   * Coche ou decoche un bloc entier.
+   *
+   * Prend les lignes VISIBLES, jamais toutes celles du bloc : filtrer puis
+   * cocher l'en-tete doit donner ce qui est a l'ecran, sinon le filtre ne
+   * servirait a rien et on agirait sur des lignes qu'on ne voit pas.
+   *
+   * Tout coche si une seule manque, tout decoche sinon : c'est le geste
+   * attendu quand on en a decoche une par erreur.
+   */
+  const basculerBloc = useCallback((lignesVisibles) => {
+    const cles = (lignesVisibles || []).map(cleLigne)
+    setSelection((p) => {
+      const n = new Set(p)
+      const toutesDedans = cles.length > 0 && cles.every((c) => n.has(c))
+      for (const c of cles) {
+        if (toutesDedans) n.delete(c)
+        else n.add(c)
+      }
+      return n
+    })
+  }, [])
+
+  const basculerLigne = useCallback((ligne) => {
+    const cle = cleLigne(ligne)
+    setSelection((p) => {
+      const n = new Set(p)
+      if (n.has(cle)) n.delete(cle)
+      else n.add(cle)
+      return n
+    })
+  }, [])
+
   const [filters, setFilters] = useState({
     estimees: false,
     nonPayees: false,
@@ -210,6 +261,22 @@ export default function BudgetReelTab() {
   const clearFilters = () =>
     setFilters({ estimees: false, nonPayees: false, ecart: false, additifs: false })
   const anyFilter = filters.estimees || filters.nonPayees || filters.ecart || filters.additifs
+
+  /**
+   * On n'agit jamais sur une ligne qu'on ne voit pas.
+   *
+   * Changer un filtre, de lot, replier un bloc ou un lot fait sortir des
+   * lignes de l'ecran. Sans ce vidage, on coche vingt-quatre lignes, on
+   * filtre, et l'action groupee ecrit sur des lignes que plus personne ne
+   * regarde.
+   *
+   * La version de devis n'est pas dans la liste : cet onglet n'a pas de
+   * selecteur de version, elle se change dans l'onglet Devis, ce qui remonte
+   * celui-ci et remet l'etat a zero de lui-meme.
+   */
+  useEffect(() => {
+    viderSelection()
+  }, [filters, kpiScope, blocCollapsed, lotCollapsed, viderSelection])
 
   // ── Chargement ────────────────────────────────────────────────────────────
   const load = useCallback(async () => {
@@ -395,6 +462,25 @@ export default function BudgetReelTab() {
     return map
   }, [reel])
   const orphanAdditifs = additifsByLot.__orphan__ || []
+
+  /**
+   * Les lignes cochees, retrouvees depuis les cles.
+   *
+   * On part de la selection et non des lignes visibles : la selection est
+   * videe des que ce qui est visible change, donc tout ce qu'elle contient
+   * est a l'ecran par construction.
+   */
+  const lignesSelectionnees = useMemo(() => {
+    if (selection.size === 0) return []
+    const res = []
+    for (const l of lines) if (selection.has(cleLigne(l))) res.push(l)
+    for (const r of reel) {
+      if (!r.is_additif) continue
+      const a = { ...r, isAdditif: true }
+      if (selection.has(cleLigne(a))) res.push(a)
+    }
+    return res
+  }, [selection, lines, reel])
 
   // ── Filtres : une ligne passe si tous les filtres actifs sont satisfaits ─
   const lineMatchesFilters = useCallback(
@@ -1176,6 +1262,156 @@ export default function BudgetReelTab() {
     )
   }
 
+  /**
+   * Le meme tiers sur toutes les lignes cochees.
+   *
+   * `cibleTiers` ecarte ce que `selectTiers` ne saurait pas traiter : un
+   * contact ne s'ecrit que sur une ligne deja saisie, ou la fonction sort
+   * sans rien faire. Sans ce partage, dix lignes cochees, trois ecrites, et
+   * l'ecran dirait « fait ».
+   */
+  async function tiersGroupe(choix) {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleTiers(lignesSelectionnees, reelByLine, choix)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'poser un tiers'))
+      viderSelection()
+      return
+    }
+    if (cibles.length > 3) {
+      const nom = choix?.nom || choix?.label || 'ce tiers'
+      if (!window.confirm(`Poser ${nom} sur ${cibles.length} lignes ?`)) return
+    }
+    // Le fournisseur se resout UNE fois. Un choix « creer » n'a pas d'id :
+    // resolu dans la boucle, il tentait un INSERT par ligne, et l'unicite du
+    // nom par organisation renvoyait un 23505 a chaque tour. Cinq lignes
+    // donnaient une ecriture, quatre toasts d'erreur, et un succes annoncant
+    // cinq.
+    let aPoser = choix
+    if (choix?.type === 'fournisseur') {
+      const fId = await resoudreFournisseur(choix)
+      if (!fId) return
+      aPoser = { ...choix, id: fId }
+    }
+    for (const ligne of cibles) await selectTiers(ligne.id, aPoser)
+    notify.success(
+      phraseResultat(
+        `${cibles.length} tiers pos${cibles.length > 1 ? 'és' : 'é'}`,
+        ignorees,
+        'poser un tiers',
+      ),
+    )
+    viderSelection()
+  }
+
+  /**
+   * La meme facture sur toutes les lignes cochees.
+   *
+   * Ne delegue PAS a `rattacherLeGroupe`, qui refiltre par `lignesARattacher`
+   * et ecarterait les lignes deja rattachees : sur un projet qui avance, elles
+   * sont la majorite, et le bouton n'aurait rien a faire. Une selection dit
+   * « ces lignes-la », changement de facture compris. Le chemin d'ecriture,
+   * lui, reste le meme : `setFactureLigne`.
+   */
+  async function factureGroupe(factureId) {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleFacturer(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'rattacher'))
+      viderSelection()
+      return
+    }
+    if (cibles.length > 3) {
+      const cible = factureId ? factures.find((f) => f.id === factureId) : null
+      const ident = cible ? identiteFacture(cible) : null
+      const nom = ident
+        ? `${ident.titre}${ident.detail ? ` (${ident.detail})` : ''}`
+        : 'aucune facture'
+      if (!window.confirm(`Rattacher ${cibles.length} coûts à ${nom} ?`)) return
+    }
+    for (const ligne of cibles) await setFactureLigne(ligne, factureId)
+    notify.success(
+      phraseResultat(
+        `${cibles.length} coût${cibles.length > 1 ? 's' : ''} rattaché${cibles.length > 1 ? 's' : ''}`,
+        ignorees,
+        'rattacher',
+      ),
+    )
+    viderSelection()
+  }
+
+  /**
+   * Valider au cout prevu toutes les lignes estimees cochees.
+   *
+   * La confirmation nomme LE NOMBRE ET LA SOMME. Le bouton de bloc se
+   * contente du nombre parce qu'il ne quitte pas un bloc ; une selection
+   * traverse les blocs, et « 7 lignes » ne dit pas si c'est 400 € ou
+   * 40 000 €. C'est de l'argent qu'on inscrit comme reel.
+   */
+  async function validerGroupe() {
+    if (!canEdit) return
+    const { cibles, ignorees } = cibleValider(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'valider'))
+      viderSelection()
+      return
+    }
+    const total = totalAValider(cibles, (l) => refCout(l, membreByLine[l.id]))
+    const n = cibles.length
+    if (
+      !window.confirm(
+        `Confirmer ${n} ligne${n > 1 ? 's' : ''} au coût prévu ? ` +
+          `${fmtEur(total)} ${n > 1 ? 'seront écrits' : 'sera écrit'}.`,
+      )
+    )
+      return
+    for (const ligne of cibles) await confirmLineAtPrevu(ligne.id)
+    notify.success(
+      phraseResultat(`${n} ligne${n > 1 ? 's' : ''} validée${n > 1 ? 's' : ''}`, ignorees, 'valider'),
+    )
+    viderSelection()
+  }
+
+  /**
+   * Marquer payees les lignes cochees.
+   *
+   * MARQUE, ne bascule pas : `paye: true`, jamais `paye: !paye`. Une
+   * selection melangee deviendrait sinon moitie payee moitie non, au hasard
+   * de son etat de depart. Basculer une ligne reste possible par sa pastille.
+   */
+  async function payerGroupe() {
+    if (!canEdit) return
+    const { cibles, ignorees } = ciblePayer(lignesSelectionnees, reelByLine)
+    if (cibles.length === 0) {
+      notify.error(phraseResultat('', ignorees, 'marquer payé'))
+      viderSelection()
+      return
+    }
+    const n = cibles.length
+    if (n > 3 && !window.confirm(`Marquer ${n} lignes payées ?`)) return
+    for (const ligne of cibles) {
+      if (ligne.isAdditif) {
+        await updateAdditif(ligne.id, { paye: true })
+      } else {
+        const e = reelByLine[ligne.id]
+        await saveLineReel(ligne.id, {
+          paye: true,
+          montant_ht: e?.montant_ht ?? 0,
+          valide: e?.valide ?? false,
+          tva_rate: e?.tva_rate ?? 20,
+        })
+      }
+    }
+    notify.success(
+      phraseResultat(
+        `${n} ligne${n > 1 ? 's' : ''} marquée${n > 1 ? 's' : ''} payée${n > 1 ? 's' : ''}`,
+        ignorees,
+        'marquer payé',
+      ),
+    )
+    viderSelection()
+  }
+
   async function setGroupe(lignesDuGroupe, fields, libelle, totalAReparti) {
     if (!canEdit) return
 
@@ -1333,6 +1569,15 @@ export default function BudgetReelTab() {
     toggleBlocCollapsed,
     setFactureLigne,
     rattacherLeGroupe,
+    estSelectionnee,
+    basculerLigne,
+    lignesSelectionnees,
+    tiersGroupe,
+    factureGroupe,
+    validerGroupe,
+    payerGroupe,
+    basculerBloc,
+    viderSelection,
   }
 
   // Sous-titre dynamique du header : compteurs lots + total réel.
@@ -1374,7 +1619,10 @@ export default function BudgetReelTab() {
       </div>
 
       {/* ── Body : padding cohérent avec MaterielTab/LivrablesTab ─────────── */}
-      <div className="p-4 sm:p-6 space-y-5 flex-1">
+      <div className="p-4 sm:p-6 space-y-5 flex-1"
+      // La barre est en fixed : sans cette marge elle recouvre la derniere
+      // ligne et le bouton d'ajout d'additif des qu'on est defile en bas.
+      style={lignesSelectionnees.length > 0 ? { paddingBottom: 72 } : undefined}>
         {/* ── Notice lecture seule (BUDGET-PERM) ─────────────────────────── */}
         {!canEdit && (
           <div
@@ -1482,6 +1730,32 @@ export default function BudgetReelTab() {
             facturesSansLot={facturesDuLot(null)}
             toutesFactures={factures}
             canEdit={canEdit}
+            estSelectionnee={estSelectionnee}
+            basculerLigne={basculerLigne}
+            viderSelection={viderSelection}
+          />
+        )}
+
+        {/* La barre des actions groupees. Elle ne parait qu'avec une selection,
+            et le lot unique de celle-ci decide des factures proposees. */}
+        {canEdit && (
+          <BarreSelection
+            nombre={lignesSelectionnees.length}
+            lignes={lignesSelectionnees}
+            reelByLine={reelByLine}
+            facturesDuLot={facturesDuLot(
+              lotsDeLaSelection(
+                cibleFacturer(lignesSelectionnees, reelByLine).cibles,
+                reelByLine,
+              )[0],
+            )}
+            fournisseurs={fournisseurs}
+            membres={membres}
+            onTiers={tiersGroupe}
+            onFacture={factureGroupe}
+            onValider={validerGroupe}
+            onPayer={payerGroupe}
+            onVider={viderSelection}
           />
         )}
 
@@ -1585,6 +1859,11 @@ function LotBlocsSection({
         const blocInfo = getBlocInfo(cat.name)
         const isTermine = Boolean(blocTermine[cat.id])
         const isBlocCollapsed = Boolean(blocCollapsed[cat.id])
+        // Ce que la case d'en-tete coche : les lignes a l'ecran, pas toutes
+        // celles du bloc. Donc rien si le bloc est replie, et les lignes
+        // AFFICHEES, qui excluent les saisies a zero euro repliees dans
+        // « lignes sans cout ».
+        const lignesDuBloc = lignesCochablesDuBloc(lignesAffichees, catAdditifs, isBlocCollapsed)
 
         let venteBloc = 0
         let prevuBloc = 0
@@ -1656,6 +1935,30 @@ function LotBlocsSection({
               {/* Du texte, pas des capitales colorées. Et le nombre de lignes
                   toujours affiché, pas seulement quand le bloc est replié :
                   c'est là qu'on le cherche. */}
+              {/* La case du bloc : elle ne coche que ce qui est VISIBLE.
+                  Elle disparait donc avec le repli, parce que l'en-tete, lui,
+                  reste rendu : sans ca, un clic cochait vingt-neuf lignes dont
+                  aucune n'etait a l'ecran. A moitie remplie quand une partie
+                  seulement est cochee. */}
+              {canEdit && !isBlocCollapsed && (
+                <input
+                  type="checkbox"
+                  className="cursor-pointer"
+                  style={{ width: 14, height: 14 }}
+                  checked={lignesDuBloc.length > 0 && lignesDuBloc.every(handlers.estSelectionnee)}
+                  ref={(el) => {
+                    if (!el) return
+                    const n = lignesDuBloc.filter(handlers.estSelectionnee).length
+                    el.indeterminate = n > 0 && n < lignesDuBloc.length
+                  }}
+                  onChange={(ev) => {
+                    ev.stopPropagation()
+                    handlers.basculerBloc(lignesDuBloc)
+                  }}
+                  onClick={(ev) => ev.stopPropagation()}
+                  aria-label={`Sélectionner le bloc ${blocInfo.label}`}
+                />
+              )}
               <span className="text-xs font-semibold flex-1" style={{ color: 'var(--txt)' }}>
                 {blocInfo.label}
                 <span className="ml-2" style={{ color: 'var(--txt-3)', fontWeight: 400 }}>
@@ -1729,10 +2032,10 @@ function LotBlocsSection({
 
             {!isBlocCollapsed && (
               <div className="overflow-x-auto">
-                <table className="w-full" style={STYLE_TABLE_BLOC}>
+                <table className="w-full" style={styleTableBloc(canEdit)}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                      {COLONNES_BLOC.map((c) => (
+                      {colonnesBloc(canEdit).map((c) => (
                         <Th
                           key={c.cle}
                           left={c.align === 'left'}
@@ -1805,6 +2108,9 @@ function LotBlocsSection({
                                 ? (id) => handlers.setFactureLigne({ id: line.id }, id)
                                 : undefined
                             }
+                            selectionActive={canEdit}
+                            selectionnee={handlers.estSelectionnee(line)}
+                            onToggleSelection={() => handlers.basculerLigne(line)}
                           />
                         )
                       })
@@ -1812,12 +2118,18 @@ function LotBlocsSection({
 
                     {partageSansCout.repliees.length > 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-1.5">
+                        <td colSpan={canEdit ? 7 : 6} className="px-4 py-1.5">
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              // Replier « lignes sans cout » cache des
+                              // lignes, donc ca vide la selection comme
+                              // n'importe quel autre repli. Cet etat est
+                              // local a la section, le useEffect de vidage
+                              // ne peut pas le voir.
+                              handlers.viderSelection()
                               setSansCoutDeplie((p) => ({ ...p, [cat.id]: !sansCoutOuvert }))
-                            }
+                            }}
                             className="flex items-center gap-1.5 text-[11px] transition-colors"
                             style={{ color: 'var(--txt-3)' }}
                           >
@@ -1832,7 +2144,7 @@ function LotBlocsSection({
 
                     {catAdditifs.length > 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 pt-3 pb-1">
+                        <td colSpan={canEdit ? 7 : 6} className="px-4 pt-3 pb-1">
                           <span
                             className="text-[10px] font-bold uppercase tracking-widest"
                             style={{ color: 'var(--txt-3)' }}
@@ -1858,13 +2170,18 @@ function LotBlocsSection({
                                 handlers.setFactureLigne({ id: a.id, isAdditif: true }, id)
                             : undefined
                         }
+                        selectionActive={canEdit}
+                        selectionnee={handlers.estSelectionnee({ ...a, isAdditif: true })}
+                        onToggleSelection={() =>
+                          handlers.basculerLigne({ ...a, isAdditif: true })
+                        }
                       />
                     ))}
 
                     {nbMasquees > 0 && (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={canEdit ? 7 : 6}
                           className="px-4 py-1.5 text-center text-[10px] italic"
                           style={{ color: 'var(--txt-3)', background: 'rgba(0,122,255,.04)' }}
                         >
@@ -1874,7 +2191,7 @@ function LotBlocsSection({
                       </tr>
                     )}
                     <tr>
-                      <td colSpan={6} className="px-4 py-2">
+                      <td colSpan={canEdit ? 7 : 6} className="px-4 py-2">
                         <button
                           onClick={() => handlers.addAdditif(cat.id)}
                           className="flex items-center gap-1.5 text-[10px] px-2.5 py-1.5 rounded-lg transition-all"
@@ -2061,6 +2378,9 @@ function OrphanAdditifsSection({
   facturesSansLot,
   toutesFactures,
   canEdit,
+  estSelectionnee,
+  basculerLigne,
+  viderSelection,
 }) {
   const [collapsed, setCollapsed] = useState(false)
   if (totalOrphans === 0) return null
@@ -2078,7 +2398,11 @@ function OrphanAdditifsSection({
     >
       <div
         className="flex items-center gap-3 px-4 py-2.5"
-        onClick={() => setCollapsed((c) => !c)}
+        onClick={() => {
+          // Meme raison que pour « lignes sans cout » : cet etat est local.
+          viderSelection?.()
+          setCollapsed((c) => !c)
+        }}
         style={{
           background: 'var(--bg-elev)',
           borderBottom: collapsed ? 'none' : '1px solid var(--brd-sub)',
@@ -2110,10 +2434,10 @@ function OrphanAdditifsSection({
       </div>
       {!collapsed && (
         <div className="overflow-x-auto">
-          <table className="w-full" style={STYLE_TABLE_BLOC}>
+          <table className="w-full" style={styleTableBloc(canEdit)}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--brd-sub)' }}>
-                {COLONNES_BLOC.map((c) => (
+                {colonnesBloc(canEdit).map((c) => (
                   <Th
                     key={c.cle}
                     left={c.align === 'left'}
@@ -2130,7 +2454,7 @@ function OrphanAdditifsSection({
               {Object.entries(byBloc).map(([blocName, arr]) => (
                 <Fragment key={blocName}>
                   <tr>
-                    <td colSpan={6} className="px-4 pt-3 pb-1">
+                    <td colSpan={canEdit ? 7 : 6} className="px-4 pt-3 pb-1">
                       <span
                         className="text-[10px] font-bold uppercase tracking-widest"
                         style={{ color: 'var(--txt-3)' }}
@@ -2153,6 +2477,9 @@ function OrphanAdditifsSection({
                           ? (id) => updateAdditif(a.id, { facture_id: id || null })
                           : undefined
                       }
+                      selectionActive={canEdit}
+                      selectionnee={estSelectionnee({ ...a, isAdditif: true })}
+                      onToggleSelection={() => basculerLigne({ ...a, isAdditif: true })}
                     />
                   ))}
                 </Fragment>

@@ -9,7 +9,7 @@ dans le Desk.
 
 **État : étapes 1 à 5 livrées et en production, la 5 le 12/12/2026, modale de
 facture refaite le 12/12/2026, allègement du budget réel livré le 12/12/2026,
-étape 6 non commencée.**
+sélection multiple livrée le 12/12/2026, étape 6 non commencée.**
 
 Les deux migrations de l'étape 5, `20261213090000_budget_reel_facture_id.sql`
 et `20261213091000_v_facture_couts.sql`, sont passées en production le
@@ -55,13 +55,54 @@ annulée encore rattachée se signale, sans quoi l'argent paraissait affecté
 alors qu'il ne l'était plus ; et les quatre mentions vivent dans une règle
 testée à part, pour que l'écran ne les re-décide pas.
 
+### La sélection multiple, livrée le 12/12/2026
+
+Cocher des lignes dans la vue par poste, puis leur appliquer d'un coup un
+tiers, une facture, la validation au coût prévu ou le marquage payé. Une case
+par ligne, une case par en-tête de bloc, et une barre qui ne paraît qu'avec
+une sélection. Les règles vivent à part dans `lib/selectionGroupee.js`, sur le
+modèle de `lib/rattachementFacture.js`.
+
+**On n'agit jamais sur une ligne invisible.** Changer un filtre, replier un
+bloc ou changer de lot vide la sélection. Sans cette règle, cocher six lignes
+puis filtrer « Non payées » marquerait payées des lignes qu'on ne voit plus.
+
+**Payé marque, il ne bascule pas.** `paye: true`, jamais `paye: !paye` : une
+sélection mélangée deviendrait moitié payée moitié non, au hasard de son état
+de départ. Dé-marquer d'un coup est un non-objectif, écarté par Hugo ; la
+pastille d'une ligne le fait toujours.
+
+**Valider nomme la somme, pas seulement le nombre.** Le bouton de bloc se
+contente du nombre parce qu'il ne quitte pas un bloc ; une sélection traverse
+les blocs, et « 7 lignes » ne dit pas si c'est 400 € ou 40 000 €.
+
+**Chaque action dit ce qu'elle a écarté.** « 4 lignes marquées payées,
+5 écartées (5 non saisies). » Sans ce compte, dix lignes cochées, quatre
+écrites, et l'écran dirait « fait ». Quand tout est écarté, la phrase part de
+là : « Rien à valider (1 additif). » Le détail est entre parenthèses, sans
+participe, parce qu'un participe ne peut pas s'accorder à la fois avec « déjà
+payée » et avec « additifs ».
+
+**Les lots se comptent sur les lignes rattachables, pas sur la sélection.**
+Une ligne estimée n'a pas de saisie, donc pas de `lot_id` connu : comptée
+telle quelle, elle faisait passer pour « deux lots » une sélection qui n'en
+touchait qu'un, et désactivait le bouton Facture sans raison.
+
+**`cibleFacturer` garde les lignes déjà rattachées**, contrairement à
+`lignesARattacher`. Cette dernière sert un bouton d'en-tête qui annonce
+« Rattacher les 6 » et parle donc de ce qui traîne ; une sélection dit le
+contraire, on a coché ces lignes-là, souvent justement pour changer leur
+facture. Sur un projet qui avance, les déjà rattachées sont la majorité.
+
+**Le test SQL de l'implicite posait son cas sur le seed.** Il cherchait un lot
+à facture unique ayant des coûts non rattachés, ce que le seed ne garantit
+pas : le lot 2 en a une, et aucun coût. Il insère désormais sa ligne dans la
+transaction que le `ROLLBACK` efface. Trouvé le 12/12/2026 sur un reset
+propre, après que le test eut passé plusieurs fois sur une base garnie à la
+main.
+
 Ce qui reste ouvert après l'étape 5 :
 
-- **La sélection multiple**, demandée par Hugo le 12/12/2026 : cocher des
-  lignes dans la vue par poste, puis leur appliquer d'un coup un statut, une
-  facture ou un tiers. L'écriture groupée est déjà écrite pour l'accueillir :
-  `rattacherLeGroupe(lignes, factureId)` prend une liste de lignes, jamais un
-  identifiant de bloc.
 - **Le cas « lot sans facture » n'est pas dans le seed.** Il faudrait un
   troisième lot avec son devis, et huit fichiers de tests SQL se calent sur
   les deux lots actuels. Vérifié à la main le 12/12/2026 en annulant

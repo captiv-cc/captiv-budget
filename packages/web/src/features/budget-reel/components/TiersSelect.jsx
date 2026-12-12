@@ -29,6 +29,10 @@ export default function TiersSelect({
   otherEmptyInBloc = 0,
   onSelect,
   onApplyToBloc,
+  // Le texte du bouton quand aucun tiers n'est pose. Vide dans une cellule,
+  // par le choix ci-dessous ; renseigne quand le selecteur vit ailleurs,
+  // comme dans la barre de selection, ou un bouton sans texte ne se voit pas.
+  libelle,
 }) {
   const [open, setOpen] = useState(false)
   // Où poser le menu à l'écran. Il se rend en « fixed » plutôt qu'en
@@ -202,7 +206,7 @@ export default function TiersSelect({
               qui n'en a pas encore etait du bruit. Mais elle garde sa surface
               et son infobulle, parce qu'elle reste le seul endroit ou se pose
               un tiers, et avec lui « appliquer a tout le bloc ». */}
-          {tiers?.id ? tiers.nom : '\u00a0'}
+          {tiers?.id ? tiers.nom : libelle || '\u00a0'}
         </span>
         {tiers?.id && (
           <span

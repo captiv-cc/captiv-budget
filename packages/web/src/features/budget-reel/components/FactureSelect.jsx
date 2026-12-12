@@ -246,10 +246,14 @@ export default function FactureSelect({
 // d'un bloc et sur celui d'un lot, et disparaît quand il n'y a plus rien à
 // rattacher : un bouton qui ne ferait rien est pire qu'un bouton absent.
 //
+// `libelle` remplace le texte du bouton quand il vit ailleurs que sur un
+// en-tête, par exemple dans la barre de sélection, où « 6 lignes
+// sélectionnées » est déjà écrit à côté.
+//
 // Il reçoit le NOMBRE et appelle `onRattacher(factureId)`. Il ne sait pas quelles
 // lignes : c'est l'appelant qui constitue la liste, ce qui laisse une sélection
 // manuelle s'y brancher plus tard sans toucher à ce composant.
-export function RattacherGroupe({ nombre, factures = [], onRattacher }) {
+export function RattacherGroupe({ nombre, factures = [], onRattacher, libelle }) {
   const [open, setOpen] = useState(false)
   const [coords, setCoords] = useState(null)
   const ref = useRef(null)
@@ -299,7 +303,7 @@ export function RattacherGroupe({ nombre, factures = [], onRattacher }) {
           border: '1px solid rgba(0,122,255,.25)',
         }}
       >
-        Rattacher {nombre === 1 ? 'le coût' : `les ${nombre}`}
+        {libelle || `Rattacher ${nombre === 1 ? 'le coût' : `les ${nombre}`}`}
         <ChevronDown size={10} />
       </button>
 

@@ -9,7 +9,7 @@
 import { useState, useRef } from 'react'
 import { Check, Lock } from 'lucide-react'
 import { fmtEur } from '../../../lib/cotisations'
-import { RegimeBadge, StatusToggle } from './atoms'
+import { RegimeBadge, StatusToggle, CelluleSelection } from './atoms'
 import { afficherRegime } from '../../../lib/budgetReelAffichage'
 import TiersSelect from './TiersSelect'
 import FactureSelect from './FactureSelect'
@@ -45,6 +45,9 @@ export default function LineRow({
   lotDeLaLigne,
   nomDuLot,
   onSelectFacture,
+  selectionActive = false,
+  selectionnee = false,
+  onToggleSelection,
 }) {
   const [editing, setEditing] = useState(false)
   const [editVal, setEditVal] = useState('')
@@ -102,6 +105,11 @@ export default function LineRow({
         borderLeft: isEstime ? '2px solid rgba(255,174,0,.45)' : '2px solid transparent',
       }}
     >
+      <CelluleSelection
+        active={selectionActive}
+        cochee={selectionnee}
+        onBasculer={onToggleSelection}
+      />
       {/* Produit + tags (régime + description) sur ligne unique sous le nom */}
       <td className="px-3 py-2">
         <p

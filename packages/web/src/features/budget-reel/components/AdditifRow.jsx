@@ -5,7 +5,7 @@
  */
 
 import { X } from 'lucide-react'
-import { InlineInput, InlineNumberInput, StatusToggle } from './atoms'
+import { InlineInput, InlineNumberInput, StatusToggle, CelluleSelection } from './atoms'
 import FactureSelect from './FactureSelect'
 import { rattachementDeLaLigne } from '../../../lib/rattachementFacture'
 
@@ -19,6 +19,9 @@ export default function AdditifRow({
   toutesFactures,
   nomDuLot,
   onSelectFacture,
+  selectionActive = false,
+  selectionnee = false,
+  onToggleSelection,
 }) {
   return (
     <tr
@@ -27,6 +30,11 @@ export default function AdditifRow({
         borderBottom: '1px solid var(--brd-sub)',
       }}
     >
+      <CelluleSelection
+        active={selectionActive}
+        cochee={selectionnee}
+        onBasculer={onToggleSelection}
+      />
       <td className="px-3 py-1.5">
         <InlineInput
           value={a.fournisseur || ''}

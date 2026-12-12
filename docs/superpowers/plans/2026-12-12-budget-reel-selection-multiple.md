@@ -56,7 +56,7 @@ chaque tâche indiquée doit couvrir par un test :
 
 ---
 
-### Tâche 1 : le module des règles
+### Task 1 : le module des règles
 
 **Fichiers :**
 - Créer : `packages/web/src/lib/selectionGroupee.js`
@@ -224,7 +224,7 @@ git commit -m "feat(budget-reel) — les regles de la selection groupee, a part"
 
 ---
 
-### Tâche 2 : la colonne de cases
+### Task 2 : la colonne de cases
 
 **Fichiers :**
 - Modifier : `packages/web/src/features/budget-reel/components/atoms.jsx`
@@ -278,7 +278,7 @@ git commit -m "feat(budget-reel) — une case a cocher par ligne"
 
 ---
 
-### Tâche 3 : l'état de la sélection et la case d'en-tête
+### Task 3 : l'état de la sélection et la case d'en-tête
 
 **Fichiers :**
 - Modifier : `packages/web/src/pages/tabs/BudgetReelTab.jsx`
@@ -334,7 +334,7 @@ git commit -m "feat(budget-reel) — la selection, et la case d en-tete de bloc"
 
 ---
 
-### Tâche 4 : la barre d'actions
+### Task 4 : la barre d'actions
 
 **Fichiers :**
 - Créer : `packages/web/src/features/budget-reel/components/BarreSelection.jsx`
@@ -383,7 +383,7 @@ git commit -m "feat(budget-reel) — la barre d actions de la selection"
 
 ---
 
-### Tâche 5 : Tiers et Facture branchés
+### Task 5 : Tiers et Facture branchés
 
 **Fichiers :**
 - Modifier : `packages/web/src/pages/tabs/BudgetReelTab.jsx`
@@ -430,7 +430,7 @@ git commit -m "feat(budget-reel) — un tiers et une facture sur la selection"
 
 ---
 
-### Tâche 6 : Valider et Payé branchés
+### Task 6 : Valider et Payé branchés
 
 **Fichiers :**
 - Modifier : `packages/web/src/pages/tabs/BudgetReelTab.jsx`
@@ -498,7 +498,7 @@ git commit -m "feat(budget-reel) — valider et marquer paye sur la selection"
 
 ---
 
-### Tâche 7 : la vérification d'ensemble et la documentation
+### Task 7 : la vérification d'ensemble et la documentation
 
 **Fichiers :**
 - Modifier : `docs/CHANTIER_ARGENT.md`
